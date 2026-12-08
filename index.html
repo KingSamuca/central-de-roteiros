@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Central de Roteiros</title>
+<meta name="claude:search" content="Central de roteiros para canais do YouTube: Kanban semanal de produção, banco de ideias com aprovação e validação, editor de roteiro com contador de palavras e aprovação, métricas que classificam vídeos em bons, medianos e ruins e sugerem remodelagens, e visão mensal. Menu lateral escuro, fundo claro, uma cor por canal.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ferramenta de trabalho, clara e calma. IDEA: a mesa de produção de uma redação de fofoca.
+   PICTURE: o próprio quadro (Kanban, plano da semana). COLOUR: menu grafite, fundo claro, uma cor por canal.
+   TYPE: Space Grotesk títulos + Inter texto. LAYOUT: menu à esquerda, conteúdo fluido, empilha no celular. */
+:root{color-scheme:light dark;--bg:light-dark(#F4F5F7,#101114);--panel:light-dark(#FFFFFF,#1A1C21);--soft:light-dark(#E9EBEF,#22252B);--line:light-dark(#E3E5EA,#2E3138);--ink:light-dark(#14161A,#ECEDF0);--mute:light-dark(#5C606B,#A3A7B1);--field:light-dark(#FFFFFF,#14161A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;font-family:'Space Grotesk',Inter,sans-serif;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid #4C6EF5;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{min-height:100vh;display:flex;flex-wrap:wrap}
+nav{flex:1 1 220px;background:#14161A;color:#C9CCD4;padding:28px 16px;display:flex;flex-direction:column;gap:4px}
+nav .brand{padding:0 12px 20px;display:flex;flex-direction:column;gap:4px}
+nav .brand b{font-family:'Space Grotesk',sans-serif;font-size:20px;color:#fff}
+nav .brand span{font-size:12px;color:#9DA1AB}
+nav a{padding:12px;border-radius:8px;font-size:14px;color:#C9CCD4;text-decoration:none;cursor:pointer}
+nav a:hover{background:#22252B}
+nav a.on{background:#2A2D35;color:#fff;font-weight:600}
+nav .sec{margin-top:20px;padding:0 12px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#9DA1AB}
+nav .ch{padding:7px 12px;font-size:13px;display:flex;gap:10px;align-items:center}
+nav .dot{width:8px;height:8px;border-radius:4px;flex:none}
+nav .me{margin-top:auto;padding:14px 12px 0;font-size:12px;color:#9DA1AB}
+main{flex:999 1 560px;padding:32px clamp(16px,3vw,40px) 56px;display:flex;flex-direction:column;gap:24px}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.head h1{font-size:clamp(28px,3vw,36px)}
+.sub{font-size:13px;color:var(--mute);font-weight:500}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn.dark{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.btn.ok{background:#2B8A3E;border-color:#2B8A3E;color:#fff;font-weight:600}
+.btn.warn{background:#FFF6E8;border-color:#E8B04B;color:#6B3A00;font-weight:600}
+.btn.sm{height:36px;padding:0 12px;font-size:12px;font-weight:600;border-radius:8px}
+.btn.danger{color:#C92A2A}
+.pill{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.pill.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.panel h2{font-size:17px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.field{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600;color:var(--mute)}
+.field input,.field select,.field textarea{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;background:var(--field);font-weight:400;color:var(--ink)}
+.field textarea{height:auto;padding:12px;line-height:1.55;resize:vertical}
+.empty{font-size:13px;color:var(--mute);padding:8px 4px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14161A;color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;z-index:50;max-width:90vw}
+.banner{padding:12px 16px;border-radius:10px;background:#FFF1DB;color:#6B3A00;font-size:13px}
+</style>
+<div id="app">
+<nav id="nav">
+<div class="brand"><b>Central de Roteiros</b><span>4 canais · Livia + Vitória</span></div>
+<a data-p="semana">Semana</a>
+<a data-p="ideias">Ideias</a>
+<a data-p="roteiro">Roteiro e aprovação</a>
+<a data-p="metricas">Métricas</a>
+<a data-p="mensal">Mensal</a>
+<div class="sec">Canais</div>
+<div class="ch"><span class="dot" style="background:#E64980"></span>The Daily Spill</div>
+<div class="ch"><span class="dot" style="background:#4DABF7"></span>The Crown Wire</div>
+<div class="ch"><span class="dot" style="background:#9775FA"></span>The Royal Column</div>
+<div class="ch"><span class="dot" style="background:#38D9A9"></span>The Palace Gazette</div>
+<div class="me" id="me"></div>
+</nav>
+<main id="main"><div class="empty">Carregando os dados da equipe…</div></main>
+</div>
+
+<style>
+.kb{display:grid;grid-template-columns:repeat(7,minmax(200px,1fr));gap:12px;min-width:1460px}
+.kcol{background:var(--soft);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;min-height:320px}
+.kcol.rev{background:light-dark(#FFF6E8,#2A2318)}
+.kcol.over{outline:2px dashed #4C6EF5}
+.kh{display:flex;justify-content:space-between;font-size:13px;font-weight:700;padding:2px 4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
+.card:hover{border-color:#9DA1AB}
+.card .t{font-size:13px;font-weight:600;line-height:1.35}
+.card .m{font-size:12px;color:var(--mute)}
+.arrows{display:flex;gap:4px}
+.arrows button{width:40px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:15px}
+.arrows button:last-child{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.plan{display:grid;grid-template-columns:140px repeat(6,minmax(130px,1fr));gap:8px;min-width:960px}
+.cell{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;background:light-dark(#FAFAFB,#16181C);min-height:64px}
+.cell.has{cursor:pointer;background:var(--panel)}
+.cell .x{font-size:12px;line-height:1.35}
+.scroll{overflow-x:auto;padding-bottom:6px}
+.bar{height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%}
+.big{font-family:'Space Grotesk',sans-serif;font-size:30px;font-weight:700}
+</style>
+
+<style>
+#drawer{position:fixed;inset:0;z-index:40;display:none}
+#drawer.open{display:block}
+#drawer .shade{position:absolute;inset:0;background:rgba(10,11,14,.45)}
+#drawer .sheet{position:absolute;top:0;right:0;bottom:0;width:min(1100px,100%);background:var(--bg);overflow-y:auto;padding:24px clamp(16px,3vw,32px) 48px;display:flex;flex-direction:column;gap:18px}
+.ed{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.ed>.l{flex:1 1 280px;display:flex;flex-direction:column;gap:14px}
+.ed>.c{flex:3 1 420px;display:flex;flex-direction:column;gap:14px}
+.check{display:flex;gap:10px;align-items:center;font-size:14px;min-height:36px;cursor:pointer}
+.check input{width:18px;height:18px}
+.cm{padding:10px 12px;background:var(--soft);border-radius:10px;font-size:13px;display:flex;flex-direction:column;gap:2px}
+.cm b{font-size:12px}
+.vrow{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;cursor:pointer;background:var(--panel)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--mute);padding:8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line)}
+td.n{text-align:right;white-space:nowrap}
+.stack3{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--soft)}
+</style>
+<div id="drawer"><div class="shade"></div><div class="sheet" id="sheet"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+{
+const CANAIS = [
+  { id: 'TDS', nome: 'The Daily Spill', cor: '#E64980', bg: '#FCE4EC', fg: '#A61E4D', novo: false, rot: 'Livia', ed: 'Samuel' },
+  { id: 'TCW', nome: 'The Crown Wire', cor: '#4DABF7', bg: '#E3F0FD', fg: '#1864AB', novo: false, rot: 'Livia', ed: 'Horthega' },
+  { id: 'RC', nome: 'The Royal Column', cor: '#9775FA', bg: '#EDE7FD', fg: '#5F3DC4', novo: true, rot: 'Vitória', ed: 'Horthega' },
+  { id: 'PG', nome: 'The Palace Gazette', cor: '#38D9A9', bg: '#DDF4EE', fg: '#087453', novo: true, rot: 'Vitória', ed: 'Vitória' }
+];
+const CH = Object.fromEntries(CANAIS.map((c) => [c.id, c]));
+const META = 2;
+const ETAPAS = ['A fazer', 'Roteiro', 'Revisão · Livia', 'Voz', 'Edição', 'Agendado', 'Postado'];
+const TIPOS = { Remodelagem: ['#E6F4EA', '#24642F'], Funciona: ['#E7F0FB', '#1D4F91'], Teste: ['#FFF1DB', '#8A4B00'], Validada: ['#ECEDF0', '#3B3F48'] };
+const CLASSE = { bom: ['Bom', '#2B8A3E', '#24642F'], medio: ['Mediano', '#E8B04B', '#8A4B00'], ruim: ['Ruim', '#E03131', '#A12626'], base: ['Sem base ainda', '#ADB5BD', '#5C606B'] };
+const CHECKS = ['Título e thumb conferidos', 'Gancho nos primeiros 15 s', 'Fontes conferidas', 'Sem palavras que bloqueiam a voz', 'Duração dentro da meta'];
+const APROV = { rascunho: ['Rascunho', '#ECEDF0', '#3B3F48'], enviado: ['Aguardando a Livia', '#FFF1DB', '#8A4B00'], ajustes: ['Ajustes pedidos', '#FDE8E8', '#A12626'], aprovado: ['Aprovado', '#E6F4EA', '#24642F'] };
+const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+const S = { page: 'semana', itens: [], fichas: {}, mensal: {}, filtro: 'Todos', sem: 0, mes: 0, sel: null, aberto: null, db: null, dono: false, podeEscrever: true, carregado: false, pend: false };
+
+/* ---------- utilidades ---------- */
+function h(tag, a, ...kids) {
+  const el = document.createElement(tag); let val;
+  if (a) for (const [k, v] of Object.entries(a)) {
+    if (v == null || v === false) continue;
+    if (k === 'style') el.style.cssText = v;
+    else if (k === 'class') el.className = v;
+    else if (k === 'value') val = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  if (val !== undefined) el.value = val;
+  return el;
+}
+const chip = (bg, fg, txt) => h('span', { class: 'chip', style: `background:${bg};color:${fg}` }, txt);
+const chipC = (id) => CH[id] ? chip(CH[id].bg, CH[id].fg, id) : null;
+const chipT = (t) => TIPOS[t] ? chip(TIPOS[t][0], TIPOS[t][1], t) : null;
+const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const hoje = () => iso(new Date());
+const addDias = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); if (d.getDay() === 0) d.setDate(d.getDate() + 1); return iso(d); };
+const fmtDia = (s) => { if (!s) return 'sem data'; const d = parse(s); return DIAS[d.getDay()] + ' ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };
+const segunda = (off) => { const d = new Date(); const w = d.getDay() || 7; d.setDate(d.getDate() - w + 1 + off * 7); d.setHours(0, 0, 0, 0); return d; };
+const novoId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const fmtN = (n) => Number(n).toLocaleString('pt-BR');
+const fmtX = (x) => x == null ? '—' : x.toFixed(1).replace('.', ',') + '×';
+const median = (a) => { const s = [...a].sort((x, y) => x - y); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const palavras = (t) => ((t || '').trim().match(/\S+/g) || []).length;
+const eu = () => S.nome || 'Equipe';
+function toast(msg) { const t = h('div', { class: 'toast', role: 'status' }, msg); document.body.append(t); setTimeout(() => t.remove(), 3200); }
+
+/* ---------- regras ---------- */
+function nota(it) {
+  const v = it.metricas && +it.metricas.views48;
+  if (!v) return null;
+  const prev = S.itens.filter((o) => o.id !== it.id && o.canal === it.canal && o.metricas && +o.metricas.views48 && (o.dataPost || '') <= (it.dataPost || ''))
+    .sort((a, b) => (b.dataPost || '').localeCompare(a.dataPost || '')).slice(0, 10);
+  if (prev.length < 3) return { x: null, classe: 'base' };
+  const x = v / median(prev.map((o) => +o.metricas.views48));
+  return { x, classe: x >= 1.3 ? 'bom' : x >= 0.7 ? 'medio' : 'ruim' };
+}
+function subnichos(canal) {
+  const map = {};
+  S.itens.filter((i) => (canal === 'Todos' || i.canal === canal) && i.subnicho).forEach((i) => {
+    const k = i.canal + '|' + i.subnicho.trim(); const n = nota(i);
+    map[k] = map[k] || { canal: i.canal, nome: i.subnicho.trim(), xs: [], ult: [] };
+    if (n && n.x != null) { map[k].xs.push(n.x); map[k].ult.push({ d: i.dataPost || '', x: n.x }); }
+  });
+  return Object.values(map).map((s) => {
+    s.ult.sort((a, b) => b.d.localeCompare(a.d));
+    const media = s.xs.length ? s.xs.reduce((a, b) => a + b, 0) / s.xs.length : null;
+    let status = 'Em teste';
+    const descanso = s.ult.length >= 2 && s.ult[0].x < 0.7 && s.ult[1].x < 0.7 && s.ult[0].d && addDias(s.ult[0].d, 14) > hoje();
+    if (descanso) status = 'Descansando'; else if (media != null && media >= 1.3) status = 'Funcionando';
+    return { ...s, media, status, n: s.xs.length };
+  }).sort((a, b) => (b.media || 0) - (a.media || 0));
+}
+
+/* ---------- banco de dados ---------- */
+function col(n) { return S.db.collection(n); }
+async function salvar(id, campos) {
+  const it = S.itens.find((i) => i.id === id); if (it) Object.assign(it, campos);
+  if (!S.db) return toast('Sem conexão com o banco de dados.');
+  try { await col('itens').doc(id).update({ ...campos, atualizado: Date.now() }); }
+  catch (e) { toast('Não salvou: ' + (e && e.message || 'sem permissão')); }
+}
+async function criar(dados) {
+  const id = novoId(); const it = { criado: Date.now(), criadoPor: eu(), ...dados };
+  S.itens.push({ id, ...it });
+  if (!S.db) { toast('Sem conexão com o banco de dados.'); return id; }
+  try { await col('itens').doc(id).set(it); } catch (e) { toast('Não salvou: ' + (e && e.message || 'sem permissão')); }
+  return id;
+}
+async function apagar(id) {
+  S.itens = S.itens.filter((i) => i.id !== id);
+  try { await col('itens').doc(id).delete(); } catch (e) { toast('Não apagou: ' + (e && e.message || '')); }
+}
+async function salvarDoc(path, campos) { try { await S.db.doc(path).set(campos); } catch (e) { toast('Não salvou: ' + (e && e.message || '')); } }
+
+function mover(it, etapa) {
+  etapa = Math.max(0, Math.min(6, etapa));
+  if (etapa >= 3 && (it.etapa || 0) < 3 && it.aprovacao !== 'aprovado') { toast('Esse roteiro ainda precisa da aprovação da Livia.'); etapa = 2; }
+  const campos = { etapa };
+  if (etapa === 2 && it.aprovacao !== 'aprovado') campos.aprovacao = 'enviado';
+  salvar(it.id, campos); render();
+}
+
+async function gerarRemodelagem(it) {
+  const ja = S.itens.some((o) => o.origem === it.id); if (ja) return;
+  const base = it.dataPost && it.dataPost > hoje() ? it.dataPost : hoje();
+  await criar({ fase: 'validada', tipo: 'Remodelagem', canal: it.canal, subnicho: it.subnicho || '', titulo: 'Remodelar: ' + (it.titulo || ''), pessoa: it.pessoa || CH[it.canal].rot, dataPost: addDias(base, 2), origem: it.id });
+  toast('Tema bom! Remodelagem criada para daqui 2 dias em Ideias › Validadas.');
+}
+
+/* ---------- navegação ---------- */
+const PAGES = ['semana', 'ideias', 'roteiro', 'metricas', 'mensal'];
+function irPara(p) { S.page = PAGES.includes(p) ? p : 'semana'; if (location.hash !== '#' + S.page) history.replaceState(null, '', '#' + S.page); render(); window.scrollTo(0, 0); }
+document.getElementById('nav').addEventListener('click', (e) => { const a = e.target.closest('a[data-p]'); if (a) irPara(a.dataset.p); });
+window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if (PAGES.includes(p) && p !== S.page) irPara(p); });
+
+function filtros(onPick, lista) {
+  return h('div', { class: 'row' }, (lista || ['Todos', 'TDS', 'TCW', 'RC', 'PG']).map((f) => h('button', { class: 'pill' + (S.filtro === f ? ' on' : ''), onclick: () => { S.filtro = f; onPick ? onPick() : render(); } }, f)));
+}
+function cabecalho(sub, titulo, ...extra) {
+  return h('header', { class: 'head' }, h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span', { class: 'sub' }, sub), h('h1', null, titulo)), h('div', { class: 'row' }, extra));
+}
+
+/* ---------- Semana ---------- */
+function pgSemana() {
+  const seg = segunda(S.sem); const dias = [...Array(6)].map((_, i) => { const d = new Date(seg); d.setDate(d.getDate() + i); return iso(d); });
+  const sab = parse(dias[5]);
+  const titulo = `${seg.getDate()} a ${sab.getDate()} de ${MESES[sab.getMonth()]}`;
+  const prod = S.itens.filter((i) => i.fase === 'producao');
+
+  const estoque = h('section', { class: 'grid' }, CANAIS.map((c) => {
+    const pronto = prod.filter((i) => i.canal === c.id && i.etapa === 5).length;
+    const andamento = prod.filter((i) => i.canal === c.id && i.etapa >= 1 && i.etapa <= 4).length;
+    const cor = pronto < META ? '#C92A2A' : '#2B8A3E';
+    return h('div', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', { style: 'font-size:15px' }, c.nome), chipC(c.id)),
+      h('div', { class: 'row', style: 'align-items:baseline' }, h('span', { class: 'big', style: 'color:' + cor }, pronto), h('span', { class: 'sub' }, `prontos (Agendado) · meta ${META} · ${andamento} em produção`)),
+      h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, pronto / META * 100)}%;background:${cor}` })),
+      h('span', { class: 'sub', style: 'font-weight:400' }, `Roteiro: ${c.rot} · Edição: ${c.ed}`));
+  }));
+
+  const plan = h('div', { class: 'plan' }, h('span'), dias.map((d) => h('span', { style: 'font-size:12px;font-weight:600;color:var(--mute);padding:0 4px' + (d === hoje() ? ';color:var(--ink)' : '') }, fmtDia(d) + (d === hoje() ? ' · hoje' : ''))),
+    CANAIS.map((c) => [
+      h('div', { class: 'row', style: 'font-size:13px;font-weight:600;flex-wrap:nowrap' }, chipC(c.id), c.nome.replace('The ', '')),
+      dias.map((d, i) => {
+        const its = S.itens.filter((x) => x.canal === c.id && x.dataPost === d && (x.fase === 'producao' || x.fase === 'validada'));
+        if (its.length) return h('div', { class: 'cell has' }, its.map((x) => h('div', { style: 'display:flex;flex-direction:column;gap:4px', onclick: () => abrir(x.id) }, h('div', { class: 'row', style: 'gap:4px' }, chipT(x.tipo), x.fase === 'validada' ? chip('#F1F2F4', '#3B3F48', 'não iniciado') : null), h('span', { class: 'x' }, x.titulo || 'Sem título'))));
+        const sug = c.novo ? 'Validada' : (i % 2 === 0 ? 'Funciona' : 'Teste');
+        return h('div', { class: 'cell' }, h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Vago · sugestão'), chipT(sug));
+      })
+    ]));
+
+  let kb = prod.filter((i) => (i.etapa || 0) < 6 || dias.includes(i.dataPost));
+  if (S.filtro !== 'Todos') kb = kb.filter((i) => i.canal === S.filtro);
+  const kanban = h('div', { class: 'kb' }, ETAPAS.map((nome, n) => {
+    const cards = kb.filter((i) => (i.etapa || 0) === n).sort((a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9'));
+    const colEl = h('div', { class: 'kcol' + (n === 2 ? ' rev' : ''),
+      ondragover: (e) => { e.preventDefault(); colEl.classList.add('over'); }, ondragleave: () => colEl.classList.remove('over'),
+      ondrop: (e) => { e.preventDefault(); colEl.classList.remove('over'); const it = S.itens.find((i) => i.id === e.dataTransfer.getData('text/plain')); if (it) mover(it, n); } },
+    h('div', { class: 'kh' }, h('span', null, nome), h('span', { style: 'color:var(--mute)' }, cards.length)),
+    n === 2 ? h('span', { style: 'font-size:11px;color:light-dark(#6B3A00,#F3C37A);padding:0 4px' }, 'Só vai para Voz depois que a Livia aprovar.') : null,
+    cards.map((it) => h('div', { class: 'card', draggable: 'true', ondragstart: (e) => e.dataTransfer.setData('text/plain', it.id), onclick: (e) => { if (!e.target.closest('button')) abrir(it.id); } },
+      h('div', { class: 'row', style: 'gap:6px' }, chipC(it.canal), chipT(it.tipo), it.aprovacao && it.aprovacao !== 'rascunho' && n <= 2 ? chip(APROV[it.aprovacao][1], APROV[it.aprovacao][2], APROV[it.aprovacao][0]) : null),
+      h('span', { class: 't' }, it.titulo || 'Sem título'),
+      h('div', { class: 'row', style: 'justify-content:space-between;flex-wrap:nowrap' }, h('span', { class: 'm' }, (it.pessoa || '—') + ' · ' + fmtDia(it.dataPost)),
+        h('div', { class: 'arrows' }, h('button', { 'aria-label': 'Voltar uma etapa', onclick: () => mover(it, (it.etapa || 0) - 1) }, '‹'), h('button', { 'aria-label': 'Avançar uma etapa', onclick: () => mover(it, (it.etapa || 0) + 1) }, '›'))))));
+    return colEl;
+  }));
+
+  return [
+    cabecalho(`Semana de ${titulo} · domingo é folga`, 'Organização da semana',
+      h('button', { class: 'btn', onclick: () => { S.sem--; render(); } }, '‹ Anterior'),
+      S.sem ? h('button', { class: 'btn', onclick: () => { S.sem = 0; render(); } }, 'Esta semana') : null,
+      h('button', { class: 'btn', onclick: () => { S.sem++; render(); } }, 'Próxima ›'),
+      h('button', { class: 'btn dark', onclick: () => irPara('ideias') }, '+ Puxar ideia validada')),
+    estoque,
+    h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:14px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', null, h('h2', null, 'Plano de entregas · ritmo de 2 dias'), h('span', { class: 'sub', style: 'font-weight:400' }, 'A cada 2 dias: 1 tema que já funciona (ou remodelagem) + 1 teste. Canais novos: só ideias validadas até ter histórico.')),
+        h('div', { class: 'row' }, Object.keys(TIPOS).map(chipT))),
+      h('div', { class: 'scroll' }, plan)),
+    h('section', { style: 'display:flex;flex-direction:column;gap:12px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', { style: 'font-size:18px' }, 'Kanban de produção'), filtros()),
+      h('span', { class: 'sub', style: 'font-weight:400' }, 'Arraste os cartões entre as colunas ou use ‹ ›. Clique num cartão para abrir o roteiro.'),
+      h('div', { class: 'scroll' }, kanban))
+  ];
+}
+
+/* ---------- Ideias ---------- */
+function pgIdeias() {
+  const fTitulo = h('input', { type: 'text', id: 'n-titulo', placeholder: 'Ex.: mãe descobre que o filho tem outra família' });
+  const fCanal = h('select', { id: 'n-canal' }, CANAIS.map((c) => h('option', { value: c.id }, c.nome)));
+  const fSub = h('input', { type: 'text', id: 'n-sub', placeholder: 'Ex.: Half Siblings', list: 'subs' });
+  const fRef = h('input', { type: 'url', id: 'n-ref', placeholder: 'https://youtube.com/…' });
+  const subsList = h('datalist', { id: 'subs' }, [...new Set(S.itens.map((i) => (i.subnicho || '').trim()).filter(Boolean))].map((s) => h('option', { value: s })));
+  const form = h('form', { class: 'panel row', style: 'align-items:flex-end;gap:12px', onsubmit: async (e) => {
+    e.preventDefault(); if (!fTitulo.value.trim()) return fTitulo.focus();
+    const c = CH[fCanal.value];
+    await criar({ fase: 'ideia', titulo: fTitulo.value.trim(), canal: c.id, subnicho: fSub.value.trim(), referencia: fRef.value.trim(), tipo: c.novo ? 'Validada' : 'Teste', pessoa: c.rot });
+    fTitulo.value = ''; fRef.value = ''; render(); document.getElementById('n-titulo')?.focus();
+  } },
+  h('label', { class: 'field', style: 'flex:3 1 260px' }, 'Nova ideia', fTitulo), h('label', { class: 'field', style: 'flex:1 1 170px' }, 'Canal', fCanal),
+  h('label', { class: 'field', style: 'flex:1 1 150px' }, 'Subnicho', fSub), h('label', { class: 'field', style: 'flex:2 1 200px' }, 'Link de referência', fRef),
+  subsList, h('button', { class: 'btn dark', type: 'submit' }, 'Adicionar'));
+
+  const funcionando = subnichos('Todos').filter((s) => s.status === 'Funcionando' && (S.filtro === 'Todos' || s.canal === S.filtro));
+  const sugest = h('section', { class: 'panel', style: 'background:light-dark(#EEF6F0,#16241A);border-color:light-dark(#CFE6D5,#2A4A33);display:flex;flex-direction:column;gap:10px' },
+    h('h2', { style: 'font-size:16px;color:light-dark(#1F4D2A,#9FD8AE)' }, 'Sugeridas pelo sistema'),
+    h('span', { class: 'sub', style: 'font-weight:400' }, 'Remodelagens nascem sozinhas quando um vídeo fica Bom (veja Validadas). Subnichos que estão funcionando e merecem mais um vídeo:'),
+    funcionando.length ? h('div', { class: 'row' }, funcionando.map((s) => h('button', { class: 'btn sm', onclick: () => { fCanal.value = s.canal; fSub.value = s.nome; fTitulo.focus(); } }, s.canal + ' · ' + s.nome + ' · ' + fmtX(s.media)))) : h('span', { class: 'empty' }, 'Aparece aqui quando houver métricas suficientes (3 vídeos com números por canal).'));
+
+  const COLS = [['Banco de ideias', 'Tudo que surgir. Sem filtro.', 'ideia'], ['Aprovadas', 'A Livia aprovou. Falta título, thumb e gancho.', 'aprovada'], ['Validadas', 'Prontas. Escolha o dia e mande para a semana.', 'validada']];
+  const quadro = h('section', { style: 'display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start' }, COLS.map(([nome, sub, fase], n) => {
+    const its = S.itens.filter((i) => i.fase === fase && (S.filtro === 'Todos' || i.canal === S.filtro)).sort((a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9') || (b.criado || 0) - (a.criado || 0));
+    return h('div', { class: 'kcol', style: 'min-height:200px' },
+      h('div', { style: 'padding:2px 4px 4px' }, h('div', { class: 'kh', style: 'padding:0' }, h('span', { style: 'font-size:14px' }, nome), h('span', { style: 'color:var(--mute)' }, its.length)), h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, sub)),
+      its.length ? null : h('span', { class: 'empty' }, 'Nada aqui ainda.'),
+      its.map((it) => {
+        const ok = [!!(it.titulo || '').trim(), !!(it.thumb || '').trim(), !!(it.gancho || '').trim()];
+        const data = h('input', { type: 'date', value: it.dataPost || addDias(hoje(), 1), 'aria-label': 'Dia de postar', style: 'height:36px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--field);font-size:14px' });
+        let acoes;
+        if (n === 0) acoes = [h('button', { class: 'btn sm', onclick: () => { apagar(it.id); render(); } }, 'Descartar'), S.dono ? h('button', { class: 'btn sm dark', style: 'flex:1', onclick: () => { salvar(it.id, { fase: 'aprovada' }); render(); } }, 'Aprovar') : h('span', { class: 'sub', style: 'font-size:12px' }, 'Aguardando a Livia')];
+        else if (n === 1) acoes = [h('button', { class: 'btn sm', onclick: () => { salvar(it.id, { fase: 'ideia' }); render(); } }, 'Voltar'), h('button', { class: 'btn sm dark', style: 'flex:1', onclick: () => { if (ok.every(Boolean)) { salvar(it.id, { fase: 'validada' }); render(); } else { toast('Preencha título, thumb e gancho para validar.'); abrir(it.id); } } }, 'Validar')];
+        else acoes = [data, h('button', { class: 'btn sm dark', style: 'flex:1', onclick: () => { salvar(it.id, { fase: 'producao', etapa: 0, dataPost: data.value || null, aprovacao: 'rascunho' }); toast('Foi para a semana.'); render(); } }, 'Mandar para a semana')];
+        return h('div', { class: 'card', style: 'cursor:default' },
+          h('div', { class: 'row', style: 'gap:6px' }, chipC(it.canal), chipT(it.tipo), it.subnicho ? chip('#F1F2F4', '#3B3F48', it.subnicho) : null),
+          h('span', { class: 't', style: 'font-size:14px;cursor:pointer', onclick: () => abrir(it.id) }, it.titulo || 'Sem título'),
+          h('span', { class: 'm' }, 'Por ' + (it.criadoPor || '—') + (it.referencia && /^https:\/\//.test(it.referencia) ? ' · ' : ''), it.referencia && /^https:\/\//.test(it.referencia) ? h('a', { href: it.referencia, target: '_blank', rel: 'noopener', style: 'color:#1864AB' }, 'referência') : null),
+          n > 0 ? h('div', { class: 'row', style: 'gap:6px' }, ['Título', 'Thumb', 'Gancho'].map((l, j) => chip(ok[j] ? '#E6F4EA' : '#FFF1DB', ok[j] ? '#24642F' : '#8A4B00', (ok[j] ? '✓ ' : '○ ') + l))) : null,
+          h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, acoes),
+          h('button', { class: 'btn sm', style: 'align-self:flex-start;border:none;background:none;padding:0;color:var(--mute)', onclick: () => abrir(it.id) }, 'Abrir e editar'));
+      }));
+  }));
+  return [cabecalho('Ideia bruta → aprovada pela Livia → validada (título + thumb + gancho) → semana', 'Ideias'), form, sugest, filtros(), quadro];
+}
+
+/* ---------- Editor de roteiro (usado no Roteiro e na gaveta) ---------- */
+function editor(it, ondeFica) {
+  const up = (campo) => (e) => salvar(it.id, { [campo]: e.target.type === 'number' ? (e.target.value === '' ? null : +e.target.value) : e.target.value });
+  const campo = (label, k, tipo, extra) => h('label', { class: 'field' }, label, h(tipo === 'area' ? 'textarea' : 'input', { type: tipo === 'area' ? null : (tipo || 'text'), value: it[k] || '', onchange: up(k), rows: tipo === 'area' ? 2 : null, ...extra }));
+  const status = APROV[it.aprovacao || 'rascunho'];
+  const cont = h('span', { class: 'sub', style: 'color:var(--ink);font-weight:600' });
+  const atualizaCont = (t) => { const w = palavras(t); cont.textContent = `${w} palavras · ≈ ${(w / 150).toFixed(1).replace('.', ',')} min de vídeo`; };
+  let timer;
+  const texto = h('textarea', { id: 'roteiro-' + it.id, value: it.roteiro || '', placeholder: 'Escreva ou cole o roteiro aqui. O contador estima a duração (≈ 150 palavras por minuto).', style: 'min-height:440px;font-size:16px',
+    oninput: (e) => { atualizaCont(e.target.value); clearTimeout(timer); const v = e.target.value; timer = setTimeout(() => salvar(it.id, { roteiro: v }), 1500); },
+    onchange: (e) => { clearTimeout(timer); salvar(it.id, { roteiro: e.target.value }); } });
+  atualizaCont(it.roteiro);
+  const checks = it.checks || [];
+  const ficha = S.fichas[it.canal] || {};
+  const n = nota(it);
+  const comentario = h('textarea', { rows: 2, placeholder: 'Escreva um comentário…', 'aria-label': 'Novo comentário' });
+  const reRender = () => ondeFica === 'gaveta' ? abrir(it.id) : render();
+
+  const aprov = (st) => {
+    const campos = { aprovacao: st };
+    if (st === 'enviado' && (it.etapa || 0) < 2) campos.etapa = 2;
+    if (st === 'aprovado') { campos.etapa = Math.max(3, it.etapa || 0); campos.aprovadoEm = Date.now(); }
+    if (st === 'ajustes') { campos.ajustes = (it.ajustes || 0) + 1; campos.etapa = 1; }
+    salvar(it.id, campos); reRender();
+  };
+
+  return h('div', { style: 'display:flex;flex-direction:column;gap:18px' },
+    h('header', { class: 'head' },
+      h('div', { style: 'display:flex;flex-direction:column;gap:8px' },
+        h('div', { class: 'row', style: 'gap:6px' }, chipC(it.canal), chipT(it.tipo), h('span', { class: 'sub' }, `${it.fase === 'producao' ? ETAPAS[it.etapa || 0] : it.fase} · ${it.pessoa || '—'} · post ${fmtDia(it.dataPost)}`)),
+        h('h1', { style: 'font-size:clamp(24px,2.6vw,32px)' }, it.titulo || 'Sem título')),
+      h('span', { class: 'chip', style: `height:36px;padding:0 16px;border-radius:18px;font-size:13px;background:${status[1]};color:${status[2]}` }, status[0])),
+    h('div', { class: 'ed' },
+      h('div', { class: 'l' },
+        h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px' }, h('h2', null, 'Briefing'),
+          campo('Título', 'titulo'), campo('Conceito da thumb', 'thumb', 'area'), campo('Gancho (primeiros 15 s)', 'gancho', 'area'),
+          campo('Subnicho', 'subnicho', 'text', { list: 'subs-ed' }), h('datalist', { id: 'subs-ed' }, [...new Set(S.itens.map((i) => (i.subnicho || '').trim()).filter(Boolean))].map((s) => h('option', { value: s }))),
+          campo('Vídeo de referência', 'referencia', 'url'), campo('Fontes', 'fontes', 'area'),
+          h('div', { class: 'row', style: 'gap:10px' },
+            h('label', { class: 'field', style: 'flex:1 1 120px' }, 'Canal', h('select', { value: it.canal, onchange: up('canal') }, CANAIS.map((c) => h('option', { value: c.id }, c.id)))),
+            h('label', { class: 'field', style: 'flex:1 1 140px' }, 'Tipo', h('select', { value: it.tipo || 'Teste', onchange: up('tipo') }, Object.keys(TIPOS).map((t) => h('option', { value: t }, t))))),
+          h('div', { class: 'row', style: 'gap:10px' },
+            h('label', { class: 'field', style: 'flex:1 1 120px' }, 'Roteirista', h('select', { value: it.pessoa || 'Livia', onchange: up('pessoa') }, ['Livia', 'Vitória'].map((p) => h('option', { value: p }, p)))),
+            h('label', { class: 'field', style: 'flex:1 1 140px' }, 'Dia de postar', h('input', { type: 'date', value: it.dataPost || '', onchange: (e) => { salvar(it.id, { dataPost: e.target.value || null }); } })))),
+        h('details', { class: 'panel', style: `background:light-dark(${CH[it.canal].bg},#1E1B2B)` },
+          h('summary', { style: 'cursor:pointer;font-weight:700;font-family:Space Grotesk,sans-serif' }, 'Ficha do canal · ' + CH[it.canal].nome),
+          h('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-top:12px' },
+            ['tom', 'duracao', 'estrutura', 'bloqueadas', 'titulos'].map((k, i) => h('label', { class: 'field' }, ['Tom', 'Duração-alvo', 'Estrutura padrão', 'Palavras que bloqueiam a voz', 'Títulos que funcionaram'][i],
+              h('textarea', { rows: 2, value: ficha[k] || '', onchange: (e) => { S.fichas[it.canal] = { ...(S.fichas[it.canal] || {}), [k]: e.target.value }; salvarDoc('fichas/' + it.canal, S.fichas[it.canal]); } })))))),
+      h('div', { class: 'c' },
+        h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' },
+          h('div', { class: 'row', style: 'justify-content:space-between' }, h('label', { for: 'roteiro-' + it.id, style: 'font-weight:700;font-family:Space Grotesk,sans-serif;font-size:17px' }, 'Roteiro'), cont),
+          h('div', { class: 'field' }, texto),
+          h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Salva sozinho enquanto você escreve.'))),
+      h('div', { class: 'l' },
+        h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:4px' }, h('h2', { style: 'margin-bottom:6px' }, 'Checklist de entrega'),
+          CHECKS.map((c, i) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!checks[i], onchange: (e) => { const nv = [...checks]; nv[i] = e.target.checked; salvar(it.id, { checks: nv }); } }), c))),
+        h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Aprovação'),
+          h('span', { class: 'sub', style: 'font-weight:400' }, 'A roteirista envia. Só a Livia aprova ou pede ajustes.' + (it.ajustes ? ` Rodadas de ajuste: ${it.ajustes}.` : '')),
+          h('button', { class: 'btn', onclick: () => aprov('enviado') }, 'Enviar para a Livia'),
+          S.dono ? h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('button', { class: 'btn warn', style: 'flex:1', onclick: () => aprov('ajustes') }, 'Pedir ajustes'), h('button', { class: 'btn ok', style: 'flex:1', onclick: () => aprov('aprovado') }, 'Aprovar')) : null),
+        h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Comentários'),
+          (it.comentarios || []).map((c) => h('div', { class: 'cm' }, h('b', null, (c.autor || '—') + ' · ' + new Date(c.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })), h('span', null, c.texto))),
+          h('div', { class: 'field' }, comentario),
+          h('button', { class: 'btn', onclick: () => { const t = comentario.value.trim(); if (!t) return; salvar(it.id, { comentarios: [...(it.comentarios || []), { autor: eu(), texto: t, em: Date.now() }] }); reRender(); } }, 'Comentar')),
+        h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Métricas do vídeo'),
+          h('div', { class: 'row', style: 'gap:8px' },
+            ['views48', 'ctr', 'ret'].map((k, i) => h('label', { class: 'field', style: 'flex:1 1 80px' }, ['Views 48h', 'CTR %', 'Retenção %'][i], h('input', { type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: (it.metricas || {})[k] ?? '', 'data-m': k })))),
+          h('button', { class: 'btn dark', onclick: (e) => { const m = {}; e.target.closest('section').querySelectorAll('[data-m]').forEach((inp) => { m[inp.dataset.m] = inp.value === '' ? null : +inp.value; }); registrarMetricas(it, m); reRender(); } }, 'Salvar e calcular nota'),
+          n ? h('span', { class: 'sub', style: 'color:' + CLASSE[n.classe][2] }, CLASSE[n.classe][0] + (n.x != null ? ' · ' + fmtX(n.x) + ' a mediana do canal' : ' · precisa de 3 vídeos com números no canal')) : null),
+        h('button', { class: 'btn danger', onclick: (e) => { if (e.target.dataset.c) { apagar(it.id); fechar(); render(); } else { e.target.dataset.c = '1'; e.target.textContent = 'Clique de novo para apagar de vez'; } } }, 'Apagar este item'))));
+}
+
+function registrarMetricas(it, m) {
+  salvar(it.id, { metricas: m, ...(it.fase === 'producao' && (it.etapa || 0) < 6 ? { etapa: 6 } : {}) });
+  const n = nota({ ...it, metricas: m });
+  if (n && n.classe === 'bom' && !it.remodelGerada) { salvar(it.id, { remodelGerada: true }); gerarRemodelagem(it); }
+}
+
+/* ---------- Roteiro ---------- */
+function pgRoteiro() {
+  const mesa = S.itens.filter((i) => i.fase === 'producao' && (i.etapa === 1 || i.etapa === 2 || (i.etapa === 0)) && (S.filtro === 'Todos' || i.canal === S.filtro))
+    .sort((a, b) => (b.etapa || 0) - (a.etapa || 0) || (a.dataPost || '9').localeCompare(b.dataPost || '9'));
+  if (!S.sel || !S.itens.find((i) => i.id === S.sel)) S.sel = (mesa.find((i) => i.aprovacao === 'enviado') || mesa[0] || {}).id || null;
+  const sel = S.itens.find((i) => i.id === S.sel);
+  const grupos = [['Aguardando a Livia', (i) => i.aprovacao === 'enviado'], ['Ajustes pedidos', (i) => i.aprovacao === 'ajustes'], ['Escrevendo', (i) => i.etapa === 1 && !['enviado', 'ajustes'].includes(i.aprovacao)], ['A fazer', (i) => i.etapa === 0 && !['enviado', 'ajustes'].includes(i.aprovacao)]];
+  return [
+    cabecalho('Na mesa: roteiros a fazer, escrevendo e em revisão', 'Roteiro e aprovação', filtros()),
+    h('div', { style: 'display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start' },
+      h('aside', { class: 'panel', style: 'flex:1 1 240px;max-width:100%;display:flex;flex-direction:column;gap:12px' },
+        mesa.length ? grupos.map(([nome, fn]) => { const its = mesa.filter(fn); return its.length ? [h('span', { class: 'sub', style: 'font-size:12px;text-transform:none' }, nome + ' · ' + its.length), its.map((it) => h('button', { class: 'vrow', style: 'text-align:left;' + (it.id === S.sel ? 'border-color:var(--ink);border-width:2px' : ''), onclick: () => { S.sel = it.id; render(); } }, h('div', { class: 'row', style: 'gap:6px' }, chipC(it.canal), chipT(it.tipo)), h('span', { style: 'font-size:13px;font-weight:600' }, it.titulo || 'Sem título'), h('span', { class: 'm', style: 'font-size:12px;color:var(--mute)' }, (it.pessoa || '—') + ' · ' + fmtDia(it.dataPost))))] : null; })
+          : h('span', { class: 'empty' }, 'Nenhum roteiro na mesa. Mande ideias validadas para a semana.')),
+      h('div', { style: 'flex:999 1 600px' }, sel ? editor(sel, 'pagina') : h('div', { class: 'panel empty' }, 'Escolha um roteiro na lista.')))
+  ];
+}
+
+/* ---------- Importar CSV do YouTube Studio ---------- */
+const norm = (s) => (s || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const normT = (s) => norm(s).replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ');
+function parseCSV(txt) {
+  txt = txt.replace(/^\uFEFF/, ''); const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < txt.length; i++) {
+    const c = txt[i];
+    if (q) { if (c === '"') { if (txt[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; } else if (c !== '\r') f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x.trim()));
+}
+function num(s) {
+  s = (s || '').toString().trim().replace(/\s|%/g, ''); if (!s || s === '-' || s === '—') return null;
+  if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else if (s.includes(',')) s = /,\d{1,2}$/.test(s) ? s.replace(',', '.') : s.replace(/,/g, '');
+  const n = +s; return isFinite(n) ? n : null;
+}
+const MES = { jan: 0, fev: 1, feb: 1, mar: 2, abr: 3, apr: 3, mai: 4, may: 4, jun: 5, jul: 6, ago: 7, aug: 7, set: 8, sep: 8, out: 9, oct: 9, nov: 10, dez: 11, dec: 11 };
+function dataPub(s) {
+  s = norm(s); let m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return iso(new Date(+m[1], +m[2] - 1, +m[3]));
+  m = s.match(/(\d{1,2})\s*(?:de\s*)?([a-z]{3})[a-z]*\.?\s*(?:de\s*)?,?\s*(\d{4})/); if (m && MES[m[2]] != null) return iso(new Date(+m[3], MES[m[2]], +m[1]));
+  m = s.match(/([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/); if (m && MES[m[1]] != null) return iso(new Date(+m[3], MES[m[1]], +m[2]));
+  m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return iso(new Date(+m[3], +m[2] - 1, +m[1]));
+  return null;
+}
+function colunas(head) {
+  const H = head.map(norm); const f = (...t) => H.findIndex((x) => t.some((k) => typeof k === 'string' ? x === k : k.test(x)));
+  return { id: f('conteudo', 'content', 'id do video', 'video id'), titulo: f(/titulo/, /title/), pub: f(/publica/, /publish/), data: f('data', 'date', 'dia', 'day'),
+    views: f('visualizacoes', 'views'), ctr: f(/taxa de cliques/, /click-through/, /^ctr/), ret: f(/porcentagem media/, /average percentage/, /media visualizada/) };
+}
+async function lerArquivos(files) {
+  const out = [];
+  for (const file of files) {
+    if (/\.zip$/i.test(file.name)) {
+      if (!window.JSZip) throw new Error('O leitor de ZIP não carregou. Extraia o ZIP e envie o arquivo "Dados da tabela.csv".');
+      const z = await window.JSZip.loadAsync(await file.arrayBuffer());
+      for (const n of Object.keys(z.files)) if (/\.csv$/i.test(n) && !z.files[n].dir) out.push({ nome: n, rows: parseCSV(await z.files[n].async('string')) });
+    } else out.push({ nome: file.name, rows: parseCSV(await file.text()) });
+  }
+  return out;
+}
+function analisar(arqs) {
+  const vids = {}, diarios = {};
+  for (const a of arqs) {
+    if (a.rows.length < 2) continue; const c = colunas(a.rows[0]); if (c.views < 0 || (c.id < 0 && c.titulo < 0)) continue;
+    for (const r of a.rows.slice(1)) {
+      const id = c.id >= 0 ? (r[c.id] || '').trim() : '', tit = c.titulo >= 0 ? (r[c.titulo] || '').trim() : '';
+      if (!id && !tit) continue; if (/^total/.test(norm(id)) || /^total/.test(norm(tit))) continue;
+      const k = id || tit; const v = vids[k] = vids[k] || { id, titulo: tit };
+      if (!v.titulo) v.titulo = tit; if (c.pub >= 0 && !v.pub) v.pub = dataPub(r[c.pub]);
+      if (c.data >= 0) { const d = dataPub(r[c.data]); if (d) { diarios[k] = diarios[k] || {}; diarios[k][d] = (diarios[k][d] || 0) + (num(r[c.views]) || 0); } continue; }
+      v.views = num(r[c.views]); if (c.ctr >= 0) v.ctr = num(r[c.ctr]); if (c.ret >= 0) v.ret = num(r[c.ret]);
+    }
+  }
+  const hj = parse(hoje());
+  for (const [k, v] of Object.entries(vids)) {
+    const d = diarios[k];
+    if (d && v.pub) {
+      const ini = parse(v.pub); ini.setDate(ini.getDate() - 1); const dias = Object.keys(d).filter((x) => x >= iso(ini)).sort();
+      const i0 = dias.findIndex((x) => d[x] > 0);
+      if (i0 >= 0 && dias.length - i0 >= 2) { v.v48 = d[dias[i0]] + d[dias[i0 + 1]]; v.exato = true; }
+    }
+    if (v.pub) v.idade = Math.round((hj - parse(v.pub)) / 86400000);
+    if (v.v48 == null && v.views != null && v.idade >= 1 && v.idade <= 3) { v.v48 = Math.round(v.views * 2 / v.idade); v.dist = Math.abs(v.idade - 2); }
+  }
+  const todasDatas = Object.values(diarios).flatMap((o) => Object.keys(o)).sort();
+  const lista = Object.values(vids).filter((v) => v.views != null || v.v48 != null).sort((a, b) => (b.pub || '').localeCompare(a.pub || ''));
+  lista.inicio = todasDatas[0] || null;
+  return lista;
+}
+function casar(v, canal) {
+  let it = v.id && S.itens.find((i) => i.ytId === v.id); if (it) return it.id;
+  const t = normT(v.titulo);
+  it = t && S.itens.find((i) => i.canal === canal && !i.ytId && normT(i.titulo) === t); if (it) return it.id;
+  it = v.pub && S.itens.find((i) => i.canal === canal && !i.ytId && i.fase === 'producao' && i.dataPost === v.pub); return it ? it.id : 'novo';
+}
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+async function aplicarImport() {
+  const { canal, vids } = S.imp; let n = 0, novos = 0; S.importando = true; render();
+  for (const v of vids) {
+    if (v.alvo === 'ignorar') continue;
+    const it = v.alvo === 'novo' ? null : S.itens.find((i) => i.id === v.alvo);
+    const p = (it && it.metricas) || {};
+    const m = { ...p, viewsTotal: v.views ?? p.viewsTotal ?? null, ctr: v.ctr ?? p.ctr ?? null, ret: v.ret ?? p.ret ?? null, importadoEm: hoje() };
+    if (v.v48 != null && (v.exato || p.v48fonte == null || (p.v48fonte !== 'exato' && v.dist <= (p.v48dist ?? 9)))) { m.views48 = v.v48; m.v48fonte = v.exato ? 'exato' : 'estimado'; m.v48dist = v.exato ? 0 : v.dist; }
+    if (!it) { await criar({ fase: 'producao', etapa: 6, canal, titulo: v.titulo || 'Sem título', pessoa: CH[canal].rot, dataPost: v.pub || null, ytId: v.id || null, metricas: m, aprovacao: 'aprovado' }); novos++; }
+    else {
+      const campos = { metricas: m }; if (v.id) campos.ytId = v.id; if (!it.dataPost && v.pub) campos.dataPost = v.pub; if (it.fase === 'producao' && (it.etapa || 0) < 6) campos.etapa = 6;
+      await salvar(it.id, campos);
+      const nn = m.views48 ? nota({ ...it, metricas: m }) : null;
+      if (nn && nn.classe === 'bom' && !it.remodelGerada) { await salvar(it.id, { remodelGerada: true }); await gerarRemodelagem(it); }
+    }
+    n++; await pausa(150);
+  }
+  S.imp = null; S.importando = false; toast(`${n} vídeos atualizados${novos ? `, ${novos} novos cadastrados` : ''}.`); render();
+}
+function painelImport() {
+  const selC = h('select', { id: 'imp-canal' }, CANAIS.map((c) => h('option', { value: c.id }, c.nome)));
+  if (S.impCanal) selC.value = S.impCanal;
+  const arq = h('input', { type: 'file', id: 'imp-arq', accept: '.csv,.zip', multiple: true });
+  const ler = async () => {
+    if (!arq.files.length) return toast('Escolha o arquivo exportado do Studio.');
+    try {
+      const vids = analisar(await lerArquivos([...arq.files]));
+      if (!vids.length) return toast('Não achei a coluna de visualizações nesse arquivo. Confira se é o export do Modo avançado.');
+      const ini = vids.inicio;
+      S.impCanal = selC.value; S.imp = { canal: selC.value, vids: vids.map((v) => { let alvo = casar(v, selC.value); if (alvo === 'novo' && ini && v.pub && v.pub < ini) alvo = 'ignorar'; return { ...v, alvo }; }) }; render();
+    } catch (e) { toast(e.message || 'Não consegui ler o arquivo.'); }
+  };
+  const passo = (t) => h('li', { style: 'margin-bottom:4px' }, t);
+  const kids = [
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Importar do YouTube Studio'), h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Nada se conecta ao seu canal: você só sobe o arquivo.')),
+    h('details', null, h('summary', { style: 'cursor:pointer;font-size:14px;font-weight:600' }, 'Como exportar (1 minuto por canal)'),
+      h('ol', { style: 'font-size:14px;line-height:1.5;margin:10px 0 0;padding-left:20px' },
+        passo('Abra o YouTube Studio do canal › Análises › Modo avançado (canto superior direito).'),
+        passo('Deixe na aba Conteúdo e escolha o período "Últimos 28 dias".'),
+        passo('Confira se aparecem as colunas Visualizações e Taxa de cliques na miniatura. Se quiser retenção, adicione Porcentagem média visualizada pelo seletor de métricas.'),
+        passo('Clique no botão de download (seta para baixo) › Valores separados por vírgula (.csv). Vai baixar um .zip.'),
+        passo('Aqui: escolha o canal, suba o .zip inteiro e clique em Ler arquivo. Repita para o outro canal.'),
+        passo('Faça isso todo dia (segunda a sábado): é assim que o site pega as views de 48h de cada vídeo.'))),
+    h('div', { class: 'row', style: 'align-items:flex-end;gap:12px' },
+      h('label', { class: 'field', style: 'flex:1 1 180px' }, 'Canal do arquivo', selC),
+      h('label', { class: 'field', style: 'flex:2 1 260px' }, 'Arquivo (.zip ou .csv)', arq),
+      h('button', { class: 'btn dark', onclick: ler }, 'Ler arquivo'))
+  ];
+  if (S.imp) {
+    const doCanal = S.itens.filter((i) => i.canal === S.imp.canal && i.fase === 'producao').sort((a, b) => (b.dataPost || '').localeCompare(a.dataPost || ''));
+    kids.push(h('span', { class: 'sub', style: 'font-weight:400' }, `${S.imp.vids.length} vídeos no arquivo. Os publicados antes do período do arquivo vêm marcados como Ignorar. Confira a coluna "Vincular a" e clique em Aplicar.`),
+      h('div', { class: 'scroll', style: 'max-height:460px;overflow-y:auto' }, h('table', null,
+        h('thead', null, h('tr', null, ['Vídeo', 'Publicado', 'Views no período', 'Views 48h', 'CTR', 'Retenção', 'Vincular a'].map((t) => h('th', null, t)))),
+        h('tbody', null, S.imp.vids.map((v) => h('tr', null,
+          h('td', { style: 'font-weight:600;max-width:280px' }, v.titulo || v.id),
+          h('td', { style: 'white-space:nowrap' }, v.pub ? fmtDia(v.pub) : '—'),
+          h('td', { class: 'n' }, v.views != null ? fmtN(v.views) : '—'),
+          h('td', { class: 'n' }, v.v48 != null ? (v.exato ? '' : '≈ ') + fmtN(v.v48) : '—'),
+          h('td', { class: 'n' }, v.ctr != null ? String(v.ctr).replace('.', ',') + '%' : '—'),
+          h('td', { class: 'n' }, v.ret != null ? String(v.ret).replace('.', ',') + '%' : '—'),
+          h('td', null, h('select', { value: v.alvo, 'aria-label': 'Vincular vídeo', style: 'height:36px;max-width:240px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:13px', onchange: (e) => { v.alvo = e.target.value; } },
+            h('option', { value: 'novo' }, '+ Cadastrar como vídeo postado'), h('option', { value: 'ignorar' }, 'Ignorar'),
+            doCanal.map((i) => h('option', { value: i.id }, fmtDia(i.dataPost) + ' · ' + (i.titulo || 'Sem título').slice(0, 50)))))))))),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { S.imp = null; render(); } }, 'Cancelar'),
+        h('button', { class: 'btn ok', disabled: S.importando || null, onclick: aplicarImport }, S.importando ? 'Aplicando…' : 'Aplicar importação')),
+      h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, '≈ = estimado pela idade do vídeo no dia do arquivo. A nota usa o valor mais próximo de 48h que o site já viu.'));
+  }
+  return h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px;border-color:light-dark(#C5D3F5,#2E3A5C)' }, kids);
+}
+
+/* ---------- Métricas ---------- */
+function pgMetricas() {
+  const postados = S.itens.filter((i) => i.fase === 'producao' && (S.filtro === 'Todos' || i.canal === S.filtro));
+  const semNum = postados.filter((i) => i.etapa >= 5 && !(i.metricas && i.metricas.views48)).sort((a, b) => (b.dataPost || '').localeCompare(a.dataPost || ''));
+  const comNum = postados.filter((i) => i.metricas && i.metricas.views48).map((i) => ({ i, n: nota(i) }));
+  const selV = h('select', { id: 'm-video' }, semNum.length ? semNum.map((i) => h('option', { value: i.id }, i.canal + ' · ' + fmtDia(i.dataPost) + ' · ' + (i.titulo || 'Sem título'))) : h('option', { value: '' }, 'Nenhum vídeo postado sem números'));
+  const inps = ['views48', 'ctr', 'ret'].map((k) => h('input', { type: 'number', min: '0', step: 'any', inputmode: 'decimal', 'data-m': k, placeholder: '0' }));
+  const form = h('form', { class: 'row', style: 'align-items:flex-end;gap:12px', onsubmit: (e) => {
+    e.preventDefault(); const it = S.itens.find((i) => i.id === selV.value); if (!it) return;
+    const m = {}; inps.forEach((x) => { m[x.dataset.m] = x.value === '' ? null : +x.value; }); if (!m.views48) return toast('Coloque as views de 48h.');
+    registrarMetricas(it, m); render();
+  } },
+  h('label', { class: 'field', style: 'flex:3 1 260px' }, 'Lançar métricas do vídeo', selV),
+  ['Views 48h', 'CTR %', 'Retenção %'].map((l, i) => h('label', { class: 'field', style: 'flex:1 1 100px' }, l, inps[i])),
+  h('button', { class: 'btn dark', type: 'submit' }, 'Calcular nota'));
+
+  const grupos = h('section', { style: 'display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));align-items:start' },
+    ['bom', 'medio', 'ruim', 'base'].map((k) => {
+      const its = comNum.filter((v) => v.n.classe === k).sort((a, b) => (b.n.x || 0) - (a.n.x || 0));
+      if (k === 'base' && !its.length) return null;
+      const regra = { bom: '≥ 1,3× a mediana', medio: '0,7× a 1,3×', ruim: '< 0,7×', base: 'menos de 3 vídeos com números' }[k];
+      return h('div', { class: 'panel', style: `border-top:4px solid ${CLASSE[k][1]};display:flex;flex-direction:column;gap:10px` },
+        h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', { style: 'color:' + CLASSE[k][2] }, { bom: 'Bons', medio: 'Medianos', ruim: 'Ruins', base: 'Sem base ainda' }[k]), h('span', { class: 'sub', style: 'font-size:12px' }, regra)),
+        its.length ? its.map(({ i, n }) => h('div', { class: 'vrow', onclick: () => abrir(i.id) },
+          h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row', style: 'gap:6px' }, chipC(i.canal), chipT(i.tipo)), h('b', { style: 'font-family:Space Grotesk,sans-serif;font-size:18px;color:' + CLASSE[k][2] }, fmtX(n.x))),
+          h('span', { style: 'font-size:13px;font-weight:600' }, i.titulo || 'Sem título'),
+          h('span', { style: 'font-size:12px;color:var(--mute)' }, [i.subnicho, fmtN(i.metricas.views48) + ' views 48h', i.metricas.ctr != null ? 'CTR ' + String(i.metricas.ctr).replace('.', ',') + '%' : null, i.metricas.ret != null ? 'Ret. ' + String(i.metricas.ret).replace('.', ',') + '%' : null].filter(Boolean).join(' · ')))) : h('span', { class: 'empty' }, 'Nenhum vídeo aqui.'));
+    }));
+
+  const remodel = S.itens.filter((i) => i.tipo === 'Remodelagem' && i.fase === 'validada' && (S.filtro === 'Todos' || i.canal === S.filtro));
+  const subs = subnichos(S.filtro);
+  const STC = { Funcionando: ['#E6F4EA', '#24642F'], 'Em teste': ['#FFF1DB', '#8A4B00'], Descansando: ['#ECEDF0', '#3B3F48'] };
+  return [
+    cabecalho('Nota = views em 48h ÷ mediana dos últimos 10 vídeos do mesmo canal', 'Métricas', filtros()),
+    painelImport(), h('details', { class: 'panel' }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Lançar métricas de um vídeo à mão'), h('div', { style: 'margin-top:12px' }, form)), grupos,
+    h('div', { style: 'display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start' },
+      h('section', { class: 'panel', style: 'flex:1 1 360px;background:light-dark(#EEF6F0,#16241A);border-color:light-dark(#CFE6D5,#2A4A33);display:flex;flex-direction:column;gap:10px' },
+        h('h2', { style: 'color:light-dark(#1F4D2A,#9FD8AE)' }, 'Próximas remodelagens (automáticas)'),
+        h('span', { class: 'sub', style: 'font-weight:400' }, 'Todo vídeo Bom gera uma remodelagem 2 dias depois, mesmo subnicho. Ela espera em Ideias › Validadas.'),
+        remodel.length ? remodel.map((r) => h('div', { class: 'vrow', onclick: () => abrir(r.id) }, h('div', { class: 'row', style: 'gap:6px' }, chipC(r.canal), h('span', { style: 'font-size:13px;font-weight:600' }, r.titulo)), h('span', { style: 'font-size:12px;color:var(--mute)' }, 'Sugerido para ' + fmtDia(r.dataPost)))) : h('span', { class: 'empty' }, 'Nenhuma por enquanto.')),
+      h('section', { class: 'panel', style: 'flex:1.4 1 440px;display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Subnichos'),
+        subs.length ? h('div', { class: 'scroll' }, h('table', null, h('thead', null, h('tr', null, ['Canal', 'Subnicho', 'Vídeos', 'Média', 'Status'].map((t) => h('th', null, t)))),
+          h('tbody', null, subs.map((s) => h('tr', null, h('td', null, chipC(s.canal)), h('td', { style: 'font-weight:600' }, s.nome), h('td', { class: 'n' }, s.n), h('td', { class: 'n' }, fmtX(s.media)), h('td', null, chip(STC[s.status][0], STC[s.status][1], s.status))))))) : h('span', { class: 'empty' }, 'Preencha o subnicho dos vídeos para ver o ranking.'),
+        h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Descansando = os 2 últimos vídeos do subnicho ficaram Ruins. Volta sozinho depois de 2 semanas.')))
+  ];
+}
+
+/* ---------- Mensal ---------- */
+function pgMensal() {
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + S.mes);
+  const chave = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const doMes = S.itens.filter((i) => i.fase === 'producao' && (i.dataPost || '').startsWith(chave) && i.etapa >= 6);
+  const comNota = doMes.map((i) => ({ i, n: nota(i) })).filter((v) => v.n);
+  const tiles = h('section', { class: 'grid' }, CANAIS.map((c) => {
+    const vs = comNota.filter((v) => v.i.canal === c.id); const tot = doMes.filter((i) => i.canal === c.id).length;
+    const cnt = (k) => vs.filter((v) => v.n.classe === k).length; const b = cnt('bom'), m = cnt('medio'), r = cnt('ruim'); const cls = b + m + r;
+    const best = subnichos(c.id).filter((s) => s.media != null)[0];
+    const pct = (x) => cls ? (x / cls * 100) + '%' : '0%';
+    return h('div', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, c.nome), chipC(c.id)),
+      h('div', { class: 'row', style: 'gap:22px' }, h('div', null, h('div', { class: 'big', style: 'font-size:26px' }, tot), h('span', { class: 'sub' }, 'postados')), h('div', null, h('div', { class: 'big', style: 'font-size:26px;color:#2B8A3E' }, cls ? Math.round(b / cls * 100) + '%' : '—'), h('span', { class: 'sub' }, 'bons'))),
+      h('div', { class: 'stack3' }, h('i', { style: `width:${pct(b)};background:#2B8A3E` }), h('i', { style: `width:${pct(m)};background:#E8B04B` }), h('i', { style: `width:${pct(r)};background:#E03131` })),
+      h('span', { style: 'font-size:12px' }, `${b} bons · ${m} medianos · ${r} ruins`),
+      h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Melhor subnicho: ' + (best ? best.nome + ' (' + fmtX(best.media) + ')' : 'ainda sem histórico')));
+  }));
+  const testes = comNota.filter((v) => v.i.tipo === 'Teste' && v.n.classe !== 'base');
+  const viraram = testes.filter((v) => v.n.classe === 'bom');
+  const top = comNota.filter((v) => v.n.x != null).sort((a, b) => b.n.x - a.n.x).slice(0, 5);
+  const rots = ['Livia', 'Vitória'].map((p) => { const its = doMes.filter((i) => i.pessoa === p); const aj = its.reduce((s, i) => s + (i.ajustes || 0), 0); return { p, qtd: its.length, bons: comNota.filter((v) => v.i.pessoa === p && v.n.classe === 'bom').length, aj: its.length ? (aj / its.length).toFixed(1).replace('.', ',') : '0' }; });
+  const dec = h('textarea', { id: 'decisoes', rows: 4, value: (S.mensal[chave] || {}).texto || '', placeholder: 'Ex.: manter Half Siblings 1× por semana no TDS; parar Reality; testar 2 subnichos novos no Royal Column.', onchange: (e) => { S.mensal[chave] = { texto: e.target.value }; salvarDoc('mensal/' + chave, { texto: e.target.value, por: eu(), em: Date.now() }); } });
+  return [
+    cabecalho('Visão geral do mês · o que deu certo e o que não deu', MESES[d.getMonth()][0].toUpperCase() + MESES[d.getMonth()].slice(1) + ' ' + d.getFullYear(),
+      h('button', { class: 'btn', onclick: () => { S.mes--; render(); } }, '‹ Mês anterior'), h('button', { class: 'btn', onclick: () => { S.mes++; render(); } }, 'Próximo ›')),
+    tiles,
+    h('div', { style: 'display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start' },
+      h('section', { class: 'panel', style: 'flex:1 1 280px;display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Testes de tema'),
+        h('div', { class: 'row', style: 'align-items:baseline' }, h('span', { class: 'big', style: 'font-size:38px' }, `${viraram.length} de ${testes.length}`), h('span', { class: 'sub' }, 'temas novos ficaram Bons')),
+        h('span', { style: 'font-size:13px' }, viraram.length ? 'Viraram fixos: ' + [...new Set(viraram.map((v) => v.i.subnicho || v.i.titulo))].join(', ') + '.' : 'Nenhum teste virou Bom ainda.')),
+      h('section', { class: 'panel', style: 'flex:1.4 1 380px;display:flex;flex-direction:column;gap:6px' }, h('h2', { style: 'margin-bottom:6px' }, 'Top 5 do mês'),
+        top.length ? top.map((v, k) => h('div', { class: 'row', style: 'flex-wrap:nowrap;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer', onclick: () => abrir(v.i.id) }, h('b', { style: 'width:20px;color:var(--mute)' }, k + 1), chipC(v.i.canal), h('span', { style: 'flex:1;font-size:13px;font-weight:600' }, v.i.titulo || 'Sem título'), h('b', { style: 'color:#24642F;white-space:nowrap' }, fmtX(v.n.x)))) : h('span', { class: 'empty' }, 'Sem vídeos com nota neste mês.')),
+      h('section', { class: 'panel', style: 'flex:1 1 260px;display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Roteiristas'),
+        rots.map((r) => h('div', { class: 'cm' }, h('b', { style: 'font-size:14px' }, r.p), h('span', null, `${r.qtd} roteiros · ${r.bons} bons · ${r.aj} rodada(s) de ajuste por roteiro`))))),
+    h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' }, h('label', { for: 'decisoes', style: 'font-weight:700;font-family:Space Grotesk,sans-serif;font-size:17px' }, 'Decisões para o próximo mês'), h('div', { class: 'field' }, dec), h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Salva quando você sai do campo.'))
+  ];
+}
+
+/* ---------- gaveta ---------- */
+const drawer = document.getElementById('drawer'), sheet = document.getElementById('sheet');
+function abrir(id) {
+  const it = S.itens.find((i) => i.id === id); if (!it) return;
+  S.aberto = id; sheet.replaceChildren(h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn', onclick: fechar }, 'Fechar')), editor(it, 'gaveta'));
+  drawer.classList.add('open');
+}
+function fechar() { S.aberto = null; drawer.classList.remove('open'); render(); }
+drawer.querySelector('.shade').addEventListener('click', fechar);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.aberto) fechar(); });
+
+/* ---------- render ---------- */
+const main = document.getElementById('main');
+function editando() { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && (main.contains(a) || sheet.contains(a)); }
+function refresh() { if (editando()) { S.pend = true; return; } render(); }
+function render() {
+  S.pend = false;
+  document.querySelectorAll('nav a[data-p]').forEach((a) => a.classList.toggle('on', a.dataset.p === S.page));
+  if (!S.carregado) return;
+  const pg = { semana: pgSemana, ideias: pgIdeias, roteiro: pgRoteiro, metricas: pgMetricas, mensal: pgMensal }[S.page];
+  const kids = [];
+  try { kids.push(...pg()); } catch (e) { kids.push(h('div', { class: 'banner' }, 'Algo deu errado nesta tela: ' + e.message)); }
+  main.replaceChildren(...kids);
+  if (S.aberto) { const it = S.itens.find((i) => i.id === S.aberto); if (it && !sheet.contains(document.activeElement)) { const y = sheet.scrollTop; abrir(S.aberto); sheet.scrollTop = y; } }
+}
+document.addEventListener('focusout', () => setTimeout(() => { if (S.pend && !editando()) render(); }, 300));
+
+/* ---------- Supabase (login do KGD Cloud) ---------- */
+const SB_URL = 'https://vzpxlrypbiieuicbwtka.supabase.co';
+const SB_KEY = 'sb_publishable_9rPkYoAYD4hHJzgfmQ6DMA_4vhtexOT';
+const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+const canais = [];
+function criarDb() {
+  const emitir = (mapa, cb) => cb({ docs: [...mapa].map(([id, data]) => ({ id, data: () => data })) });
+  function itens() {
+    return {
+      onSnapshot(cb, err) {
+        const mapa = new Map();
+        sb.from('kgd_roteiros_itens').select('id,data').then(({ data, error }) => { if (error) return err && err(error); data.forEach((r) => mapa.set(r.id, r.data)); emitir(mapa, cb); });
+        canais.push(sb.channel('roteiros-itens').on('postgres_changes', { event: '*', schema: 'public', table: 'kgd_roteiros_itens' }, (p) => {
+          if (p.eventType === 'DELETE') mapa.delete(p.old.id); else mapa.set(p.new.id, p.new.data); emitir(mapa, cb);
+        }).subscribe());
+      },
+      doc(id) {
+        return {
+          set: async (d) => { const { error } = await sb.from('kgd_roteiros_itens').upsert({ id, data: d }); if (error) throw error; },
+          update: async (d) => { const { error } = await sb.rpc('kgd_roteiros_patch', { p_id: id, p_patch: d }); if (error) throw error; },
+          delete: async () => { const { error } = await sb.from('kgd_roteiros_itens').delete().eq('id', id); if (error) throw error; }
+        };
+      }
+    };
+  }
+  function docs(nome) {
+    const pre = nome + '/';
+    return {
+      onSnapshot(cb, err) {
+        const mapa = new Map();
+        sb.from('kgd_roteiros_docs').select('path,data').like('path', pre + '%').then(({ data, error }) => { if (error) return err && err(error); data.forEach((r) => mapa.set(r.path.slice(pre.length), r.data)); emitir(mapa, cb); });
+        canais.push(sb.channel('roteiros-' + nome).on('postgres_changes', { event: '*', schema: 'public', table: 'kgd_roteiros_docs' }, (p) => {
+          const row = p.eventType === 'DELETE' ? p.old : p.new; if (!row || !String(row.path || '').startsWith(pre)) return;
+          if (p.eventType === 'DELETE') mapa.delete(row.path.slice(pre.length)); else mapa.set(row.path.slice(pre.length), row.data); emitir(mapa, cb);
+        }).subscribe());
+      }
+    };
+  }
+  return {
+    collection: (n) => n === 'itens' ? itens() : docs(n),
+    doc: (path) => ({ set: async (d) => { const { error } = await sb.from('kgd_roteiros_docs').upsert({ path, data: d }); if (error) throw error; } })
+  };
+}
+
+function telaLogin(msg) {
+  document.getElementById('nav').style.display = 'none';
+  const email = h('input', { type: 'email', id: 'l-email', autocomplete: 'username', required: true });
+  const senha = h('input', { type: 'password', id: 'l-senha', autocomplete: 'current-password', required: true });
+  const aviso = h('span', { class: 'sub', role: 'alert', style: 'color:#C92A2A;font-weight:600;min-height:20px' }, msg || '');
+  const botao = h('button', { class: 'btn dark', type: 'submit', style: 'width:100%' }, 'Entrar');
+  main.replaceChildren(h('div', { style: 'flex:1;display:flex;align-items:center;justify-content:center;min-height:80vh' },
+    h('form', { class: 'panel', style: 'width:min(400px,100%);display:flex;flex-direction:column;gap:14px;padding:28px', onsubmit: async (e) => {
+      e.preventDefault(); botao.disabled = true; botao.textContent = 'Entrando…'; aviso.textContent = '';
+      const { error } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: senha.value });
+      if (error) { aviso.textContent = /invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message; botao.disabled = false; botao.textContent = 'Entrar'; return; }
+      iniciar();
+    } },
+    h('h1', { style: 'font-size:28px' }, 'Central de Roteiros'),
+    h('span', { class: 'sub', style: 'font-weight:400' }, 'Entre com o mesmo e-mail e senha do KGD Cloud.'),
+    h('label', { class: 'field' }, 'E-mail', email), h('label', { class: 'field' }, 'Senha', senha), aviso, botao)));
+  email.focus();
+}
+
+async function sair() { canais.forEach((c) => sb.removeChannel(c)); canais.length = 0; await sb.auth.signOut(); S.itens = []; S.carregado = false; telaLogin(); }
+
+async function iniciar() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return telaLogin();
+  const { data: euInfo, error } = await sb.rpc('kgd_roteiros_eu');
+  if (error) return telaLogin('Não consegui verificar sua conta: ' + error.message);
+  if (!euInfo || !euInfo.membro) { await sb.auth.signOut(); return telaLogin('Sua conta do KGD Cloud ainda não está aprovada. Fale com o Samuel.'); }
+  S.nome = euInfo.nome || 'Equipe'; S.dono = !!euInfo.aprovador; S.podeEscrever = true;
+  document.getElementById('nav').style.display = '';
+  const me = document.getElementById('me');
+  me.replaceChildren(h('div', null, 'Você: ' + S.nome + (S.dono ? ' (aprova roteiros)' : '')), h('button', { class: 'btn sm', style: 'margin-top:8px;background:#22252B;border-color:#2E3138;color:#C9CCD4', onclick: sair }, 'Sair'));
+  S.db = criarDb();
+  main.replaceChildren(h('div', { class: 'empty' }, 'Carregando os dados da equipe…'));
+  const fim = setTimeout(() => { if (!S.carregado) { S.carregado = true; render(); } }, 10000);
+  S.db.collection('itens').onSnapshot((snap) => { S.itens = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (!S.carregado) { S.carregado = true; clearTimeout(fim); render(); } else refresh(); }, (e) => { clearTimeout(fim); S.carregado = true; toast('Erro ao ler os dados: ' + (e && e.message || '')); render(); });
+  S.db.collection('fichas').onSnapshot((snap) => { S.fichas = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
+  S.db.collection('mensal').onSnapshot((snap) => { S.mensal = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
+}
+
+S.page = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'semana';
+if (!sb) main.replaceChildren(h('div', { class: 'banner' }, 'Não consegui carregar o sistema de login. Verifique a internet e recarregue a página.'));
+else iniciar();
+}
+</script>
+</body>
+</html>
