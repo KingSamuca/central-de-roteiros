@@ -62,6 +62,7 @@ main{flex:999 1 560px;padding:32px clamp(16px,3vw,40px) 56px;display:flex;flex-d
 <nav id="nav">
 <div class="brand"><b>Central de Roteiros</b><span>4 canais · Livia + Vitória</span></div>
 <a data-p="semana">Semana</a>
+<a data-p="agenda">Agenda do mês</a>
 <a data-p="temas">Radar de temas</a>
 <a data-p="ideias">Ideias</a>
 <a data-p="roteiro">Roteiro e aprovação</a>
@@ -95,6 +96,13 @@ main{flex:999 1 560px;padding:32px clamp(16px,3vw,40px) 56px;display:flex;flex-d
 .cell.has{cursor:pointer;background:var(--panel)}
 .cell .x{font-size:12px;line-height:1.35}
 .cell.sug{cursor:pointer}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:6px;min-width:960px}
+.calh{font-size:12px;font-weight:600;color:var(--mute);padding:0 6px}
+.agd{min-height:110px;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--panel);display:flex;flex-direction:column;gap:4px}
+.agd.fora{opacity:.35}.agd.dom{background:light-dark(#F1F2F4,#16181C)}.agd.hj{border-color:var(--ink);border-width:2px}
+.agn{font-size:12px;font-weight:700;color:var(--mute)}
+.ag{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px;line-height:1.3;cursor:pointer;padding:4px;border-radius:6px;background:light-dark(#FAFAFB,#1F2227)}
+.ag:hover{outline:1px solid #9DA1AB}
 .sel{height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--field);font-size:14px;color:var(--ink)}
 .cell.sug:hover{border-color:#9DA1AB}
 .scroll{overflow-x:auto;padding-bottom:6px}
@@ -283,51 +291,112 @@ let meusCanaisSet = null;
 const meusCanais = { has: (x) => (meusCanaisSet = meusCanaisSet || new Set(CANAIS.map((c) => normT(c.nome)))).has(x) };
 const agendaKey = (canal, dia) => canal + '_' + dia;
 
-function sugestoesSemana(dias) {
-  const out = {}; const usoCanal = {}; const donoTema = {}; const nichoUsado = new Set();
-  S.itens.filter((x) => dias.includes(x.dataPost) && (x.subnicho || '').trim()).forEach((x) => { const k = normT(x.subnicho); donoTema[k] = donoTema[k] || x.canal; usoCanal[x.canal + '|' + k] = (usoCanal[x.canal + '|' + k] || 0) + 1; });
+/* ---------- planejador automático (estratégia do canal) ----------
+   Monta a agenda sozinho a partir das métricas:
+   - Modo EM ALTA (algum tema validou nas últimas 3 semanas): prioridade para remodelar o que está dando certo,
+     voltas de vídeos validados espaçadas e um teste de vez em quando.
+   - Modo PERÍODO DE TESTES (nada validou nas últimas 3 semanas): mais voltas de vídeos validados e mais testes,
+     até a próxima validação.
+   - A meta de vídeos por mês de cada canal define quantos dias recebem vídeo. */
+const PADRAO = { alta: ['F', 'F', 'V', 'F', 'F', 'T', 'F', 'V'], testes: ['V', 'T', 'V', 'T', 'F'] };
+const META_PADRAO = 26;
+const metaMes = (canal) => { const v = +(((S.config || {})[canal]) || {}).videosMes; return v > 0 ? Math.min(v, 31) : META_PADRAO; };
+const temItem = (canal, d) => S.itens.some((x) => x.canal === canal && x.dataPost === d && (x.fase === 'producao' || x.fase === 'validada'));
+const semanaDe = (d) => iso(segundaDe(parse(d)));
+function segundaDe(dt) { const d = new Date(dt); const w = d.getDay() || 7; d.setDate(d.getDate() - w + 1); return d; }
+const ganho = (i) => { const m = i.metricas || {}; return m.rev != null ? +m.rev : vw(i); };
+function prioridadeTema(t) {
+  // peso: receita (ou views) dos vídeos validados, com mais peso para os recentes
+  return (t.validados || []).reduce((s, v) => s + ganho(v) * Math.max(0.2, 1 - idadeDe(v.dataPost) / 45), 0);
+}
+function modoCanal(canal) {
+  const r = radar(canal);
+  const quentes = r.filter((t) => ['Funciona', 'Problema de roteiro', 'Cansando o clique'].includes(t.st));
+  const temDados = S.itens.some((i) => i.canal === canal && i.metricas);
+  return { modo: quentes.length ? 'alta' : 'testes', quentes, temDados };
+}
+function diasDoPlano(canal, ini, fim) {
+  const meses = {};
+  for (let x = parse(ini); iso(x) <= fim; x.setDate(x.getDate() + 1)) { if (x.getDay() === 0) continue; const k = iso(x); (meses[k.slice(0, 7)] = meses[k.slice(0, 7)] || []).push(k); }
+  const out = [];
+  for (const [mes, dias] of Object.entries(meses)) {
+    const doMes = [];
+    for (let x = parse(mes + '-01'); iso(x).startsWith(mes); x.setDate(x.getDate() + 1)) if (x.getDay() !== 0) doMes.push(iso(x));
+    const jaTem = S.itens.filter((i) => i.canal === canal && (i.dataPost || '').startsWith(mes) && (i.fase === 'producao' || i.fase === 'validada')).length;
+    const fixos = doMes.filter((d) => d >= hoje() && !temItem(canal, d) && (((S.agenda || {})[agendaKey(canal, d)]) || {}).tipo);
+    const livres = doMes.filter((d) => d >= hoje() && !temItem(canal, d) && !fixos.includes(d));
+    const resta = Math.max(0, Math.min(livres.length, metaMes(canal) - jaTem - fixos.length));
+    const escolhidos = new Set(fixos);
+    for (let k = 0; k < resta; k++) escolhidos.add(livres[Math.min(livres.length - 1, Math.floor((k + 0.5) * livres.length / resta))]);
+    dias.filter((d) => escolhidos.has(d)).forEach((d) => out.push(d));
+  }
+  return out.sort();
+}
+function planoCompleto() {
+  const chave = S.itens.length + '|' + JSON.stringify(S.agenda || {}).length + '|' + JSON.stringify(S.config || {}) + '|' + (S.nicho || []).length + '|' + hoje() + '|' + (S.itensVersao || 0);
+  if (S._plano && S._plano.chave === chave) return S._plano.mapa;
+  const ini = hoje(); const f = new Date(); f.setMonth(f.getMonth() + 2, 0); const fim = iso(f);
+  const mapa = {}; const donoTemaSemana = {}; const nichoUsado = new Set();
   Object.values(S.agenda || {}).forEach((a) => { if (a && a.nicho) nichoUsado.add(a.nicho.video_id); });
-  const nicho = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal)));
+  const nicho = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal))); const ctxs = [];
   for (const c of CANAIS.filter((c) => !c.novo)) {
-    const r = radar(c.id);
-    const voltar = voltarLista(c.id); const refUsado = new Set(S.itens.map((x) => x.origem).filter(Boolean));
+    const r = radar(c.id); const { modo, quentes } = modoCanal(c.id);
+    const funciona = quentes.slice().sort((a, b) => prioridadeTema(b) - prioridadeTema(a));
+    const voltar = voltarLista(c.id).sort((a, b) => ganho(b.video) - ganho(a.video));
+    const testesTema = [...r.filter((t) => t.st === 'Em teste'), ...r.filter((t) => t.st === 'Pausado').sort((a, b) => b.best - a.best)];
+    const usoTema = {}; const usoSemana = {}; const ultimoV = {}; const refUsado = new Set(S.itens.map((x) => x.origem).filter(Boolean));
     Object.values(S.agenda || {}).forEach((a) => { if (a && a.ref) refUsado.add(a.ref); });
-    const funciona = r.filter((t) => ['Funciona', 'Problema de roteiro', 'Cansando o clique'].includes(t.st));
-    const teste = r.filter((t) => t.st === 'Em teste');
-    let ultimo = null; let voltouNaSemana = 0; let par = 0;
-    dias.forEach((d, i) => {
-      if (d < hoje() || S.itens.some((x) => x.canal === c.id && x.dataPost === d && (x.fase === 'producao' || x.fase === 'validada'))) return;
+    S.itens.filter((x) => x.canal === c.id && x.subnicho && x.dataPost).forEach((x) => { const k = normT(x.subnicho); if (!usoTema[k] || usoTema[k] < x.dataPost) usoTema[k] = x.dataPost; });
+    const gap = (k, d, n) => !usoTema[k] || (parse(d) - parse(usoTema[k])) / 864e5 >= n;
+    const livreSemana = (k, d) => { const w = semanaDe(d); const dono = donoTemaSemana[w + '|' + k]; return !dono || dono === c.id; };
+    const marca = (t, d) => { const k = normT(t.nome); usoTema[k] = d; const w = semanaDe(d); usoSemana[w + '|' + k] = (usoSemana[w + '|' + k] || 0) + 1; donoTemaSemana[w + '|' + k] = c.id; };
+    const pega = {
+      F: (d) => { const t = funciona.find((t) => { const k = normT(t.nome); return gap(k, d, 2) && livreSemana(k, d) && (usoSemana[semanaDe(d) + '|' + k] || 0) < 3; }); return t ? { tipo: 'Funciona', tema: t, porque: `Prioridade: ${t.validados.length} validado(s); último ${t.ultimoValidado ? fmtK(vw(t.ultimoValidado)) + ' views em ' + fmtDia(t.ultimoValidado.dataPost) : '—'}.` } : null; },
+      V: (d) => { const x = voltar.find((x) => { const k = normT(x.tema.nome); return !refUsado.has(x.video.id) && gap(k, d, 3) && livreSemana(k, d) && (!ultimoV[k] || (parse(d) - parse(ultimoV[k])) / 864e5 >= 7); }); if (!x) return null; refUsado.add(x.video.id); ultimoV[normT(x.tema.nome)] = d; return { tipo: 'Voltar', tema: x.tema, ref: x.video, porque: `Vídeo validado há ${idadeDe(x.video.dataPost)} dias (${fmtK(vw(x.video))} views).` }; },
+      T: (d) => {
+        const n = nicho.find((v) => !nichoUsado.has(v.video_id));
+        if (n) { nichoUsado.add(n.video_id); return { tipo: 'Teste', tema: null, nicho: n, porque: `Em alta no nicho: ${fmtN(Math.round(n.vph))} views/h.` }; }
+        const t = testesTema.find((t) => { const k = normT(t.nome); return gap(k, d, 7) && livreSemana(k, d); });
+        return t ? { tipo: 'Teste', tema: t, porque: t.st === 'Pausado' ? 'Tema fraco: só como teste de ângulo novo.' : 'Tema ainda sem validação.' } : null;
+      }
+    };
+    const reserva = { F: ['V', 'T'], V: ['F', 'T'], T: modo === 'testes' ? ['V', 'F'] : ['V', 'F'] };
+    ctxs.push({ c, r, modo, pega, reserva, marca, refUsado, passo: 0, dias: new Set(diasDoPlano(c.id, ini, fim)) });
+  }
+  const todos = [...new Set(ctxs.flatMap((x) => [...x.dias]))].sort();
+  for (const d of todos) for (const x of ctxs) {
+    if (!x.dias.has(d)) continue;
+    const { c, r, modo, pega, reserva, marca, refUsado } = x;
+    {
       const ov = (S.agenda || {})[agendaKey(c.id, d)];
       if (ov && ov.tipo) {
         const tema = ov.tema ? r.find((t) => normT(t.nome) === normT(ov.tema)) || { nome: ov.tema, st: 'Em teste', list: [], validados: [], porque: 'Tema escolhido pela equipe.' } : null;
         const refV = ov.ref ? S.itens.find((x) => x.id === ov.ref) || null : null;
-        out[c.id + '|' + d] = { tipo: ov.tipo, tema, nicho: ov.nicho || null, ref: refV, manual: true };
-        if (tema) { const k = normT(tema.nome); donoTema[k] = c.id; usoCanal[c.id + '|' + k] = (usoCanal[c.id + '|' + k] || 0) + 1; ultimo = k; }
-        return;
+        if (refV) refUsado.add(refV.id);
+        mapa[c.id + '|' + d] = { tipo: ov.tipo, tema, nicho: ov.nicho || null, ref: refV, manual: true, porque: 'Fixado pela equipe.' };
+        if (tema) marca(tema, d);
+        continue;
       }
-      const ok = (t, max) => { const k = normT(t.nome); return (!donoTema[k] || donoTema[k] === c.id) && (usoCanal[c.id + '|' + k] || 0) < max && k !== ultimo; };
-      const marca = (t) => { const k = normT(t.nome); donoTema[k] = c.id; usoCanal[c.id + '|' + k] = (usoCanal[c.id + '|' + k] || 0) + 1; ultimo = k; };
-      let s = null;
-      if (i % 2 === 0) {
-        const pegaVoltar = () => { const v = voltouNaSemana < 2 ? voltar.find((x) => !refUsado.has(x.video.id) && ok(x.tema, 1)) : null; if (v) { refUsado.add(v.video.id); voltouNaSemana++; return { tipo: 'Voltar', tema: v.tema, ref: v.video }; } return null; };
-        const pegaFunciona = () => { const f = funciona.find((t) => ok(t, 2)); return f ? { tipo: 'Funciona', tema: f } : null; };
-        s = par++ % 2 === 0 ? (pegaFunciona() || pegaVoltar()) : (pegaVoltar() || pegaFunciona());
-      } else {
-        const n = nicho.find((v) => !nichoUsado.has(v.video_id));
-        if (n) { nichoUsado.add(n.video_id); s = { tipo: 'Teste', tema: null, nicho: n }; }
-        else { const t = teste.find((t) => ok(t, 1)) || funciona.find((t) => ok(t, 2)); if (t) s = { tipo: 'Teste', tema: t }; }
-      }
-      if (!s) return;
-      if (s.tema) marca(s.tema);
-      out[c.id + '|' + d] = s;
-    });
+      const padrao = PADRAO[modo]; const quer = padrao[x.passo++ % padrao.length];
+      let s = pega[quer](d);
+      for (const alt of reserva[quer]) { if (s) break; s = pega[alt](d); }
+      if (!s) continue;
+      if (s.tema) marca(s.tema, d);
+      mapa[c.id + '|' + d] = { ...s, modo };
+    }
   }
+  S._plano = { chave, mapa };
+  return mapa;
+}
+function sugestoesSemana(dias) {
+  const mapa = planoCompleto(); const out = {};
+  for (const k of Object.keys(mapa)) if (dias.includes(k.split('|')[1])) out[k] = mapa[k];
   return out;
 }
 async function salvarAgenda(canal, dia, valor) {
   const k = agendaKey(canal, dia);
   valor = valor || { tipo: null, removido: true, por: eu(), em: Date.now() };
-  S.agenda = { ...(S.agenda || {}), [k]: valor };
+  S.agenda = { ...(S.agenda || {}), [k]: valor }; S._plano = null;
   try { await S.db.doc('agenda/' + k).set(valor); } catch (e) { toast('Não salvou: ' + (e && e.message || '')); }
 }
 
@@ -360,7 +429,7 @@ async function provedores() {
   catch (e) { S.provs = []; }
   return S.provs;
 }
-const resumoVideo = (i) => ({ titulo: i.titulo, views: vw(i), ctr: i.metricas && i.metricas.ctr, ret: i.metricas && i.metricas.ret, angulo: i.angulo || '', validado: validado(i, medCanal(i.canal)) });
+const resumoVideo = (i) => ({ titulo: i.titulo, views: vw(i), receita: i.metricas && i.metricas.rev, ctr: i.metricas && i.metricas.ctr, ret: i.metricas && i.metricas.ret, angulo: i.angulo || '', validado: validado(i, medCanal(i.canal)) });
 /* Leitura analítica do canal que vai junto para a IA: referência de views, régua de validação e o que mais validou. */
 function analiseCanal(canal) {
   const med = medCanal(canal); const r = radar(canal);
@@ -520,7 +589,7 @@ async function gerarRemodelagem(it) {
 }
 
 /* ---------- navegação ---------- */
-const PAGES = ['semana', 'temas', 'ideias', 'roteiro', 'metricas', 'mensal'];
+const PAGES = ['semana', 'agenda', 'temas', 'ideias', 'roteiro', 'metricas', 'mensal'];
 function irPara(p) { S.page = PAGES.includes(p) ? p : 'semana'; if (location.hash !== '#' + S.page) history.replaceState(null, '', '#' + S.page); render(); window.scrollTo(0, 0); }
 document.getElementById('nav').addEventListener('click', (e) => { const a = e.target.closest('a[data-p]'); if (a) irPara(a.dataset.p); });
 window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if (PAGES.includes(p) && p !== S.page) irPara(p); });
@@ -530,6 +599,58 @@ function filtros(onPick, lista) {
 }
 function cabecalho(sub, titulo, ...extra) {
   return h('header', { class: 'head' }, h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span', { class: 'sub' }, sub), h('h1', null, titulo)), h('div', { class: 'row' }, extra));
+}
+
+/* ---------- estratégia e agenda do mês ---------- */
+function resumoMes(canal, mes) {
+  const mapa = planoCompleto(); const c = { Funciona: 0, Voltar: 0, Teste: 0 };
+  Object.entries(mapa).forEach(([k, v]) => { const [cn, d] = k.split('|'); if (cn === canal && d.startsWith(mes)) c[v.tipo] = (c[v.tipo] || 0) + 1; });
+  const feitos = S.itens.filter((i) => i.canal === canal && (i.dataPost || '').startsWith(mes) && (i.fase === 'producao' || i.fase === 'validada')).length;
+  return { ...c, feitos };
+}
+function painelEstrategia(mesFixo) {
+  const mes = mesFixo || hoje().slice(0, 7);
+  return h('section', { class: 'grid' }, CANAIS.filter((c) => !c.novo).map((c) => {
+    const { modo, quentes, temDados } = modoCanal(c.id); const r = resumoMes(c.id, mes);
+    const meta = h('input', { type: 'number', min: '1', max: '31', value: metaMes(c.id), 'aria-label': 'Vídeos por mês', style: 'width:72px;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--field);font-size:15px',
+      onchange: (e) => { const v = Math.max(1, Math.min(31, +e.target.value || META_PADRAO)); S.config = { ...(S.config || {}), [c.id]: { ...((S.config || {})[c.id] || {}), videosMes: v } }; S._plano = null; salvarDoc('config/' + c.id, S.config[c.id]); render(); } });
+    const alta = modo === 'alta';
+    return h('div', { class: 'panel', style: `display:flex;flex-direction:column;gap:8px;border-left:4px solid ${alta ? '#2B8A3E' : '#E8B04B'}` },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, c.nome), chip(alta ? '#E6F4EA' : '#FFF1DB', alta ? '#24642F' : '#8A4B00', alta ? 'Em alta' : 'Período de testes')),
+      h('span', { style: 'font-size:13px' }, !temDados ? 'Sem métricas deste canal ainda: importe o CSV do Studio em Métricas para o plano usar os números dele.'
+        : alta ? `Validando agora: ${quentes.slice(0, 3).map((t) => t.nome).join(', ')}. Prioridade é remodelar isso; voltas e testes entram espaçados.`
+        : 'Nenhum tema validou nas últimas 3 semanas. O canal está em período de testes: mais voltas de vídeos validados e testes até a próxima validação.'),
+      h('div', { class: 'row', style: 'gap:14px;font-size:13px' }, h('span', null, h('b', null, r.Funciona), ' remodelagens'), h('span', null, h('b', null, r.Voltar), ' voltas'), h('span', null, h('b', null, r.Teste), ' testes'), h('span', { style: 'color:var(--mute)' }, `${r.feitos} já no mês`)),
+      h('label', { class: 'row', style: 'gap:8px;font-size:13px' }, 'Vídeos por mês', meta));
+  }));
+}
+function pgAgenda() {
+  const d0 = new Date(); d0.setDate(1); d0.setMonth(d0.getMonth() + (S.mesAg || 0));
+  const mes = iso(d0).slice(0, 7); const mapa = planoCompleto();
+  const canais = CANAIS.filter((c) => S.filtro === 'Todos' ? true : c.id === S.filtro);
+  const ini = segundaDe(d0); const fimMes = new Date(d0.getFullYear(), d0.getMonth() + 1, 0);
+  const cel = [];
+  for (let x = new Date(ini); x <= fimMes || x.getDay() !== 1; x.setDate(x.getDate() + 1)) {
+    const d = iso(x); const fora = !d.startsWith(mes); const dom = x.getDay() === 0;
+    const linhas = dom || fora ? [] : canais.map((c) => {
+      const its = S.itens.filter((i) => i.canal === c.id && i.dataPost === d && (i.fase === 'producao' || i.fase === 'validada'));
+      if (its.length) return its.map((i) => h('div', { class: 'ag', onclick: () => abrir(i.id) }, chipC(c.id), h('span', null, (i.titulo || 'Sem título').slice(0, 46))));
+      const s = mapa[c.id + '|' + d];
+      if (s) return h('div', { class: 'ag', title: s.porque || '', onclick: () => abrirSlot(c.id, d, s) }, chipC(c.id), chipSlot(s.tipo), h('span', null, (s.ref ? s.ref.titulo : s.tema ? s.tema.nome : s.nicho ? s.nicho.titulo : '').slice(0, 40)));
+      return null;
+    });
+    cel.push(h('div', { class: 'agd' + (fora ? ' fora' : '') + (dom ? ' dom' : '') + (d === hoje() ? ' hj' : '') }, h('span', { class: 'agn' }, String(x.getDate()) + (dom ? ' · folga' : '')), linhas));
+    if (x > fimMes && x.getDay() === 0) break;
+  }
+  return [
+    cabecalho('Montada sozinha pelas métricas. Clique num dia para gerar os títulos ou trocar o que vai nele.', 'Agenda de ' + MESES[d0.getMonth()] + ' ' + d0.getFullYear(),
+      h('button', { class: 'btn', onclick: () => { S.mesAg = (S.mesAg || 0) - 1; render(); } }, '‹ Mês anterior'),
+      S.mesAg ? h('button', { class: 'btn', onclick: () => { S.mesAg = 0; render(); } }, 'Este mês') : null,
+      h('button', { class: 'btn', onclick: () => { S.mesAg = (S.mesAg || 0) + 1; render(); } }, 'Próximo ›')),
+    painelEstrategia(mes),
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row' }, Object.keys(SLOT).map(chipSlot)), filtros(null, ['Todos', 'TDS', 'TCW'])),
+    h('div', { class: 'scroll' }, h('div', { class: 'cal' }, ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((n) => h('span', { class: 'calh' }, n)), cel))
+  ];
 }
 
 /* ---------- Semana ---------- */
@@ -558,13 +679,13 @@ function pgSemana() {
         const its = S.itens.filter((x) => x.canal === c.id && x.dataPost === d && (x.fase === 'producao' || x.fase === 'validada'));
         if (its.length) return h('div', { class: 'cell has' }, its.map((x) => h('div', { style: 'display:flex;flex-direction:column;gap:4px', onclick: () => abrir(x.id) }, h('div', { class: 'row', style: 'gap:4px' }, chipT(x.tipo), x.fase === 'validada' ? chip('#F1F2F4', '#3B3F48', 'não iniciado') : null), h('span', { class: 'x' }, x.titulo || 'Sem título'))));
         const s = sugs[c.id + '|' + d];
-        if (s) return h('div', { class: 'cell sug', title: s.tema ? s.tema.porque : (s.nicho ? s.nicho.canal + ' · ' + fmtK(s.nicho.views) + ' views' : ''), onclick: () => abrirSlot(c.id, d, s) },
+        if (s) return h('div', { class: 'cell sug', title: s.porque || '', onclick: () => abrirSlot(c.id, d, s) },
           h('div', { class: 'row', style: 'gap:4px' }, chipSlot(s.tipo), s.manual ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'fixado') : null),
           h('span', { class: 'x', style: 'font-weight:600' }, s.ref ? s.ref.titulo.slice(0, 70) + (s.ref.titulo.length > 70 ? '…' : '') : s.tema ? s.tema.nome : (s.nicho ? s.nicho.titulo.slice(0, 70) + (s.nicho.titulo.length > 70 ? '…' : '') : 'Escolher')),
           s.ref ? h('span', { style: 'font-size:11px;color:#1D4F91' }, 'Validado · ' + fmtK(vw(s.ref)) + ' views') : s.tema ? h('span', { style: 'font-size:11px;color:' + (ST[s.tema.st] || ST['Em teste'])[1] }, s.tema.st) : (s.nicho ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Nicho · ' + fmtN(Math.round(s.nicho.vph)) + ' views/h') : null));
-        const livre = !c.novo && d >= hoje();
-        const tipoVago = c.novo ? 'Validada' : (i % 2 === 0 ? 'Funciona' : 'Teste');
-        return h('div', { class: 'cell' + (livre ? ' sug' : ''), onclick: livre ? () => abrirSlot(c.id, d, { tipo: tipoVago, tema: null }) : null }, h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Vago · sugestão'), c.novo ? chipT('Validada') : chipSlot(tipoVago));
+        if (c.novo) return h('div', { class: 'cell' }, h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Vago · sugestão'), chipT('Validada'));
+        if (d < hoje()) return h('div', { class: 'cell' }, h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Sem vídeo'));
+        return h('div', { class: 'cell sug', onclick: () => abrirSlot(c.id, d, { tipo: 'Teste', tema: null }) }, h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Folga pela meta do mês'), h('span', { style: 'font-size:11px;color:var(--mute)' }, '+ colocar vídeo'));
       })
     ]));
 
@@ -592,8 +713,9 @@ function pgSemana() {
       h('button', { class: 'btn', onclick: () => { S.sem++; render(); } }, 'Próxima ›'),
       h('button', { class: 'btn dark', onclick: () => irPara('ideias') }, '+ Puxar ideia validada')),
     estoque,
+    painelEstrategia(),
     h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:14px' },
-      h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', null, h('h2', null, 'Plano de entregas · ritmo de 2 dias'), h('span', { class: 'sub', style: 'font-weight:400' }, 'Dias pares: tema que funciona (com ângulo novo) ou tema pronto pra voltar. Dias ímpares: teste, vindo do que performa no nicho. Tudo sai do Radar de temas e do garimpo do Editorial; clique num dia para gerar títulos ou trocar o que vai nele. Um tema não sai no TDS e no TCW na mesma semana. Canais novos: só ideias validadas até ter histórico.')),
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', null, h('h2', null, 'Plano da semana (montado automaticamente)'), h('span', { class: 'sub', style: 'font-weight:400' }, 'O sistema decide cada dia pelas métricas: remodela o que está validando, traz de volta vídeos validados e só testa quando precisa. Clique num dia para gerar os títulos ou, se quiser, trocar o que vai nele.')),
         h('div', { class: 'row' }, Object.keys(SLOT).map(chipSlot), chipT('Validada'))),
       h('div', { class: 'scroll' }, plan)),
     h('section', { style: 'display:flex;flex-direction:column;gap:12px' },
@@ -604,17 +726,22 @@ function pgSemana() {
 }
 
 /* ---------- Radar de temas ---------- */
+function naAgenda(canal, pred) {
+  const mapa = planoCompleto();
+  const dias = Object.keys(mapa).filter((k) => k.startsWith(canal + '|') && pred(mapa[k])).map((k) => k.split('|')[1]).sort();
+  return dias.length ? h('span', { style: 'color:#24642F;font-weight:600' }, 'Na agenda: ' + dias.slice(0, 3).map(fmtDia).join(', ')) : h('span', { style: 'color:var(--mute)' }, 'Fora da agenda');
+}
 function painelVoltar(f) {
   const lista = CANAIS.filter((c) => !c.novo && (f === 'Todos' || c.id === f)).flatMap((c) => voltarLista(c.id).map((x) => ({ ...x, canal: c.id })));
   return h('div', { class: 'panel', style: 'border-left:4px solid #1D4F91;display:flex;flex-direction:column;gap:10px' },
-    h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row' }, chip('#E7F0FB', '#1D4F91', 'Pronto pra voltar'), h('span', { style: 'font-size:14px' }, 'Só vídeos validados, com 3+ semanas, de temas sem vídeo validado recente e que ainda não foram remodelados.')), h('span', { class: 'sub' }, lista.length + (lista.length === 1 ? ' vídeo' : ' vídeos'))),
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row' }, chip('#E7F0FB', '#1D4F91', 'Pronto pra voltar'), h('span', { style: 'font-size:14px' }, 'Só vídeos validados, com 3+ semanas, de temas sem vídeo validado recente e que ainda não foram remodelados. O plano encaixa sozinho, maior receita primeiro.')), h('span', { class: 'sub' }, lista.length + (lista.length === 1 ? ' vídeo' : ' vídeos'))),
     lista.length ? h('div', { class: 'scroll' }, h('table', null,
-      h('thead', null, h('tr', null, ['Canal', 'Vídeo validado', 'Tema', 'Views', 'CTR', '% assistido', ''].map((t) => h('th', null, t)))),
+      h('thead', null, h('tr', null, ['Canal', 'Vídeo validado', 'Tema', 'Views', 'CTR', '% assistido', 'Agenda'].map((t) => h('th', null, t)))),
       h('tbody', null, lista.map((x) => h('tr', null,
         h('td', null, chipC(x.canal)),
         h('td', { style: 'max-width:380px' }, h('a', { href: '#', style: 'color:inherit;font-weight:600', onclick: (e) => { e.preventDefault(); abrir(x.video.id); } }, x.video.titulo), h('div', { style: 'font-size:11px;color:var(--mute)' }, fmtDia(x.video.dataPost))),
         h('td', null, x.tema.nome), h('td', { class: 'n' }, fmtK(vw(x.video))), h('td', { class: 'n' }, pctTxt(x.video.metricas.ctr)), h('td', { class: 'n' }, pctTxt(x.video.metricas.ret)),
-        h('td', null, h('button', { class: 'btn sm', onclick: () => agendar(x.canal, 'Voltar', { tema: x.tema.nome, ref: x.video.id }) }, 'Agendar volta')))))))
+        h('td', { style: 'white-space:nowrap;font-size:12px' }, naAgenda(x.canal, (v) => v.ref && v.ref.id === x.video.id)))))))
     : h('span', { class: 'empty' }, 'Nenhum vídeo validado esperando para voltar.'));
 }
 async function agendar(canal, tipo, extra) {
@@ -641,13 +768,13 @@ function pgTemas() {
     r.length ? h('section', { style: 'display:flex;flex-direction:column;gap:14px' }, grupos.map(([st, l]) => h('div', { class: 'panel', style: `border-left:4px solid ${ST[st][1]};display:flex;flex-direction:column;gap:10px` },
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row' }, chipS(st), h('span', { style: 'font-size:14px' }, ST[st][2])), h('span', { class: 'sub' }, l.length + (l.length === 1 ? ' tema' : ' temas'))),
       h('div', { class: 'scroll' }, h('table', null,
-        h('thead', null, h('tr', null, ['Canal', 'Tema', 'Último vídeo', 'Views', 'CTR', '% assistido', 'Validados', ''].map((t) => h('th', null, t)))),
+        h('thead', null, h('tr', null, ['Canal', 'Tema', 'Último vídeo', 'Views', 'CTR', '% assistido', 'Validados', 'Agenda'].map((t) => h('th', null, t)))),
         h('tbody', null, l.map((t) => h('tr', null,
           h('td', null, chipC(t.canal)), h('td', { style: 'font-weight:600' }, t.nome),
           h('td', { style: 'max-width:340px' }, h('a', { href: '#', style: 'color:inherit', onclick: (e) => { e.preventDefault(); abrir(t.last.id); } }, (t.last.titulo || '').slice(0, 80)), h('div', { style: 'font-size:11px;color:var(--mute)' }, fmtDia(t.last.dataPost))),
           h('td', { class: 'n' }, fmtK(vw(t.last))), h('td', { class: 'n' }, pctTxt(t.last.metricas.ctr)), h('td', { class: 'n' }, pctTxt(t.last.metricas.ret)),
           h('td', { class: 'n' }, `${t.validados.length} de ${t.list.length}`),
-          h('td', null, fracoTeste(st) ? h('button', { class: 'btn sm', onclick: () => agendar(t.canal, 'Teste', { tema: t.nome }) }, 'Testar ângulo novo') : st === 'Descansando' ? null : h('button', { class: 'btn sm', onclick: () => agendar(t.canal, 'Funciona', { tema: t.nome }) }, 'Agendar'))))))))))
+          h('td', { style: 'white-space:nowrap;font-size:12px' }, naAgenda(t.canal, (v) => v.tema && normT(v.tema.nome) === normT(t.nome)))))))))))
       : h('div', { class: 'panel empty' }, 'Ainda sem temas com números. Importe o CSV do Studio em Métricas e dê um tema aos vídeos abaixo.'),
     semTema.length ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' },
       h('h2', null, `Vídeos sem tema (${semTema.length})`),
@@ -912,7 +1039,7 @@ function dataPub(s) {
 function colunas(head) {
   const H = head.map(norm); const f = (...t) => H.findIndex((x) => t.some((k) => typeof k === 'string' ? x === k : k.test(x)));
   return { id: f('conteudo', 'content', 'id do video', 'video id'), titulo: f(/titulo/, /title/), pub: f(/publica/, /publish/), data: f('data', 'date', 'dia', 'day'),
-    views: f('visualizacoes', 'views'), ctr: f(/taxa de cliques/, /click-through/, /^ctr/), ret: f(/porcentagem media/, /average percentage/, /media visualizada/) };
+    views: f('visualizacoes', 'views'), ctr: f(/taxa de cliques/, /click-through/, /^ctr/), ret: f(/porcentagem media/, /average percentage/, /media visualizada/), rev: f(/^receita estimada( \(|$)/, /^estimated revenue( \(|$)/), rpm: f(/^rpm( \(|$)/) };
 }
 async function lerArquivos(files) {
   const out = [];
@@ -935,7 +1062,7 @@ function analisar(arqs) {
       const k = id || tit; const v = vids[k] = vids[k] || { id, titulo: tit };
       if (!v.titulo) v.titulo = tit; if (c.pub >= 0 && !v.pub) v.pub = dataPub(r[c.pub]);
       if (c.data >= 0) { const d = dataPub(r[c.data]); if (d) { diarios[k] = diarios[k] || {}; diarios[k][d] = (diarios[k][d] || 0) + (num(r[c.views]) || 0); } continue; }
-      v.views = num(r[c.views]); if (c.ctr >= 0) v.ctr = num(r[c.ctr]); if (c.ret >= 0) v.ret = num(r[c.ret]);
+      v.views = num(r[c.views]); if (c.ctr >= 0) v.ctr = num(r[c.ctr]); if (c.ret >= 0) v.ret = num(r[c.ret]); if (c.rev >= 0) v.rev = num(r[c.rev]); if (c.rpm >= 0) v.rpm = num(r[c.rpm]);
     }
   }
   const hj = parse(hoje());
@@ -967,7 +1094,7 @@ async function aplicarImport() {
     if (v.alvo === 'ignorar') continue;
     const it = v.alvo === 'novo' ? null : S.itens.find((i) => i.id === v.alvo);
     const p = (it && it.metricas) || {};
-    const m = { ...p, viewsTotal: v.views ?? p.viewsTotal ?? null, ctr: v.ctr ?? p.ctr ?? null, ret: v.ret ?? p.ret ?? null, importadoEm: hoje() };
+    const m = { ...p, viewsTotal: v.views ?? p.viewsTotal ?? null, ctr: v.ctr ?? p.ctr ?? null, ret: v.ret ?? p.ret ?? null, rev: v.rev ?? p.rev ?? null, rpm: v.rpm ?? p.rpm ?? null, importadoEm: hoje() };
     if (v.v48 != null && (v.exato || p.v48fonte == null || (p.v48fonte !== 'exato' && v.dist <= (p.v48dist ?? 9)))) { m.views48 = v.v48; m.v48fonte = v.exato ? 'exato' : 'estimado'; m.v48dist = v.exato ? 0 : v.dist; }
     if (!it) { await criar({ fase: 'producao', etapa: 6, canal, titulo: v.titulo || 'Sem título', pessoa: CH[canal].rot, dataPost: v.pub || null, ytId: v.id || null, metricas: m, aprovacao: 'aprovado' }); novos++; }
     else {
@@ -1131,12 +1258,12 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.slotAb
 const main = document.getElementById('main');
 function editando() { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && (main.contains(a) || sheet.contains(a)); }
 let radarTimer;
-function refresh() { clearTimeout(radarTimer); radarTimer = setTimeout(publicarRadar, 5000); if (editando()) { S.pend = true; return; } render(); }
+function refresh() { S._plano = null; clearTimeout(radarTimer); radarTimer = setTimeout(publicarRadar, 5000); if (editando()) { S.pend = true; return; } render(); }
 function render() {
   S.pend = false;
   document.querySelectorAll('nav a[data-p]').forEach((a) => a.classList.toggle('on', a.dataset.p === S.page));
   if (!S.carregado) return;
-  const pg = { semana: pgSemana, temas: pgTemas, ideias: pgIdeias, roteiro: pgRoteiro, metricas: pgMetricas, mensal: pgMensal }[S.page];
+  const pg = { semana: pgSemana, agenda: pgAgenda, temas: pgTemas, ideias: pgIdeias, roteiro: pgRoteiro, metricas: pgMetricas, mensal: pgMensal }[S.page];
   const kids = [];
   try { kids.push(...pg()); } catch (e) { kids.push(h('div', { class: 'banner' }, 'Algo deu errado nesta tela: ' + e.message)); }
   main.replaceChildren(...kids);
@@ -1225,6 +1352,7 @@ async function iniciar() {
   S.db.collection('itens').onSnapshot((snap) => { S.itens = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (!S.carregado) { S.carregado = true; clearTimeout(fim); render(); } else refresh(); }, (e) => { clearTimeout(fim); S.carregado = true; toast('Erro ao ler os dados: ' + (e && e.message || '')); render(); });
   S.db.collection('fichas').onSnapshot((snap) => { S.fichas = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
   S.db.collection('mensal').onSnapshot((snap) => { S.mensal = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
+  S.db.collection('config').onSnapshot((snap) => { S.config = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
   S.db.collection('agenda').onSnapshot((snap) => { S.agenda = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]).filter(([, v]) => v)); refresh(); }, () => {});
   carregarNicho(); setInterval(carregarNicho, 30 * 60 * 1000);
 }
