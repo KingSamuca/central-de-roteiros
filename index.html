@@ -520,13 +520,10 @@ function planoCompleto() {
       const elegiveis = banco.filter((i) => !bancoUsado.has(i.id) && (!i.aPartirDe || i.aPartirDe <= d));
       let livres = elegiveis.slice(0, 3);
       const passado = elegiveis.find((i) => i.passado); // todo dia de teste leva pelo menos 1 ideia do passado dela
-      if (passado && !livres.some((i) => i.passado)) livres = [passado, ...livres.slice(0, 2)];
-      else if (passado) livres = [passado, ...livres.filter((i) => i !== passado)];
+      // 2 ideias novas/mescladas + 1 do que já funcionou no canal (passado dela, no TCW)
+      if (passado) { const novas = elegiveis.filter((i) => !i.passado).slice(0, 2); livres = [...novas, passado].slice(0, 3); if (livres.length < 3) livres = [...livres, ...elegiveis.filter((i) => !livres.includes(i))].slice(0, 3); }
       if (livres.length) out.push({ v: base * 0.6 * explora * freio, banco: livres, s: { tipo: 'Teste', tema: null, ideia: livres[0], opcoes: livres, porque: (modo === 'testes' ? 'Período de testes: ' : 'Teste espaçado: ') + `3 ideias novas para este dia, tiradas do estudo do canal (${livres.map((i) => i.subnicho).filter(Boolean).filter((x, k, a) => a.indexOf(x) === k).join(', ')}). Escolha 1.` } });
-      const n = nicho.find((v) => !nichoUsado.has(v.video_id));
-      if (n) out.push({ v: base * 0.55 * explora * freio * (1 + Math.min(0.4, (n.vph || 0) / 5000)), s: { tipo: 'Teste', tema: null, nicho: n, porque: (modo === 'testes' ? 'Canal sem tema em alta: período de testes até a próxima validação. ' : 'Teste espaçado para achar o próximo tema. ') + `Em alta no nicho: ${fmtN(Math.round(n.vph || 0))} views/h.` } });
-      const tt = testesTema.find((t) => { const k = normT(t.nome); const ult = ultimoUso(k, d); return livreSemana(k, d) && (!ult || difDias(d, ult) >= 10); });
-      if (tt) out.push({ v: base * 0.5 * explora * freio, s: { tipo: 'Teste', tema: tt, porque: 'Tema que ainda não validou: mais um teste decide se ele entra na rotação.' } });
+      // testes vêm só do banco de ideias (3 por dia); o nicho alimenta as ideias, não vira teste cru
       return out.sort((a, b) => b.v - a.v);
     };
     ctxs.push({ c, r, modo, candidatos, marca, usoEvento, ultEvento, bancoUsado, refUsado, nichoUsado, ultimoV, hist, dias: new Set(diasDoPlano(c.id, ini, fim)) });
@@ -720,9 +717,6 @@ function abrirSlot(canal, dia, sug) {
       h('span', { class: 'sub', style: 'font-size:12px' }, 'Performando no nicho agora'),
       h('b', null, nicho.titulo), h('span', { style: 'font-size:13px;color:var(--mute)' }, `${nicho.canal} · ${fmtK(nicho.views)} views · ${fmtN(Math.round(nicho.vph))} views/h`, nicho.url ? [' · ', h('a', { href: nicho.url, target: '_blank', rel: 'noopener', style: 'color:light-dark(#1864AB,#A7C4DF)' }, 'abrir')] : null)) : null,
     sug.opcoes ? painelOpcoesTeste(canal, dia, sug) : null,
-    tipo === 'Teste' && nichoLista.length ? h('details', { class: 'panel' }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Escolher outro vídeo do nicho (' + nichoLista.length + ')'),
-      h('div', { style: 'display:flex;flex-direction:column;gap:6px;margin-top:10px' }, nichoLista.map((v) => h('button', { class: 'vrow', style: 'text-align:left', onclick: async () => { await salvarAgenda(canal, dia, { tipo: 'Teste', tema: null, nicho: v, por: eu(), em: Date.now() }); reabrir({ tipo: 'Teste', tema: null, nicho: v, manual: true }); refresh(); } },
-        h('span', { style: 'font-size:13px;font-weight:600' }, v.titulo), h('span', { style: 'font-size:12px;color:var(--mute)' }, `${v.canal} · ${fmtK(v.views)} · ${fmtN(Math.round(v.vph))} views/h`))))) : null,
     h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px' },
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Sugestões de título'), h('label', { class: 'row', style: 'gap:6px;font-size:13px' }, 'IA', selProv)),
       h('div', { class: 'field' }, instrucao),
@@ -738,7 +732,7 @@ function painelOpcoesTeste(canal, dia, sug) {
   const usar = async (i) => { await salvar(i.id, { fase: 'producao', etapa: 0, aprovacao: 'rascunho', dataPost: dia }); toast('Foi para o Kanban em A fazer.'); fecharSlot(); };
   const desc = async (i) => { await salvar(i.id, { fase: 'descartada' }); toast('Ideia descartada. O plano puxa a próxima.'); fecharSlot(); };
   const pinta = (ops) => lista.replaceChildren(...(ops.length ? ops.map((i, k) => h('div', { class: 'opt' },
-    h('div', { class: 'row', style: 'gap:6px' }, h('b', { class: 'sub' }, 'Ideia ' + (k + 1)), i.subnicho ? chip('#FFF1DB', '#8A4B00', i.subnicho) : null),
+    h('div', { class: 'row', style: 'gap:6px' }, h('b', { class: 'sub' }, 'Ideia ' + (k + 1)), i.passado ? chip('#E6F4EA', '#24642F', 'Do que já funcionou no ' + i.canal) : chip('#E7F0FB', '#1D4F91', 'Mescla nova'), i.subnicho ? chip('#FFF1DB', '#8A4B00', i.subnicho) : null),
     h('b', { style: 'font-size:15px;line-height:1.35' }, i.titulo),
     i.thumb ? h('span', { style: 'font-size:13px' }, 'Thumb: ' + i.thumb) : null,
     (i.justificativa || i.angulo) ? h('span', { style: 'font-size:13px' }, h('b', null, 'Por que este tema: '), i.justificativa || i.angulo) : null,
