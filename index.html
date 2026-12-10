@@ -122,6 +122,7 @@ table.rel th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;pa
 table.rel td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
 input.mini{width:110px;height:30px;margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--field);color:var(--ink);font-size:13px}
 .stack{display:flex;flex-direction:column;gap:6px}
+.opt{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:10px}
 .com{display:flex;gap:10px;align-items:flex-start;font-size:13px;padding:8px 0;border-top:1px solid var(--line)}
 .eq{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)}
 .eq:last-child{border-bottom:0}
@@ -426,6 +427,16 @@ function calorNicho(canal, r) {
   r.forEach((t) => { const ws = palavrasTema(t, comuns); if (!ws.length) return; let s = 0; nicho.forEach((v) => { const nt = ' ' + normT(v.titulo) + ' '; if (ws.filter((w) => nt.includes(' ' + w + ' ')).length >= 2) s += v.vph || 0; }); out[normT(t.nome)] = Math.min(1, s / total * 3); });
   return out;
 }
+/* banco de testes: ideias guardadas de tipo Teste do canal, mais novas primeiro */
+function bancoTestes(canal) {
+  const lst = S.itens.filter((i) => i.fase === 'ideia' && i.canal === canal && i.tipo === 'Teste' && i.titulo).sort((a, b) => (a.criado || 0) - (b.criado || 0));
+  // intercala os temas: cada dia de teste recebe 3 assuntos diferentes
+  const grupos = []; const idx = {};
+  lst.forEach((i) => { const k = normT(i.subnicho || i.id); if (idx[k] == null) { idx[k] = grupos.length; grupos.push([]); } grupos[idx[k]].push(i); });
+  const out = []; for (let r = 0; grupos.some((g) => g[r]); r++) grupos.forEach((g) => { if (g[r]) out.push(g[r]); });
+  return out;
+}
+const PALAVRAS_EVENTO = { Natal: ['natal', 'christmas', 'sandringham'], 'Retrospectiva do ano': ['retrospectiva', 'new year', 'this year'] };
 function modoCanal(canal) {
   const r = radar(canal);
   const quentes = r.filter((t) => ['Funciona', 'Problema de roteiro', 'Cansando o clique'].includes(t.st));
@@ -460,6 +471,7 @@ function planoCompleto() {
     const r = radar(c.id); const { modo, quentes } = modoCanal(c.id); const calor = calorNicho(c.id, r); const base = valorMedio(c.id) || 1;
     const voltar = voltarLista(c.id, true); const planejado = {};
     const testesTema = r.filter((t) => t.st === 'Em teste');
+    const banco = bancoTestes(c.id); const bancoUsado = new Set();
     const usos = {}; const refUsado = new Set(S.itens.map((x) => x.origem).filter(Boolean)); const ultimoV = {};
     Object.values(S.agenda || {}).forEach((a) => { if (a && a.ref) refUsado.add(a.ref); });
     S.itens.filter((x) => x.canal === c.id && x.subnicho && x.dataPost && (x.fase === 'producao' || x.fase === 'validada')).forEach((x) => { const k = normT(x.subnicho); (usos[k] = usos[k] || []).push(x.dataPost); });
@@ -498,18 +510,22 @@ function planoCompleto() {
         const perto = 1 + 0.06 * Math.max(0, 4 + Math.min(0, difDias(d, ev.alvo)));
         const t = quentes.filter((t) => livreSemana(normT(t.nome), d)).sort((a, b) => formaTema(b) - formaTema(a))[0] || null;
         const v = Math.max(t ? formaTema(t) : 0, base) * 1.05 * perto;
-        out.push({ v, ev, s: { tipo: t ? 'Funciona' : 'Teste', tema: t, evento: ev, porque: `${ev.nome} (${fmtDia(ev.alvo)}): data que o público procura. ${t ? 'Mesclar com ' + t.nome + ', que está puxando.' : 'Ângulo da data no formato de título do canal.'}` } });
+        const chaves = PALAVRAS_EVENTO[ev.nome] || [normT(ev.nome)];
+        const doEvento = t ? [] : banco.filter((i) => !bancoUsado.has(i.id) && chaves.some((w) => normT((i.subnicho || '') + ' ' + i.titulo).includes(normT(w)))).slice(0, 3);
+        out.push({ v, ev, banco: doEvento.length ? doEvento : null, s: { tipo: t ? 'Funciona' : 'Teste', tema: t, evento: ev, ...(doEvento.length ? { ideia: doEvento[0], opcoes: doEvento } : {}), porque: `${ev.nome} (${fmtDia(ev.alvo)}): data que o público procura. ${t ? 'Mesclar com ' + t.nome + ', que está puxando.' : 'Ângulo da data no formato de título do canal.'}` } });
       }
       const ultTestes = hist.slice(-5).filter((x) => x === 'Teste').length;
       const explora = modo === 'testes' ? 2.4 : quentes.length === 1 ? 1.3 : 1;
       const freio = modo === 'testes' ? 1 : ultTestes ? 0.35 : 1;
+      const livres = banco.filter((i) => !bancoUsado.has(i.id)).slice(0, 3);
+      if (livres.length) out.push({ v: base * 0.6 * explora * freio, banco: livres, s: { tipo: 'Teste', tema: null, ideia: livres[0], opcoes: livres, porque: (modo === 'testes' ? 'Período de testes: ' : 'Teste espaçado: ') + `3 ideias novas para este dia, tiradas do estudo do canal (${livres.map((i) => i.subnicho).filter(Boolean).filter((x, k, a) => a.indexOf(x) === k).join(', ')}). Escolha 1.` } });
       const n = nicho.find((v) => !nichoUsado.has(v.video_id));
       if (n) out.push({ v: base * 0.55 * explora * freio * (1 + Math.min(0.4, (n.vph || 0) / 5000)), s: { tipo: 'Teste', tema: null, nicho: n, porque: (modo === 'testes' ? 'Canal sem tema em alta: período de testes até a próxima validação. ' : 'Teste espaçado para achar o próximo tema. ') + `Em alta no nicho: ${fmtN(Math.round(n.vph || 0))} views/h.` } });
       const tt = testesTema.find((t) => { const k = normT(t.nome); const ult = ultimoUso(k, d); return livreSemana(k, d) && (!ult || difDias(d, ult) >= 10); });
       if (tt) out.push({ v: base * 0.5 * explora * freio, s: { tipo: 'Teste', tema: tt, porque: 'Tema que ainda não validou: mais um teste decide se ele entra na rotação.' } });
       return out.sort((a, b) => b.v - a.v);
     };
-    ctxs.push({ c, r, modo, candidatos, marca, usoEvento, ultEvento, refUsado, nichoUsado, ultimoV, hist, dias: new Set(diasDoPlano(c.id, ini, fim)) });
+    ctxs.push({ c, r, modo, candidatos, marca, usoEvento, ultEvento, bancoUsado, refUsado, nichoUsado, ultimoV, hist, dias: new Set(diasDoPlano(c.id, ini, fim)) });
   }
   const todos = [...new Set(ctxs.flatMap((x) => [...x.dias]))].sort();
   for (const d of todos) for (const x of ctxs) {
@@ -524,7 +540,9 @@ function planoCompleto() {
       if (tema) marca(tema, d); x.hist.push(ov.tipo);
       continue;
     }
-    const melhor = x.candidatos(d)[0]; if (!melhor) continue;
+    let melhor = x.candidatos(d)[0];
+    if (!melhor) melhor = { v: 0, s: { tipo: 'Teste', tema: null, opcoes: [], vazio: true, porque: 'Sem ideia de teste guardada para este canal: gere 3 com a IA aqui dentro ou guarde ideias no banco.' } };
+    if (melhor.banco) melhor.banco.forEach((i) => x.bancoUsado.add(i.id));
     if (melhor.ev) { x.usoEvento[melhor.ev.id] = (x.usoEvento[melhor.ev.id] || 0) + 1; x.ultEvento[melhor.ev.id] = d; }
     const s = melhor.s;
     if (s.tema) marca(s.tema, d);
@@ -697,6 +715,7 @@ function abrirSlot(canal, dia, sug) {
     nicho ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:6px' },
       h('span', { class: 'sub', style: 'font-size:12px' }, 'Performando no nicho agora'),
       h('b', null, nicho.titulo), h('span', { style: 'font-size:13px;color:var(--mute)' }, `${nicho.canal} · ${fmtK(nicho.views)} views · ${fmtN(Math.round(nicho.vph))} views/h`, nicho.url ? [' · ', h('a', { href: nicho.url, target: '_blank', rel: 'noopener', style: 'color:light-dark(#1864AB,#A7C4DF)' }, 'abrir')] : null)) : null,
+    sug.opcoes ? painelOpcoesTeste(canal, dia, sug) : null,
     tipo === 'Teste' && nichoLista.length ? h('details', { class: 'panel' }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Escolher outro vídeo do nicho (' + nichoLista.length + ')'),
       h('div', { style: 'display:flex;flex-direction:column;gap:6px;margin-top:10px' }, nichoLista.map((v) => h('button', { class: 'vrow', style: 'text-align:left', onclick: async () => { await salvarAgenda(canal, dia, { tipo: 'Teste', tema: null, nicho: v, por: eu(), em: Date.now() }); reabrir({ tipo: 'Teste', tema: null, nicho: v, manual: true }); refresh(); } },
         h('span', { style: 'font-size:13px;font-weight:600' }, v.titulo), h('span', { style: 'font-size:12px;color:var(--mute)' }, `${v.canal} · ${fmtK(v.views)} · ${fmtN(Math.round(v.vph))} views/h`))))) : null,
@@ -708,6 +727,58 @@ function abrirSlot(canal, dia, sug) {
     h('details', { class: 'panel' }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Mudar o que vai neste dia'),
       h('div', { class: 'row', style: 'margin-top:12px;align-items:flex-end' }, h('label', { class: 'field', style: 'flex:1 1 160px' }, 'Tipo', selTipo), h('label', { class: 'field', style: 'flex:2 1 220px' }, 'Tema', selTema), novoTema, aplicar, restaurar))].filter(Boolean));
   drawer.classList.add('open');
+}
+/* 3 ideias de teste do dia: escolher uma, ou pedir mais 3 para a IA */
+function painelOpcoesTeste(canal, dia, sug) {
+  const lista = h('div', { class: 'stack' });
+  const usar = async (i) => { await salvar(i.id, { fase: 'producao', etapa: 0, aprovacao: 'rascunho', dataPost: dia }); toast('Foi para o Kanban em A fazer.'); fecharSlot(); };
+  const desc = async (i) => { await salvar(i.id, { fase: 'descartada' }); toast('Ideia descartada. O plano puxa a próxima.'); fecharSlot(); };
+  const pinta = (ops) => lista.replaceChildren(...(ops.length ? ops.map((i, k) => h('div', { class: 'opt' },
+    h('div', { class: 'row', style: 'gap:6px' }, h('b', { class: 'sub' }, 'Ideia ' + (k + 1)), i.subnicho ? chip('#FFF1DB', '#8A4B00', i.subnicho) : null),
+    h('b', { style: 'font-size:15px;line-height:1.35' }, i.titulo),
+    i.thumb ? h('span', { style: 'font-size:13px' }, 'Thumb: ' + i.thumb) : null,
+    i.angulo ? h('span', { class: 'sub', style: 'font-weight:400' }, 'Por que testar: ' + i.angulo) : null,
+    i.gancho ? h('span', { style: 'font-size:13px' }, 'Gancho: ' + i.gancho) : null,
+    h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: () => usar(i) }, 'Usar neste dia'), i.id ? h('button', { class: 'btn sm', onclick: () => desc(i) }, 'Descartar') : null))) : [h('span', { class: 'sub' }, 'Nenhuma ideia guardada. Gere 3 com a IA.')]));
+  pinta(sug.opcoes || []);
+  const gerar = async (btn) => {
+    btn.disabled = true; btn.textContent = 'Estudando o canal…';
+    try {
+      const n = await reabastecerTestes(canal, 3);
+      toast(n ? `${n} ideias novas de teste no banco.` : 'A IA não trouxe ideias novas.');
+      S._plano = null; fecharSlot();
+    } catch (e) { toast(e.message); }
+    btn.disabled = false; btn.textContent = 'Gerar mais 3 com a IA';
+  };
+  return h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px;border-color:#E8B04B' },
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, '3 ideias de teste para este dia'), h('button', { class: 'btn sm', onclick: (e) => gerar(e.currentTarget) }, 'Gerar mais 3 com a IA')),
+    h('span', { class: 'sub', style: 'font-weight:400' }, 'Escolha 1. As outras continuam no banco e voltam em outro dia de teste.'), lista);
+}
+/* repõe o banco de testes com a IA: temas que validaram (para achar polêmicas parecidas), temas saturados (evitar), comentários e nicho */
+async function reabastecerTestes(canal, qtd) {
+  const r = radar(canal); const top = S.itens.filter((i) => i.canal === canal && vw(i)).sort((a, b) => vw(b) - vw(a)).slice(0, 8).map(resumoVideo);
+  const bons = r.filter((t) => (t.validados || []).length).map((t) => `${t.nome} (${t.validados.length} bons, melhor ${fmtK(t.best)})`).slice(0, 8);
+  const sat = r.filter((t) => t.st === 'Saturado').map((t) => `${t.nome} (descansa até ${fmtDia(t.volta)})`);
+  const coms = comentariosRecentes(canal).slice(0, 25).map((c) => `"${c.t.slice(0, 160)}" (${c.l} curtidas)`);
+  const ja = bancoTestes(canal).map((i) => i.titulo).slice(0, 20);
+  const instrucao = `Gere ${qtd} ideias de TESTE para o canal: assuntos NOVOS para ele, que o mesmo público tende a aceitar. Método: (1) olhe o que validou (${bons.join('; ') || 'nada ainda'}) e ache POLÊMICAS PARECIDAS ou que envolvem o mesmo tipo de coisa (mesmos personagens, mesmo tipo de segredo/prova/poder), com rótulo novo; (2) use notícias e vídeos em alta no nicho; (3) responda dúvidas fortes do público. Não use temas saturados agora: ${sat.join('; ') || 'nenhum'}. Não repita estas ideias já guardadas: ${ja.join(' | ') || 'nenhuma'}.${coms.length ? ' Comentários do público: ' + coms.join(' ') : ''} No campo "tecnica" escreva o rótulo do tema novo (curto, em português).`;
+  const res = await gerarIA({ canal, modo: 'teste', tipo: 'Teste', instrucao });
+  let n = 0;
+  for (const s of (res.ideias || []).slice(0, qtd)) {
+    if (S.itens.some((i) => normT(i.titulo || '') === normT(s.titulo))) continue;
+    await criar({ fase: 'ideia', canal, tipo: 'Teste', subnicho: s.tecnica || s.tema || '', titulo: s.titulo, angulo: [s.angulo, s.porque].filter(Boolean).join(' '), thumb: [s.thumb, s.cena].filter(Boolean).join(' — '), gancho: s.gancho || '', pessoa: CH[canal].rot, origemIA: res.provedor || '', bancoTeste: true }); n++;
+  }
+  salvarDoc('ia/testes_' + canal, { em: Date.now(), n });
+  return n;
+}
+/* mantém pelo menos 9 ideias de teste por canal: repõe sozinho 1 vez por dia, se houver IA configurada */
+async function manterBancoTestes() {
+  if (!S.admin || !(S.provs || []).length) return;
+  for (const c of CANAIS.filter((c) => !c.novo)) {
+    const ult = ((S.iaDocs || {})['testes_' + c.id] || {}).em || 0;
+    if (bancoTestes(c.id).length >= 9 || Date.now() - ult < 20 * 3600e3) continue;
+    try { await reabastecerTestes(c.id, 6); } catch (e) { /* tenta amanhã */ }
+  }
 }
 function fecharSlot() { S.slotAberto = false; drawer.classList.remove('open'); render(); }
 
@@ -830,7 +901,7 @@ function pgAgenda() {
       const its = S.itens.filter((i) => i.canal === c.id && i.dataPost === d && (i.fase === 'producao' || i.fase === 'validada'));
       if (its.length) return its.map((i) => h('div', { class: 'ag', onclick: () => abrir(i.id) }, chipC(c.id), h('span', null, (i.titulo || 'Sem título').slice(0, 46))));
       const s = mapa[c.id + '|' + d];
-      if (s) return h('div', { class: 'ag' + (s.prov ? ' prov' : ''), title: (s.prov ? 'Provável (confirma 7 dias antes, conforme os resultados). ' : '') + (s.porque || ''), onclick: () => abrirSlot(c.id, d, s) }, chipC(c.id), chipSlot(s.tipo), s.evento ? chip('#FDF2E9', '#A84300', s.evento.nome) : null, h('span', null, (s.ref ? s.ref.titulo : s.tema ? s.tema.nome : s.nicho ? s.nicho.titulo : s.evento ? s.evento.nome + ' no formato do canal' : '').slice(0, 40)));
+      if (s) return h('div', { class: 'ag' + (s.prov ? ' prov' : ''), title: (s.prov ? 'Provável (confirma 7 dias antes, conforme os resultados). ' : '') + (s.porque || ''), onclick: () => abrirSlot(c.id, d, s) }, chipC(c.id), chipSlot(s.tipo), s.evento ? chip('#FDF2E9', '#A84300', s.evento.nome) : null, h('span', null, (s.ideia ? s.ideia.titulo : s.vazio ? 'Gerar 3 ideias de teste' : s.ref ? s.ref.titulo : s.tema ? s.tema.nome : s.nicho ? s.nicho.titulo : s.evento ? s.evento.nome + ' no formato do canal' : '').slice(0, 40)));
       return null;
     });
     cel.push(h('div', { class: 'agd' + (fora ? ' fora' : '') + (dom ? ' dom' : '') + (d === hoje() ? ' hj' : '') }, h('span', { class: 'agn' }, String(x.getDate()) + (dom ? ' · editores de folga (editar no sábado)' : '')), linhas));
@@ -990,7 +1061,7 @@ function pgSemana() {
         const s = sugs[c.id + '|' + d];
         if (s) return h('div', { class: 'cell sug' + (s.prov ? ' prov' : ''), title: s.porque || '', onclick: () => abrirSlot(c.id, d, s) },
           h('div', { class: 'row', style: 'gap:4px' }, chipSlot(s.tipo), s.evento ? chip('#FDF2E9', '#A84300', s.evento.nome) : null, s.manual ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'fixado') : s.prov ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'provável') : null),
-          h('span', { class: 'x', style: 'font-weight:600' }, s.ref ? s.ref.titulo.slice(0, 70) + (s.ref.titulo.length > 70 ? '…' : '') : s.tema ? s.tema.nome : (s.nicho ? s.nicho.titulo.slice(0, 70) + (s.nicho.titulo.length > 70 ? '…' : '') : s.evento ? s.evento.nome + ' no formato do canal' : 'Escolher')),
+          h('span', { class: 'x', style: 'font-weight:600' }, s.ideia ? s.ideia.titulo.slice(0, 70) + (s.ideia.titulo.length > 70 ? '…' : '') : s.vazio ? 'Gerar 3 ideias de teste' : s.ref ? s.ref.titulo.slice(0, 70) + (s.ref.titulo.length > 70 ? '…' : '') : s.tema ? s.tema.nome : (s.nicho ? s.nicho.titulo.slice(0, 70) + (s.nicho.titulo.length > 70 ? '…' : '') : s.evento ? s.evento.nome + ' no formato do canal' : 'Escolher')),
           s.ref ? h('span', { style: 'font-size:11px;color:light-dark(#1D4F91,#A9BCD5)' }, 'Validado · ' + fmtK(vw(s.ref)) + ' views') : s.tema ? h('span', { style: 'font-size:11px;color:' + (ST[s.tema.st] || ST['Em teste'])[1] }, s.tema.st) : (s.nicho ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Nicho · ' + fmtN(Math.round(s.nicho.vph)) + ' views/h') : null));
         if (c.novo) return h('div', { class: 'cell vago', onclick: () => irPara('ideias'), title: 'Canal novo: só ideias validadas até ter histórico.' }, h('span', null, '+ ideia validada'));
         if (d < hoje()) return h('div', { class: 'cell vago' }, h('span', null, 'Sem vídeo'));
@@ -1754,7 +1825,7 @@ async function iniciar() {
   S.db.collection('ia').onSnapshot((snap) => { S.iaDocs = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); }, () => {});
   S.db.collection('config').onSnapshot((snap) => { S.config = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
   S.db.collection('agenda').onSnapshot((snap) => { S.agenda = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]).filter(([, v]) => v)); refresh(); }, () => {});
-  carregarNicho(); setInterval(carregarNicho, 30 * 60 * 1000); carregarYT(true); setInterval(() => carregarYT(true), 60 * 60 * 1000);
+  carregarNicho(); setInterval(carregarNicho, 30 * 60 * 1000); carregarYT(true); setInterval(() => carregarYT(true), 60 * 60 * 1000); setTimeout(() => provedores().then(manterBancoTestes), 8000);
 }
 
 S.ytMsg = null;
