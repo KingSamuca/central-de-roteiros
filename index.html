@@ -1066,6 +1066,80 @@ function painelFaceless() {
         ['TDS', 'TCW'].map((cn) => h('button', { class: 'btn sm', title: 'Criar 3 testes parecidos, trazidos para o universo do ' + cn, onclick: (e) => testeParecido(cn, v, e.currentTarget) }, 'Teste parecido ' + cn)))))),
     h('span', { class: 'sub' }, 'O garimpo do Editorial decide quais canais entram aqui. Canais que ainda não aparecem (Star Spotlight, por exemplo) precisam ser adicionados ao garimpo.'));
 }
+/* ---------- garimpo de comentários: nossos, concorrentes faceless e autoridades ---------- */
+const STOPSET = new Set('this that with have from they their them there what when where which will would could should about been were your just like dont doesnt didnt cant wont isnt arent really very much more than then into over also only even because while after before being does said says know think people thing things make made going want need right good well time years year still never always every here other these those some such sure yeah thank thanks video videos channel watch watching news story today please everyone someone something nothing anything need lady harry meghan markle markles prince princess royal royals family king queen charles william kate catherine duke duchess sussex sussexes archie lilibet palace britain british couple woman wife husband article love hate believe true truth whole look looks seen saying talk talking happen happened happening person point world life back come came gonna wanna'.split(' '));
+async function carregarComentarios() {
+  if (!sb || !pode('comentarios')) return;
+  const { data, error } = await sb.from('kgd_roteiros_comentarios').select('video_id,canal_nome,origem,titulo,views,publicado,comentarios,coletado').order('coletado', { ascending: false }).limit(400);
+  if (!error) { S.comNicho = data || []; refresh(); }
+}
+function todosComentarios() {
+  const out = [];
+  (S.comNicho || []).forEach((v) => (v.comentarios || []).forEach((c) => out.push({ ...c, origem: v.origem, canal: v.canal_nome, titulo: v.titulo, vid: v.video_id })));
+  S.itens.filter((i) => Array.isArray(i.comentarios) && i.ytId && !(S.comNicho || []).some((v) => v.video_id === i.ytId))
+    .forEach((i) => i.comentarios.forEach((c) => out.push({ ...c, origem: 'nosso', canal: i.canal, titulo: i.titulo, vid: i.ytId })));
+  return out;
+}
+/* "ouro": termos e pares de palavras que o público repete em vários vídeos e que nenhum título do nicho nem nosso usou ainda */
+function ouroDosComentarios() {
+  const cs = todosComentarios(); if (!cs.length) return [];
+  const agg = {};
+  cs.forEach((c) => {
+    const toks = normT(c.t).split(' ').filter((w) => w.length >= 4 && !STOPSET.has(w) && !/^\d+$/.test(w));
+    const termos = new Set([...toks, ...toks.slice(1).map((w, k) => toks[k] + ' ' + w)]);
+    const peso = 1 + Math.log1p(c.l || 0);
+    termos.forEach((t) => { const a = (agg[t] = agg[t] || { t, peso: 0, n: 0, vids: new Set(), origens: new Set(), ex: [] }); a.peso += peso; a.n++; a.vids.add(c.vid); a.origens.add(c.origem); if (a.ex.length < 4) a.ex.push(c); });
+  });
+  const corpus = ' ' + [...(S.nicho || []).map((v) => v.titulo), ...S.itens.map((i) => i.titulo || ''), ...(S.comNicho || []).map((v) => v.titulo || '')].map(normT).join(' | ') + ' ';
+  const lst = Object.values(agg).filter((a) => a.n >= 3 && a.vids.size >= 2 && !corpus.includes(' ' + a.t + ' '));
+  const bi = lst.filter((a) => a.t.includes(' ')).sort((a, b) => b.peso - a.peso);
+  const usados = new Set(bi.slice(0, 12).flatMap((a) => a.t.split(' ')));
+  const uni = lst.filter((a) => !a.t.includes(' ') && !usados.has(a.t)).sort((a, b) => b.peso - a.peso);
+  return [...bi.slice(0, 10), ...uni.slice(0, 6)].sort((a, b) => b.peso - a.peso).map((a) => ({ ...a, ex: a.ex.sort((x, y) => (y.l || 0) - (x.l || 0)) }));
+}
+async function ouroParaIdeias(canal, alvo, btn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = 'Criando…';
+  try {
+    const r = radar(canal); const bons = r.filter((t) => (t.validados || []).length).map((t) => t.nome).slice(0, 8).join(', ');
+    const instrucao = `O público está falando muito de "${alvo.t}" nos comentários (${alvo.n} comentários em ${alvo.vids.size} vídeos: ${[...alvo.origens].join(', ')}), e NENHUM título do nicho usou isso ainda. Exemplos: ${alvo.ex.map((c) => `"${c.t.slice(0, 180)}" (${c.l} curtidas, no vídeo "${c.titulo}")`).join(' | ')}. Crie 3 ideias que transformam isso em tema para o canal antes dos concorrentes, misturando com o que valida aqui (${bons || 'sem histórico'}).${canal === 'TCW' ? ' Pelo menos 1 puxando o PASSADO dela.' : ''} No "porque", cite os comentários.`;
+    const res = await gerarIA({ canal, modo: 'teste', tipo: 'Teste', instrucao });
+    let n = 0;
+    for (const s of (res.ideias || []).slice(0, 3)) {
+      if (S.itens.some((i) => normT(i.titulo || '') === normT(s.titulo))) continue;
+      await criar({ fase: 'ideia', canal, tipo: 'Teste', subnicho: s.tecnica || ('Ouro: ' + alvo.t), titulo: s.titulo, angulo: s.angulo || '', justificativa: s.porque || '', fontes: alvo.ex.slice(0, 3).map((c) => ({ canal: c.canal + ' (comentário)', titulo: c.t.slice(0, 160), views: c.l || 0, dia: '' })), thumb: [s.thumb, s.cena].filter(Boolean).join(' — '), gancho: s.gancho || '', pessoa: CH[canal].rot, origemIA: res.provedor || '', bancoTeste: true, passado: /^passado|casamento/i.test(s.tecnica || ''), origemPublico: { tipo: 'ouro', de: alvo.t } }); n++;
+    }
+    toast(n ? `${n} ideias no banco do ${canal}.` : 'A IA não trouxe ideias novas.');
+  } catch (e) { toast(e.message); }
+  btn.disabled = false; btn.textContent = old;
+}
+async function garimparAgora(btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Garimpando…'; }
+  try { const r = await yt('garimpar_comentarios'); if (r.erro) toast(r.erro); else toast(`${r.coletados} vídeos com comentários novos.`); salvarDoc('ia/garimpo_comentarios', { em: Date.now() }); await carregarComentarios(); }
+  catch (e) { toast(e.message); }
+  if (btn) { btn.disabled = false; btn.textContent = 'Garimpar agora'; }
+}
+function painelGarimpo() {
+  if (!pode('comentarios')) return null;
+  const aba = S.abaGar || 'ouro';
+  const cs = todosComentarios();
+  const ouro = aba === 'ouro' ? ouroDosComentarios() : [];
+  const lista = (orig) => cs.filter((c) => !orig || c.origem === orig).sort((a, b) => (b.l || 0) - (a.l || 0)).slice(0, 12);
+  const linha = (c) => h('div', { class: 'com' }, h('span', { class: 'sub', style: 'flex:none;width:64px' }, '♥ ' + fmtN(c.l || 0)), h('span', { style: 'flex:1' }, c.t, h('span', { class: 'sub', style: 'display:block' }, `${c.canal} · ${String(c.titulo || '').slice(0, 80)}`)));
+  const abas = [['ouro', 'Ouro: ninguém fez ainda'], ['duvidas', 'Dúvidas fortes'], ['faceless', 'Concorrentes faceless'], ['autoridade', 'Autoridades'], ['nosso', 'Nossos vídeos']];
+  const qtd = { faceless: (S.comNicho || []).filter((v) => v.origem === 'faceless').length, autoridade: (S.comNicho || []).filter((v) => v.origem === 'autoridade').length };
+  return h('details', { class: 'panel fold' }, h('summary', null, h('h2', null, 'Garimpo de comentários'), h('span', { class: 'sub' }, cs.length ? `${fmtN(cs.length)} comentários de ${qtd.faceless} vídeos faceless, ${qtd.autoridade} de autoridades e dos nossos` : 'ainda sem comentários coletados')),
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row', style: 'gap:6px' }, abas.map(([k, n]) => h('button', { class: 'btn sm' + (k === aba ? ' dark' : ''), onclick: () => { S.abaGar = k; refresh(); } }, n))),
+      h('button', { class: 'btn sm', onclick: (e) => garimparAgora(e.currentTarget) }, 'Garimpar agora')),
+    !cs.length ? h('span', { class: 'sub' }, 'Para coletar comentários de qualquer vídeo público basta uma chave simples do YouTube: crie YOUTUBE_API_KEY nos segredos do Supabase (Google Cloud › APIs › Credenciais › Criar chave de API, com a YouTube Data API v3 ativada). Depois clique em Garimpar agora; a Central também garimpa sozinha 1 vez por dia.') : null,
+    aba === 'ouro' && cs.length ? [h('span', { class: 'sub', style: 'font-weight:400' }, 'Assuntos que o público repete em vários vídeos (pesando as curtidas) e que nenhum título do nicho nem nosso usou. É aqui que mora o tema que os concorrentes ainda não perceberam.'),
+      !ouro.length ? h('span', { class: 'sub' }, 'Nada fora do radar por enquanto.') : ouro.map((a) => h('div', { class: 'opt' },
+        h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', { style: 'font-size:15px' }, '"' + a.t + '"'), h('span', { class: 'sub' }, `${a.n} comentários · ${a.vids.size} vídeos · ${[...a.origens].join(', ')}`)),
+        a.ex.slice(0, 2).map((c) => h('span', { style: 'font-size:13px' }, `♥ ${fmtN(c.l || 0)} — ${c.t.slice(0, 220)}`, h('span', { class: 'sub', style: 'display:block' }, `${c.canal} · ${String(c.titulo || '').slice(0, 70)}`))),
+        h('div', { class: 'row', style: 'gap:6px' }, ['TDS', 'TCW'].map((cn) => h('button', { class: 'btn sm', onclick: (e) => ouroParaIdeias(cn, a, e.currentTarget) }, 'Virar 3 ideias ' + cn)))))] : null,
+    aba === 'duvidas' ? cs.filter((c) => /\?/.test(c.t)).sort((a, b) => (b.l || 0) - (a.l || 0)).slice(0, 12).map(linha) : null,
+    ['faceless', 'autoridade', 'nosso'].includes(aba) ? lista(aba).map(linha) : null);
+}
+
 const filtrosLocal = (lista, atual, on) => h('div', { class: 'row', style: 'gap:6px' }, lista.map((x) => h('button', { class: 'btn sm' + (x === atual ? ' dark' : ''), onclick: () => on(x) }, x)));
 /* ---------- equipe e permissões (só a admin) ---------- */
 async function pgEquipeCarregar() { const { data, error } = await sb.rpc('kgd_roteiros_equipe'); S.equipe = error ? { erro: error.message } : data || []; refresh(); }
@@ -1153,7 +1227,7 @@ function pgSemana() {
       leitura.length ? h('div', { class: 'leit' }, leitura.slice(0, 6).map(([cn, cor, txt]) => h('div', { class: 'row', style: 'gap:8px;flex-wrap:nowrap' }, chipC(cn), h('span', { style: 'font-size:13px;color:' + cl(cor) }, txt))), leitura.length > 6 ? h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer' }, `mais ${leitura.length - 6}`), leitura.slice(6).map(([cn, cor, txt]) => h('div', { class: 'row', style: 'gap:8px;flex-wrap:nowrap;margin-top:6px' }, chipC(cn), h('span', { style: 'font-size:13px;color:' + cl(cor) }, txt)))) : null) : null,
       h('div', { class: 'scroll' }, plan)),
     painelFaceless(),
-    painelPublico(),
+    painelGarimpo(),
     h('section', { style: 'display:flex;flex-direction:column;gap:12px' },
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', { style: 'font-size:18px' }, 'Kanban de produção'), filtros()),
       h('span', { class: 'sub', style: 'font-weight:400' }, 'Arraste os cartões entre as colunas ou use ‹ ›. Clique num cartão para abrir o roteiro.'),
@@ -1273,11 +1347,25 @@ async function carregarEditorial() {
   }
   S.editorial = lista; S.editorialCarregando = false; render();
 }
+async function reescreverLab(t, btn) {
+  const canal = CH[t.canal] ? t.canal : 'TDS'; const old = btn.textContent; btn.disabled = true; btn.textContent = 'Reescrevendo…';
+  try {
+    const instrucao = `Reescreva esta ideia do Laboratório no PADRÃO DO CANAL. Mantenha a história, troque o formato: nada de pergunta, nada de "alleged", "could", "claim". Estrutura: [Harry/Meghan] [EMOÇÃO EM CAPS] As [quem revela] [verbo forte] [objeto concreto] — [consequência pesada]. Ideia original: "${t.titulo}". Ângulo: ${t.angulo || '—'}. Thumb original: ${t.thumb || '—'}. Gere 3 versões.`;
+    const res = await gerarIA({ canal, modo: 'reformular', tipo: 'Funciona', instrucao });
+    let n = 0;
+    for (const s of (res.ideias || []).slice(0, 3)) {
+      await criar({ fase: 'ideia', canal, tipo: 'Teste', subnicho: s.tecnica || '', titulo: s.titulo, angulo: s.angulo || '', justificativa: (s.porque || '') + ' (Reescrito do Laboratório: "' + t.titulo + '")', thumb: [s.thumb, s.cena].filter(Boolean).join(' — '), gancho: s.gancho || '', pessoa: CH[canal].rot, origemIA: res.provedor || '', origem: 'editorial' }); n++;
+    }
+    toast(n + ' versões no padrão foram para o banco de ideias.');
+  } catch (e) { toast(e.message); }
+  btn.disabled = false; btn.textContent = old;
+}
 function painelEditorial() {
   const MODO = { fusion: 'Fusão', angle: 'Ângulo', variation: 'Variação' };
   const ja = new Set(S.itens.map((i) => normT(i.titulo)));
   return h('details', { class: 'panel', ontoggle: (e) => { if (e.target.open && S.editorial === undefined && !S.editorialCarregando) carregarEditorial(); }, open: S.editorial !== undefined ? true : null },
-    h('summary', { style: 'cursor:pointer;font-weight:700;font-family:Space Grotesk,sans-serif' }, 'Títulos do Laboratório do Editorial (KGD Cloud)'),
+    h('summary', { style: 'cursor:pointer;font-weight:700;font-family:Space Grotesk,sans-serif' }, 'Títulos do Laboratório do Editorial (KGD Cloud) · fora do padrão do canal'),
+    h('div', { class: 'banner', style: 'margin-top:12px' }, 'Estes títulos vêm do Laboratório do KGD Cloud, que escreve em formato de pergunta e com "alleged". Use como ponto de partida: "Reescrever no padrão" pede para a IA refazer no estilo do canal (emoção em CAPS, quem revela, objeto e consequência pesada) antes de ir para o banco.'),
     h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:12px' },
       S.editorialCarregando ? h('span', { class: 'empty' }, 'Carregando…')
       : S.editorial === null ? h('span', { class: 'empty' }, 'O Laboratório do Editorial ainda não está liberado para esta conta.')
@@ -1285,7 +1373,7 @@ function painelEditorial() {
           h('div', { class: 'row', style: 'gap:6px' }, t.canal && CH[t.canal] ? chipC(t.canal) : null, MODO[t.modo] ? chip('#F1F2F4', '#3B3F48', MODO[t.modo]) : null, t.thumb ? h('span', { style: 'font-size:12px;color:var(--mute)' }, 'Thumb: ' + t.thumb) : null),
           h('b', { style: 'font-size:14px' }, t.titulo), t.angulo ? h('span', { style: 'font-size:12px;color:var(--mute)' }, t.angulo) : null,
           ja.has(normT(t.titulo)) ? h('span', { class: 'sub', style: 'font-size:12px' }, '✓ já está na Central')
-          : h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: async () => { await criar({ fase: 'ideia', titulo: t.titulo, canal: CH[t.canal] ? t.canal : 'TDS', subnicho: '', angulo: t.angulo || '', thumb: t.thumb || '', tipo: 'Teste', pessoa: CH[CH[t.canal] ? t.canal : 'TDS'].rot, origem: 'editorial' }); toast('Trazido para o banco de ideias.'); render(); } }, 'Trazer para o banco de ideias')))
+          : h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: (e) => reescreverLab(t, e.currentTarget) }, 'Reescrever no padrão'), h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: async () => { await criar({ fase: 'ideia', titulo: t.titulo, canal: CH[t.canal] ? t.canal : 'TDS', subnicho: '', angulo: t.angulo || '', thumb: t.thumb || '', tipo: 'Teste', pessoa: CH[CH[t.canal] ? t.canal : 'TDS'].rot, origem: 'editorial' }); toast('Trazido para o banco de ideias.'); render(); } }, 'Trazer como está'))))
       : h('span', { class: 'empty' }, 'Nenhum título salvo no Laboratório ainda.')));
 }
 
@@ -1878,7 +1966,7 @@ async function iniciar() {
   S.db.collection('ia').onSnapshot((snap) => { S.iaDocs = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); }, () => {});
   S.db.collection('config').onSnapshot((snap) => { S.config = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
   S.db.collection('agenda').onSnapshot((snap) => { S.agenda = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]).filter(([, v]) => v)); refresh(); }, () => {});
-  carregarNicho(); setInterval(carregarNicho, 30 * 60 * 1000); carregarYT(true); setInterval(() => carregarYT(true), 60 * 60 * 1000); setTimeout(() => provedores().then(manterBancoTestes), 8000);
+  carregarNicho(); setInterval(carregarNicho, 30 * 60 * 1000); carregarYT(true); setInterval(() => carregarYT(true), 60 * 60 * 1000); carregarComentarios(); setTimeout(() => { const ult = ((S.iaDocs || {}).garimpo_comentarios || {}).em || 0; if (S.admin && S.yt && S.yt.comentarios && Date.now() - ult > 20 * 3600e3) garimparAgora(); }, 15000); setTimeout(() => provedores().then(manterBancoTestes), 8000);
 }
 
 S.ytMsg = null;

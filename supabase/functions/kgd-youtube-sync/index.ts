@@ -173,6 +173,51 @@ async function sincronizar(canal: string, refresh: string) {
   return { canal, videos: ids.length, atualizados: atual, novos, avisos };
 }
 
+// ---------- garimpo de comentários: nossos vídeos, concorrentes faceless e autoridades ----------
+// Usa YOUTUBE_API_KEY (chave simples do Google, só leitura de dados públicos) ou, se não houver, o acesso de um canal conectado.
+async function garimparComentarios() {
+  const KEY = Deno.env.get("YOUTUBE_API_KEY") || "";
+  let at = "";
+  if (!KEY) {
+    const { data } = await admin.from("kgd_roteiros_youtube").select("refresh_token").limit(1);
+    if (!data || !data.length) throw new Error("Falta YOUTUBE_API_KEY nos segredos do Supabase (ou um canal conectado).");
+    at = await token(data[0].refresh_token);
+  }
+  const pegar = async (url: string) => {
+    const r = await fetch(url + (KEY ? "&key=" + KEY : ""), { headers: at ? { Authorization: "Bearer " + at } : {} });
+    const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || "Erro " + r.status); return j;
+  };
+  const desde = new Date(Date.now() - 7 * 864e5).toISOString();
+  const { data: vids } = await admin.from("kgd_editorial_radar_videos").select("video_id,owner_id,data").gte("data->>published_at", desde).limit(1000);
+  const { data: kinds } = await admin.from("kgd_editorial_channel_kinds").select("owner_id,channel_id,kind");
+  const kindDe: Record<string, string> = {}; (kinds || []).forEach((k: any) => { kindDe[k.owner_id + "|" + k.channel_id] = k.kind; });
+  const nossos = /daily spill|crown wire|royal column|palace gazette/i;
+  const cand = (vids || []).map((v: any) => {
+    const d = v.data || {}; const h = Math.max(1, (Date.parse(d.observed_at || new Date().toISOString()) - Date.parse(d.published_at)) / 3600e3);
+    return { id: v.video_id, canal: d.channel_title || "", titulo: d.title || "", views: +d.views || 0, pub: d.published_at, vph: (+d.views || 0) / h, kind: kindDe[v.owner_id + "|" + d.channel_id] || "" };
+  }).filter((v: any) => v.id && !nossos.test(v.canal));
+  const uniq: Record<string, any> = {}; cand.forEach((v: any) => { if (!uniq[v.id] || uniq[v.id].vph < v.vph) uniq[v.id] = v; });
+  const todos = Object.values(uniq).sort((a: any, b: any) => b.vph - a.vph);
+  const alvo = [...todos.filter((v: any) => v.kind !== "authority").slice(0, 25).map((v: any) => ({ ...v, origem: "faceless" })), ...todos.filter((v: any) => v.kind === "authority").slice(0, 15).map((v: any) => ({ ...v, origem: "autoridade" }))];
+  // nossos vídeos dos últimos 21 dias
+  const { data: itens } = await admin.from("kgd_roteiros_itens").select("data").gte("data->>dataPost", new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10)).not("data->>ytId", "is", null);
+  (itens || []).forEach((r: any) => alvo.push({ id: r.data.ytId, canal: r.data.canal, titulo: r.data.titulo, views: +(r.data.metricas?.viewsTotal || 0), pub: r.data.dataPost, origem: "nosso" }));
+  const { data: ja } = await admin.from("kgd_roteiros_comentarios").select("video_id,coletado");
+  const recente = new Set((ja || []).filter((x: any) => Date.now() - Date.parse(x.coletado) < 20 * 3600e3).map((x: any) => x.video_id));
+  let n = 0, falhas = 0; let ultimoErro = "";
+  for (const v of alvo) {
+    if (recente.has(v.id)) continue;
+    try {
+      const c = await pegar(`https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&order=relevance&maxResults=100&textFormat=plainText&videoId=${v.id}`);
+      const coms = (c.items || []).map((x: any) => ({ t: String(x.snippet.topLevelComment.snippet.textDisplay || "").slice(0, 400), l: +x.snippet.topLevelComment.snippet.likeCount || 0, r: +x.snippet.totalReplyCount || 0 }))
+        .sort((a: any, b: any) => (b.l + b.r * 2) - (a.l + a.r * 2)).slice(0, 60);
+      await admin.from("kgd_roteiros_comentarios").upsert({ video_id: v.id, canal_nome: v.canal, origem: v.origem, titulo: v.titulo, views: v.views, publicado: v.pub || null, comentarios: coms, coletado: new Date().toISOString() });
+      n++;
+    } catch (e) { falhas++; ultimoErro = (e as Error).message; }
+  }
+  return { coletados: n, falhas, alvo: alvo.length, erro: falhas && !n ? ultimoErro : undefined };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
@@ -197,9 +242,12 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const acao = body.acao || "status";
   const configurado = !!(CID && CSECRET);
+  if (acao === "garimpar_comentarios") {
+    try { return json(await garimparComentarios()); } catch (e) { return json({ erro: (e as Error).message }, 400); }
+  }
   if (acao === "status") {
     const { data } = await admin.from("kgd_roteiros_youtube").select("canal,channel_title,ultimo_sync,erro,conectado_em");
-    return json({ configurado, canais: data || [] });
+    return json({ configurado, comentarios: !!Deno.env.get("YOUTUBE_API_KEY") || (data || []).length > 0, canais: data || [] });
   }
   if (!configurado) return json({ erro: "Falta configurar GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nos segredos do Supabase." }, 400);
   if (acao === "conectar") {
