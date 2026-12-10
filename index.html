@@ -575,7 +575,7 @@ async function carregarNicho() {
   if (!sb || S.nichoCarregando) return; S.nichoCarregando = true;
   let lista = null;
   try {
-    const { data, error } = await sb.rpc('kgd_roteiros_nicho', { p_dias: 7, p_limite: 200 });
+    const { data, error } = await sb.rpc('kgd_roteiros_nicho_top', { p_dias: 7, p_limite: 200 });
     if (!error && Array.isArray(data)) lista = data.map((v) => ({ ...v, vph: +v.views_hora }));
   } catch (e) { /* segue para a leitura direta */ }
   if (!lista) {
