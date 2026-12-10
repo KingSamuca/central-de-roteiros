@@ -33,11 +33,14 @@ const MODOS: Record<string, string> = {
   teste: `TESTE vindo do NICHO: um vídeo de outro canal está performando agora. Adapte a premissa para o formato e a linguagem do nosso canal, cruzando com o que já funciona no canal quando fizer sentido. Não copie o título; reconstrua.`,
 };
 
-const REGRAS = `Regras dos títulos (em inglês):
-- Estrutura que dá certo no canal: [Harry ou Meghan] [EMOÇÃO/REAÇÃO EM CAPS] + As/After + [quem revela: Lady C, Tom Bower, Piers Morgan etc.] + [verbo: Exposes/Reveals/Claims/Leaks/Reopens] + [objeto concreto] + [consequência]. Pode abrir com a autoridade ("Lady C Drops BOMBSHELL: ...") ou com uma frase curta entre aspas.
-- 2 a 4 palavras em CAPS, até 100 caracteres, linguagem natural e bombástica, nada de linguagem genérica de análise ("In Focus", "Sparks Debate").
-- Objetos e números concretos (fotos, mensagens, documento, "6 years", "1974") prendem o clique.
-- Diga quem faz a afirmação. Nunca apresente como fato confirmado um acontecimento inventado (nada de "Lab Confirms", "Judge Seizes", "FBI Arrests", "Court Proves"). Nada de insinuação sexual. Não declare como fato a origem biológica das crianças. Isso protege a retenção: título que promete o que o vídeo não mostra derruba o % assistido.
+const REGRAS = `Regras dos títulos (em inglês) — são RASCUNHOS DE IDEIA; a equipe passa no corretor antes de publicar:
+- Estrutura que dá certo no canal: [Harry ou Meghan] [EMOÇÃO EM CAPS: PANICS / IN TEARS / DEVASTATED / HUMILIATED / FURIOUS / IN SHOCK] As/After [quem revela: Lady C, Tom Bower, Piers Morgan, Thomas Markle etc.] [verbo forte: EXPOSES / LEAKS / REVEALS / DROPS BOMBSHELL] [objeto concreto] — [CONSEQUÊNCIA PESADA]. Pode abrir com a autoridade ("Lady C Drops BOMBSHELL: ...") ou com uma fala curta entre aspas.
+- A CONSEQUÊNCIA é obrigatória e precisa doer: divórcio, casamento acabou, perder tudo, banida da família, cortado do testamento, despojado do título, foge do país, ultimato, abandonado no Natal, humilhada em público, traição descoberta. Exemplos reais do canal: "Meghan Just Lost CUSTODY Of Archie As Harry Signs The Secret Divorce Papers", "Harry FILES FOR DIVORCE After...", "Harry CUTS ALL TIES With Meghan...", "Meghan FLEES UK In Tears As Harry's Explosive Divorce Goes Public!".
+- Ative gatilhos: choque, raiva, humilhação, traição, medo de perder, curiosidade ("what she hid", "who he is"). O leitor precisa SENTIR algo.
+- Afirmação direta, tom sensacionalista. NUNCA use "allegedly", "reportedly", "rumors", "might", "could", "claims" nem ponto de interrogação para amaciar (no máximo um "?!" de impacto).
+- 2 a 4 palavras em CAPS, até 100 caracteres. Objetos e números concretos (fotos, mensagens, documento, "6 years", "1974") prendem o clique.
+- O escândalo "Half-Siblings" / barriga de aluguel pode aparecer como rótulo do escândalo, entre aspas, do jeito que o canal já usa ("The 'Half-Siblings' Truth", "'Half-Siblings' Scandal").
+- Limites mesmo no rascunho: nada de crime, polícia, FBI, prisão, decisão de tribunal ou exame de laboratório apresentado como fato; nada sexual; nada de doença ou morte.
 - Explicações em português.`;
 
 const FORMATO = `Responda SÓ com JSON, sem texto fora dele:
@@ -62,8 +65,8 @@ Use como base só os vídeos VALIDADOS. Vídeos FRACOS servem só para saber o q
 ${modo === 'fusao' ? `\nTema B: ${lim(b.temaB, 120)}\nVídeos do tema B:\n${lista(b.videosTemaB, 6)}\n` : ''}${Array.isArray(b.nicho) && b.nicho.length ? `\nVídeos do nicho performando agora (outros canais${modo === 'teste' ? '' : '; nas fusões e reformulações use o vídeo do nicho como referência A'}):\n${lista(b.nicho, 12)}\n` : ''}
 Maiores sucessos do canal (copie a ESTRUTURA, não o assunto):
 ${lista(b.topCanal, 8)}
-${modo === 'comentarios' && Array.isArray(b.comentarios) ? `\nComentários do público (vídeo · curtidas · texto):\n${b.comentarios.slice(0, 120).map((c: any) => `- [${lim(c.video, 70)}] ${lim(c.likes, 8)} curtidas: ${lim(c.texto, 280)}`).join('\n')}\n` : ''}${b.instrucao ? `\nPedido da equipe: ${lim(b.instrucao, 600)}\n` : ''}
-Gere ${n} ideias, cada uma com técnica ou ponto de partida diferente.
+${modo === 'comentarios' && Array.isArray(b.comentarios) ? `\nComentários do público (vídeo · curtidas · texto):\n${b.comentarios.slice(0, 120).map((c: any) => `- [${lim(c.video, 70)}] ${lim(c.likes, 8)} curtidas: ${lim(c.texto, 280)}`).join('\n')}\n` : ''}${b.instrucao ? `\nPedido da equipe: ${lim(b.instrucao, 6000)}\n` : ''}
+Gere ${n} ideias, cada uma com técnica ou ponto de partida diferente. Nada aleatório: o campo "porque" cita a evidência (canal + título + números, ou o vídeo nosso que validou) e explica por que este público tende a clicar.
 ${REGRAS}
 ${FORMATO}`;
 }
@@ -95,7 +98,7 @@ function extrair(txt: string) {
   const s = (v: unknown, m: number) => String(v ?? '').slice(0, m);
   return (Array.isArray(o.ideias) ? o.ideias : []).filter((i: any) => i && i.titulo).slice(0, 10).map((i: any) => ({
     tecnica: s(i.tecnica, 60), angulo: s(i.angulo, 400), titulo: s(i.titulo, 160), alternativa: s(i.alternativa, 160),
-    thumb: s(i.thumb, 40), cena: s(i.cena, 300), gancho: s(i.gancho, 600), porque: s(i.porque, 300),
+    thumb: s(i.thumb, 40), cena: s(i.cena, 300), gancho: s(i.gancho, 600), porque: s(i.porque, 500),
     tipo: s(i.tipo, 20), origem: s(i.origem, 300), tema: s(i.tema, 80),
   }));
 }

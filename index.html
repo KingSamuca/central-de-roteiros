@@ -517,7 +517,7 @@ function planoCompleto() {
       const ultTestes = hist.slice(-5).filter((x) => x === 'Teste').length;
       const explora = modo === 'testes' ? 2.4 : quentes.length === 1 ? 1.3 : 1;
       const freio = modo === 'testes' ? 1 : ultTestes ? 0.35 : 1;
-      const livres = banco.filter((i) => !bancoUsado.has(i.id)).slice(0, 3);
+      const livres = banco.filter((i) => !bancoUsado.has(i.id) && (!i.aPartirDe || i.aPartirDe <= d)).slice(0, 3);
       if (livres.length) out.push({ v: base * 0.6 * explora * freio, banco: livres, s: { tipo: 'Teste', tema: null, ideia: livres[0], opcoes: livres, porque: (modo === 'testes' ? 'Período de testes: ' : 'Teste espaçado: ') + `3 ideias novas para este dia, tiradas do estudo do canal (${livres.map((i) => i.subnicho).filter(Boolean).filter((x, k, a) => a.indexOf(x) === k).join(', ')}). Escolha 1.` } });
       const n = nicho.find((v) => !nichoUsado.has(v.video_id));
       if (n) out.push({ v: base * 0.55 * explora * freio * (1 + Math.min(0.4, (n.vph || 0) / 5000)), s: { tipo: 'Teste', tema: null, nicho: n, porque: (modo === 'testes' ? 'Canal sem tema em alta: período de testes até a próxima validação. ' : 'Teste espaçado para achar o próximo tema. ') + `Em alta no nicho: ${fmtN(Math.round(n.vph || 0))} views/h.` } });
@@ -571,7 +571,7 @@ async function carregarNicho() {
   if (!sb || S.nichoCarregando) return; S.nichoCarregando = true;
   let lista = null;
   try {
-    const { data, error } = await sb.rpc('kgd_roteiros_nicho', { p_dias: 7, p_limite: 80 });
+    const { data, error } = await sb.rpc('kgd_roteiros_nicho', { p_dias: 7, p_limite: 200 });
     if (!error && Array.isArray(data)) lista = data.map((v) => ({ ...v, vph: +v.views_hora }));
   } catch (e) { /* segue para a leitura direta */ }
   if (!lista) {
@@ -737,7 +737,8 @@ function painelOpcoesTeste(canal, dia, sug) {
     h('div', { class: 'row', style: 'gap:6px' }, h('b', { class: 'sub' }, 'Ideia ' + (k + 1)), i.subnicho ? chip('#FFF1DB', '#8A4B00', i.subnicho) : null),
     h('b', { style: 'font-size:15px;line-height:1.35' }, i.titulo),
     i.thumb ? h('span', { style: 'font-size:13px' }, 'Thumb: ' + i.thumb) : null,
-    i.angulo ? h('span', { class: 'sub', style: 'font-weight:400' }, 'Por que testar: ' + i.angulo) : null,
+    (i.justificativa || i.angulo) ? h('span', { style: 'font-size:13px' }, h('b', null, 'Por que este tema: '), i.justificativa || i.angulo) : null,
+    (i.fontes || []).length ? h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer' }, `De onde veio (${i.fontes.length})`), h('div', { class: 'stack', style: 'margin-top:6px' }, i.fontes.map((f) => h('span', { style: 'font-size:12px;color:var(--mute)' }, `${f.canal} · ${f.dia || ''} · ${fmtK(f.views)} views — ${f.titulo}`)))) : null,
     i.gancho ? h('span', { style: 'font-size:13px' }, 'Gancho: ' + i.gancho) : null,
     h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: () => usar(i) }, 'Usar neste dia'), i.id ? h('button', { class: 'btn sm', onclick: () => desc(i) }, 'Descartar') : null))) : [h('span', { class: 'sub' }, 'Nenhuma ideia guardada. Gere 3 com a IA.')]));
   pinta(sug.opcoes || []);
@@ -761,12 +762,23 @@ async function reabastecerTestes(canal, qtd) {
   const sat = r.filter((t) => t.st === 'Saturado').map((t) => `${t.nome} (descansa até ${fmtDia(t.volta)})`);
   const coms = comentariosRecentes(canal).slice(0, 25).map((c) => `"${c.t.slice(0, 160)}" (${c.l} curtidas)`);
   const ja = bancoTestes(canal).map((i) => i.titulo).slice(0, 20);
-  const instrucao = `Gere ${qtd} ideias de TESTE para o canal: assuntos NOVOS para ele, que o mesmo público tende a aceitar. Método: (1) olhe o que validou (${bons.join('; ') || 'nada ainda'}) e ache POLÊMICAS PARECIDAS ou que envolvem o mesmo tipo de coisa (mesmos personagens, mesmo tipo de segredo/prova/poder), com rótulo novo; (2) use notícias e vídeos em alta no nicho; (3) responda dúvidas fortes do público. Não use temas saturados agora: ${sat.join('; ') || 'nenhum'}. Não repita estas ideias já guardadas: ${ja.join(' | ') || 'nenhuma'}.${coms.length ? ' Comentários do público: ' + coms.join(' ') : ''} No campo "tecnica" escreva o rótulo do tema novo (curto, em português).`;
+  const nich = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal)));
+  const autor = nich.filter((v) => v.tipo_canal === 'authority').slice(0, 25).map((v) => `[${v.canal}] ${v.titulo} (${fmtK(v.views)} views, ${fmtN(Math.round(v.vph || 0))}/h)`);
+  const dark = nich.filter((v) => v.tipo_canal !== 'authority').slice(0, 15).map((v) => `[${v.canal}] ${v.titulo} (${fmtK(v.views)} views, ${fmtN(Math.round(v.vph || 0))}/h)`);
+  const instrucao = `Gere ${qtd} ideias de TESTE para o canal. NADA aleatório: cada ideia nasce de uma evidência, e o campo "porque" diz QUAL (canal + título + views) e por que o público deste canal tende a aceitar.
+MÉTODO PRINCIPAL — FUSÃO: pegue um assunto QUENTE AGORA (autoridades e canais dark abaixo) e misture com um tema que JÁ VALIDOU no nosso canal, para virar novidade no nicho. Exemplo real da equipe: canais dark falando "Harry abandonou a Meghan ao descobrir a barriga de aluguel" + o nosso tema validado "Half-Siblings" = "Harry LEFT Meghan After Discovering The 'Half-Siblings' Truth". Diga no "porque": [assunto quente] + [tema validado].
+Outras fontes válidas: assunto antigo que validou várias vezes em canal de autoridade e que nós ainda não fizemos; dúvida forte dos comentários; próxima consequência de um vídeo nosso que validou.
+Temas que validaram no canal: ${bons.join('; ') || 'nada ainda'}.
+Temas saturados (não usar sozinhos agora): ${sat.join('; ') || 'nenhum'}.
+Em alta nas AUTORIDADES (Lady C, Dan Wootton, Paula M, Paula Froelich, Mark Dolan, TalkTV, Neil Sean, Tom Bower, Kinsey...): ${autor.join(' | ') || '(sem dados)'}.
+Em alta nos canais DARK do nicho: ${dark.join(' | ') || '(sem dados)'}.
+${coms.length ? 'Comentários do público: ' + coms.join(' ') : ''}
+Não repita estas ideias já guardadas: ${ja.join(' | ') || 'nenhuma'}. No campo "tecnica" escreva o rótulo curto do tema (em português).`;
   const res = await gerarIA({ canal, modo: 'teste', tipo: 'Teste', instrucao });
   let n = 0;
   for (const s of (res.ideias || []).slice(0, qtd)) {
     if (S.itens.some((i) => normT(i.titulo || '') === normT(s.titulo))) continue;
-    await criar({ fase: 'ideia', canal, tipo: 'Teste', subnicho: s.tecnica || s.tema || '', titulo: s.titulo, angulo: [s.angulo, s.porque].filter(Boolean).join(' '), thumb: [s.thumb, s.cena].filter(Boolean).join(' — '), gancho: s.gancho || '', pessoa: CH[canal].rot, origemIA: res.provedor || '', bancoTeste: true }); n++;
+    await criar({ fase: 'ideia', canal, tipo: 'Teste', subnicho: s.tecnica || s.tema || '', titulo: s.titulo, angulo: s.angulo || '', justificativa: s.porque || s.angulo || '', thumb: [s.thumb, s.cena].filter(Boolean).join(' — '), gancho: s.gancho || '', pessoa: CH[canal].rot, origemIA: res.provedor || '', bancoTeste: true }); n++;
   }
   salvarDoc('ia/testes_' + canal, { em: Date.now(), n });
   return n;
@@ -1289,6 +1301,7 @@ function pgIdeias() {
         return h('div', { class: 'card', style: 'cursor:default' },
           h('div', { class: 'row', style: 'gap:6px' }, chipC(it.canal), chipT(it.tipo), it.subnicho ? chip('#F1F2F4', '#3B3F48', it.subnicho) : null, it.origemPublico ? chip('#FDF2E9', '#A84300', 'do público' + (it.origemPublico.tipo ? ' · ' + it.origemPublico.tipo : '')) : null),
           h('span', { class: 't', style: 'font-size:14px;cursor:pointer', onclick: () => abrir(it.id) }, it.titulo || 'Sem título'),
+          it.justificativa ? h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer;font-size:12px' }, 'Por que este tema'), h('span', { style: 'font-size:12px;display:block;margin-top:4px' }, it.justificativa), (it.fontes || []).map((f) => h('span', { style: 'font-size:11px;color:var(--mute);display:block' }, `${f.canal} · ${fmtK(f.views)} — ${f.titulo}`))) : null,
           h('span', { class: 'm' }, 'Por ' + (it.criadoPor || '—') + (it.referencia && /^https:\/\//.test(it.referencia) ? ' · ' : ''), it.referencia && /^https:\/\//.test(it.referencia) ? h('a', { href: it.referencia, target: '_blank', rel: 'noopener', style: 'color:light-dark(#1864AB,#A7C4DF)' }, 'referência') : null),
           n > 0 ? h('div', { class: 'row', style: 'gap:6px' }, ['Título', 'Thumb', 'Gancho'].map((l, j) => chip(ok[j] ? '#E6F4EA' : '#FFF1DB', ok[j] ? '#24642F' : '#8A4B00', (ok[j] ? '✓ ' : '○ ') + l))) : null,
           h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, acoes),
