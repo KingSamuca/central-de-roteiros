@@ -208,14 +208,14 @@ function subnichos(canal) {
 /* ---------- radar de temas ---------- */
 const REG = { ctrBom: 11, retBom: 29, ctrBaixo: 9, retBaixo: 25, queda: 0.3, descanso: 21 };
 const ST = {
-  'Funciona': ['#E6F4EA', '#24642F', 'Repetir em 2 dias com um ângulo novo.'],
-  'Pronto pra voltar': ['#E7F0FB', '#1D4F91', 'Descansou e já foi forte: volta como remodelagem, com ângulo novo.'],
-  'Cansando o clique': ['#FFF1DB', '#8A4B00', 'O público ainda assiste, mas clica menos: manter o tema, trocar a cena da thumb e o tipo de prova.'],
-  'Problema de roteiro': ['#FDE8E8', '#A12626', 'O tema puxa clique, mas o público sai cedo: entregar a promessa do título antes do minuto 4.'],
-  'Em teste': ['#F1F2F4', '#3B3F48', 'Ainda sem sinal claro: mais um vídeo decide.'],
-  'Pausado': ['#ECEDF0', '#5C606B', 'Caiu duas vezes seguidas: descansa até a data de volta.']
+  'Funciona': ['#E6F4EA', '#24642F', 'Teve vídeo validado nas últimas 3 semanas: repetir em 2 dias com ângulo novo.'],
+  'Cansando o clique': ['#FFF1DB', '#8A4B00', 'Remodelado no último mês e o clique caiu: manter o tema, trocar a cena da thumb e o tipo de prova.'],
+  'Problema de roteiro': ['#FDE8E8', '#A12626', 'Remodelado no último mês, puxa clique, mas o público sai cedo: entregar a promessa do título antes do minuto 4.'],
+  'Descansando': ['#E7F0FB', '#1D4F91', 'Sem vídeo validado há 3+ semanas. Os vídeos validados dele aparecem em Pronto pra voltar.'],
+  'Em teste': ['#F1F2F4', '#3B3F48', 'Ainda sem vídeo validado: mais um teste decide.'],
+  'Pausado': ['#ECEDF0', '#5C606B', 'Não remodela. Só volta como teste de ângulo novo, no formato de título que funciona.']
 };
-const ORDEM_ST = ['Funciona', 'Pronto pra voltar', 'Cansando o clique', 'Problema de roteiro', 'Em teste', 'Pausado'];
+const ORDEM_ST = ['Funciona', 'Cansando o clique', 'Problema de roteiro', 'Descansando', 'Em teste', 'Pausado'];
 const chipS = (s) => ST[s] ? chip(ST[s][0], ST[s][1], s) : null;
 const vw = (i) => +((i.metricas && (i.metricas.views48 || i.metricas.viewsTotal)) || 0);
 const idadeDe = (s) => s ? Math.round((parse(hoje()) - parse(s)) / 86400000) : 0;
@@ -226,6 +226,12 @@ function medCanal(canal) {
     .sort((a, b) => (b.dataPost || '').localeCompare(a.dataPost || '')).slice(0, 30).map(vw);
   return vs.length ? median(vs) : 0;
 }
+/* Vídeo validado = deu certo de verdade: 2× a mediana de views do canal, CTR 9%+ e 27%+ assistido. Só ele serve de base para voltar. */
+const REG_VAL = { views: 2, ctr: 9, ret: 27 };
+function validado(i, med) {
+  const m = i.metricas || {};
+  return med > 0 && idadeDe(i.dataPost) >= 3 && vw(i) >= REG_VAL.views * med && (m.ctr == null || m.ctr >= REG_VAL.ctr) && (m.ret == null || m.ret >= REG_VAL.ret);
+}
 function radar(canal) {
   const mapa = {};
   S.itens.filter((i) => i.fase === 'producao' && i.metricas && (i.subnicho || '').trim() && (canal === 'Todos' || i.canal === canal)).forEach((i) => {
@@ -233,33 +239,42 @@ function radar(canal) {
   });
   const meds = {};
   return Object.values(mapa).map((t) => {
-    const med = meds[t.canal] ?? (meds[t.canal] = medCanal(t.canal));
+    const med = t.med = meds[t.canal] ?? (meds[t.canal] = medCanal(t.canal));
     t.list.sort((a, b) => (b.dataPost || '').localeCompare(a.dataPost || ''));
+    t.validados = t.list.filter((i) => validado(i, med));
+    const ultVal = t.ultimoValidado = t.validados[0] || null;
     const maduros = t.list.filter((i) => idadeDe(i.dataPost) >= 7 && vw(i));
-    t.best = maduros.length ? Math.max(...maduros.map(vw)) : Math.max(0, ...t.list.map(vw));
-    const last = t.last = t.list[0]; const m = last.metricas || {}; const dias = t.dias = idadeDe(last.dataPost);
-    const forte = med > 0 && t.best >= 1.3 * med;
-    const ref = med > 0 ? Math.min(t.best, 2 * med) : t.best; t.ref = ref;
-    const caiu = maduros.length >= 3 && vw(maduros[0]) < REG.queda * ref && vw(maduros[1]) < REG.queda * ref;
-    const fraco = med > 0 && maduros.length >= 3 && t.best < 0.5 * med;
-    if (dias >= REG.descanso && forte) t.st = 'Pronto pra voltar';
-    else if (fraco) t.st = 'Pausado';
-    else if (caiu && m.ctr != null && m.ctr < REG.ctrBaixo && m.ret >= 27) t.st = 'Cansando o clique';
+    t.best = Math.max(0, ...t.list.map(vw));
+    const last = t.last = t.list[0]; const m = last.metricas || {}; t.dias = idadeDe(last.dataPost);
+    const ref = med > 0 ? Math.min(t.best, 2 * med) : t.best;
+    const caiu = maduros.length >= 2 && vw(maduros[0]) < REG.queda * ref && vw(maduros[1]) < REG.queda * ref;
+    if (!ultVal) t.st = t.list.length >= 2 || t.dias > 30 ? 'Pausado' : 'Em teste';
+    else if (idadeDe(ultVal.dataPost) > REG.descanso) t.st = 'Descansando';
+    else if (caiu && m.ctr != null && m.ctr < REG.ctrBaixo && m.ret >= REG_VAL.ret) t.st = 'Cansando o clique';
     else if (caiu) t.st = 'Pausado';
-    else if (m.ret != null && m.ret < REG.retBaixo && (m.ctr == null || m.ctr >= REG.ctrBaixo)) t.st = 'Problema de roteiro';
+    else if (m.ret != null && m.ret < REG.retBaixo) t.st = 'Problema de roteiro';
     else if (m.ctr != null && m.ctr < REG.ctrBaixo) t.st = 'Cansando o clique';
-    else if ((m.ctr >= REG.ctrBom && m.ret >= REG.retBom) || (med > 0 && vw(last) >= 1.3 * med && idadeDe(last.dataPost) >= 3)) t.st = 'Funciona';
-    else t.st = 'Em teste';
-    t.volta = t.st === 'Pausado' ? addDias(last.dataPost, REG.descanso) : null;
-    t.porque = `Último (${fmtDia(last.dataPost)}): ${fmtK(vw(last))} views · CTR ${pctTxt(m.ctr)} · ${pctTxt(m.ret)} assistido · melhor do tema: ${fmtK(t.best)}`;
-    t.score = t.best;
+    else t.st = 'Funciona';
+    t.volta = t.st === 'Pausado' && ultVal ? addDias(last.dataPost, REG.descanso) : null;
+    t.porque = (ultVal ? `Último validado (${fmtDia(ultVal.dataPost)}): ${fmtK(vw(ultVal))} views · CTR ${pctTxt(ultVal.metricas.ctr)} · ${pctTxt(ultVal.metricas.ret)} assistido. ` : 'Nunca teve vídeo validado. ')
+      + `Último vídeo (${fmtDia(last.dataPost)}): ${fmtK(vw(last))} · CTR ${pctTxt(m.ctr)} · ${pctTxt(m.ret)}.`;
+    t.score = ultVal ? vw(ultVal) : 0;
     return t;
   }).sort((a, b) => ORDEM_ST.indexOf(a.st) - ORDEM_ST.indexOf(b.st) || b.score - a.score);
+}
+/* Pronto pra voltar = vídeos VALIDADOS com 3+ semanas, de temas sem vídeo validado recente, que ainda não foram remodelados. */
+function voltarLista(canal) {
+  const out = [];
+  radar(canal).forEach((t) => {
+    if (t.ultimoValidado && idadeDe(t.ultimoValidado.dataPost) <= REG.descanso) return;
+    t.validados.filter((v) => idadeDe(v.dataPost) > REG.descanso && !S.itens.some((o) => o.origem === v.id)).slice(0, 3).forEach((v) => out.push({ video: v, tema: t }));
+  });
+  return out.sort((a, b) => vw(b.video) - vw(a.video));
 }
 /* ---------- plano da semana: Funciona / Voltar / Teste ---------- */
 const SLOT = {
   Funciona: { cor: TIPOS.Funciona, dica: 'Tema que funciona: muda o ângulo.' },
-  Voltar: { cor: ['#E6F4EA', '#24642F'], dica: 'Tema que descansou e já foi forte: volta agora.' },
+  Voltar: { cor: ['#E6F4EA', '#24642F'], dica: 'Um vídeo validado que descansou 3+ semanas volta agora, com ângulo novo.' },
   Teste: { cor: TIPOS.Teste, dica: 'Teste: algo que está performando no nicho ou um tema novo seu.' }
 };
 const chipSlot = (t) => SLOT[t] ? chip(SLOT[t].cor[0], SLOT[t].cor[1], t === 'Voltar' ? 'Pronto pra voltar' : t) : null;
@@ -275,16 +290,18 @@ function sugestoesSemana(dias) {
   const nicho = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal)));
   for (const c of CANAIS.filter((c) => !c.novo)) {
     const r = radar(c.id);
-    const voltar = r.filter((t) => t.st === 'Pronto pra voltar');
-    const funciona = r.filter((t) => t.st === 'Funciona' || t.st === 'Problema de roteiro');
-    const teste = r.filter((t) => ['Cansando o clique', 'Em teste'].includes(t.st));
-    let ultimo = null; let voltouNaSemana = 0;
+    const voltar = voltarLista(c.id); const refUsado = new Set(S.itens.map((x) => x.origem).filter(Boolean));
+    Object.values(S.agenda || {}).forEach((a) => { if (a && a.ref) refUsado.add(a.ref); });
+    const funciona = r.filter((t) => ['Funciona', 'Problema de roteiro', 'Cansando o clique'].includes(t.st));
+    const teste = r.filter((t) => t.st === 'Em teste');
+    let ultimo = null; let voltouNaSemana = 0; let par = 0;
     dias.forEach((d, i) => {
       if (d < hoje() || S.itens.some((x) => x.canal === c.id && x.dataPost === d && (x.fase === 'producao' || x.fase === 'validada'))) return;
       const ov = (S.agenda || {})[agendaKey(c.id, d)];
       if (ov && ov.tipo) {
-        const tema = ov.tema ? r.find((t) => normT(t.nome) === normT(ov.tema)) || { nome: ov.tema, st: 'Em teste', list: [], porque: 'Tema escolhido pela equipe.' } : null;
-        out[c.id + '|' + d] = { tipo: ov.tipo, tema, nicho: ov.nicho || null, manual: true };
+        const tema = ov.tema ? r.find((t) => normT(t.nome) === normT(ov.tema)) || { nome: ov.tema, st: 'Em teste', list: [], validados: [], porque: 'Tema escolhido pela equipe.' } : null;
+        const refV = ov.ref ? S.itens.find((x) => x.id === ov.ref) || null : null;
+        out[c.id + '|' + d] = { tipo: ov.tipo, tema, nicho: ov.nicho || null, ref: refV, manual: true };
         if (tema) { const k = normT(tema.nome); donoTema[k] = c.id; usoCanal[c.id + '|' + k] = (usoCanal[c.id + '|' + k] || 0) + 1; ultimo = k; }
         return;
       }
@@ -292,9 +309,9 @@ function sugestoesSemana(dias) {
       const marca = (t) => { const k = normT(t.nome); donoTema[k] = c.id; usoCanal[c.id + '|' + k] = (usoCanal[c.id + '|' + k] || 0) + 1; ultimo = k; };
       let s = null;
       if (i % 2 === 0) {
-        const v = voltouNaSemana < 2 ? voltar.find((t) => ok(t, 1)) : null;
-        if (v) { s = { tipo: 'Voltar', tema: v }; voltouNaSemana++; }
-        else { const f = funciona.find((t) => ok(t, 2)); if (f) s = { tipo: 'Funciona', tema: f }; }
+        const pegaVoltar = () => { const v = voltouNaSemana < 2 ? voltar.find((x) => !refUsado.has(x.video.id) && ok(x.tema, 1)) : null; if (v) { refUsado.add(v.video.id); voltouNaSemana++; return { tipo: 'Voltar', tema: v.tema, ref: v.video }; } return null; };
+        const pegaFunciona = () => { const f = funciona.find((t) => ok(t, 2)); return f ? { tipo: 'Funciona', tema: f } : null; };
+        s = par++ % 2 === 0 ? (pegaFunciona() || pegaVoltar()) : (pegaVoltar() || pegaFunciona());
       } else {
         const n = nicho.find((v) => !nichoUsado.has(v.video_id));
         if (n) { nichoUsado.add(n.video_id); s = { tipo: 'Teste', tema: null, nicho: n }; }
@@ -343,16 +360,29 @@ async function provedores() {
   catch (e) { S.provs = []; }
   return S.provs;
 }
-const resumoVideo = (i) => ({ titulo: i.titulo, views: vw(i), ctr: i.metricas && i.metricas.ctr, ret: i.metricas && i.metricas.ret, angulo: i.angulo || '' });
+const resumoVideo = (i) => ({ titulo: i.titulo, views: vw(i), ctr: i.metricas && i.metricas.ctr, ret: i.metricas && i.metricas.ret, angulo: i.angulo || '', validado: validado(i, medCanal(i.canal)) });
+/* Leitura analítica do canal que vai junto para a IA: referência de views, régua de validação e o que mais validou. */
+function analiseCanal(canal) {
+  const med = medCanal(canal); const r = radar(canal);
+  const porTema = r.filter((t) => t.validados.length).sort((a, b) => b.validados.length - a.validados.length || b.score - a.score).slice(0, 6)
+    .map((t) => `${t.nome}: ${t.validados.length} validados de ${t.list.length}, status ${t.st}`).join('; ');
+  const recentes = S.itens.filter((i) => i.canal === canal && i.metricas && idadeDe(i.dataPost) <= 30 && idadeDe(i.dataPost) >= 3);
+  const taxa = recentes.length ? Math.round(recentes.filter((i) => validado(i, med)).length / recentes.length * 100) : null;
+  return `Mediana de views do canal: ${fmtN(Math.round(med))}. Vídeo validado = ${REG_VAL.views}× a mediana, CTR ${REG_VAL.ctr}%+ e ${REG_VAL.ret}%+ assistido. `
+    + (taxa != null ? `Nos últimos 30 dias, ${taxa}% dos vídeos validaram. ` : '')
+    + (porTema ? `Temas que mais validaram: ${porTema}.` : '');
+}
 async function gerarIA(p) {
   const top = S.itens.filter((i) => i.canal === p.canal && vw(i)).sort((a, b) => vw(b) - vw(a)).slice(0, 8).map(resumoVideo);
   const body = {
     modo: p.modo, provedor: p.provedor, quantidade: 5, canal: CH[p.canal].nome, instrucao: p.instrucao || '',
     tema: p.tema ? p.tema.nome : (p.nicho ? 'Teste do nicho' : ''), status: p.tema ? p.tema.st : 'Teste', acao: p.tema && ST[p.tema.st] ? ST[p.tema.st][2] : '',
-    videosTema: p.tema ? (p.tema.list || []).slice(0, 10).map(resumoVideo) : [],
+    videosTema: p.tema ? [...(p.tema.validados || []).slice(0, 6), ...(p.tema.list || []).filter((i) => !(p.tema.validados || []).includes(i)).slice(0, 6)].map(resumoVideo) : [],
+    referencia: p.ref ? resumoVideo(p.ref) : null,
     temaB: p.temaB ? p.temaB.nome : '', videosTemaB: p.temaB ? (p.temaB.list || []).slice(0, 6).map(resumoVideo) : [],
     nicho: p.tipo !== 'Teste' ? [] : p.nicho ? [{ titulo: p.nicho.titulo, canal: p.nicho.canal, views: p.nicho.views, vph: p.nicho.vph }] : (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal))).slice(0, 12).map((v) => ({ titulo: v.titulo, canal: v.canal, views: v.views, vph: v.vph })),
-    topCanal: top
+    topCanal: top,
+    analise: analiseCanal(p.canal)
   };
   const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body });
   if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) { /* mantém a mensagem */ } throw new Error(m); }
@@ -364,6 +394,8 @@ function abrirSlot(canal, dia, sug) {
   S.aberto = null; S.slotAberto = true;
   const temas = radar(canal);
   const tipo = sug.tipo; const tema = sug.tema; const nicho = sug.nicho;
+  const ref = sug.ref || (tipo === 'Voltar' && tema && (tema.validados || []).length ? [...tema.validados].sort((a, b) => vw(b) - vw(a))[0] : null);
+  const semValidacao = tema && !(tema.validados || []).length;
   const area = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const reabrir = (s) => abrirSlot(canal, dia, s);
 
@@ -373,10 +405,13 @@ function abrirSlot(canal, dia, sug) {
   const novoTema = h('input', { type: 'text', placeholder: 'Ou escreva um tema novo para testar', class: 'sel', style: 'flex:2 1 220px' });
   const aplicar = h('button', { class: 'btn sm dark', onclick: async () => {
     const nome = novoTema.value.trim() || selTema.value;
-    const valor = { tipo: selTipo.value, tema: nome || null, nicho: selTipo.value === 'Teste' && !nome ? (nicho || null) : null, por: eu(), em: Date.now() };
+    const tVal = nome ? temas.find((x) => normT(x.nome) === normT(nome)) : null;
+    const refNovo = selTipo.value === 'Voltar' && tVal && (tVal.validados || []).length ? [...tVal.validados].sort((a, b) => vw(b) - vw(a))[0].id : null;
+    if (selTipo.value === 'Voltar' && !refNovo) return toast('Pronto pra voltar só aceita tema com vídeo validado. Para tema fraco, use Teste (ângulo novo).');
+    const valor = { tipo: selTipo.value, tema: nome || null, ref: refNovo, nicho: selTipo.value === 'Teste' && !nome ? (nicho || null) : null, por: eu(), em: Date.now() };
     await salvarAgenda(canal, dia, valor);
     const t = nome ? (temas.find((x) => normT(x.nome) === normT(nome)) || { nome, st: 'Em teste', list: [], porque: 'Tema novo escolhido pela equipe.' }) : null;
-    reabrir({ tipo: valor.tipo, tema: t, nicho: valor.nicho, manual: true }); refresh();
+    reabrir({ tipo: valor.tipo, tema: t, nicho: valor.nicho, ref: refNovo ? S.itens.find((x) => x.id === refNovo) : null, manual: true }); refresh();
   } }, 'Fixar neste dia');
   const restaurar = sug.manual ? h('button', { class: 'btn sm', onclick: async () => { await salvarAgenda(canal, dia, null); fecharSlot(); } }, 'Voltar para a sugestão do sistema') : null;
 
@@ -388,7 +423,7 @@ function abrirSlot(canal, dia, sug) {
   const selB = h('select', { 'aria-label': 'Tema B', class: 'sel' }, h('option', { value: '' }, 'Tema B para fundir…'), temas.filter((t) => !tema || normT(t.nome) !== normT(tema.nome)).map((t) => h('option', { value: t.nome }, `${t.nome} · ${t.st}`)));
 
   const usar = async (s, ondeVai) => {
-    const base = { canal, tipo: tipoItem(tipo), subnicho: tema ? tema.nome : (s.tecnica ? 'Teste do nicho' : ''), angulo: s.angulo || '', titulo: s.titulo || '', thumb: [s.thumb, s.cena].filter(Boolean).join(' — '), gancho: s.gancho || '', pessoa: CH[canal].rot, referencia: nicho && nicho.url ? nicho.url : '', origemIA: s.provedor || '' };
+    const base = { canal, tipo: tipoItem(tipo), subnicho: tema ? tema.nome : (s.tecnica ? 'Teste do nicho' : ''), angulo: s.angulo || '', titulo: s.titulo || '', thumb: [s.thumb, s.cena].filter(Boolean).join(' — '), gancho: s.gancho || '', pessoa: CH[canal].rot, referencia: nicho && nicho.url ? nicho.url : (ref && ref.ytId ? 'https://www.youtube.com/watch?v=' + ref.ytId : ''), origemIA: s.provedor || '', ...(ref ? { origem: ref.id } : {}) };
     if (ondeVai === 'banco') { await criar({ ...base, fase: 'ideia' }); toast('Guardado no banco de ideias.'); return; }
     await criar({ ...base, fase: 'producao', etapa: 0, aprovacao: 'rascunho', dataPost: dia }); toast('Foi para o Kanban em A fazer.'); fecharSlot();
   };
@@ -397,7 +432,7 @@ function abrirSlot(canal, dia, sug) {
     const old = btn.textContent; btn.disabled = true; btn.textContent = 'Gerando…';
     try {
       const temaB = temas.find((t) => t.nome === selB.value) || null;
-      const r = await gerarIA({ modo, tipo, provedor: selProv.value, canal, tema, temaB, nicho, instrucao: instrucao.value.trim() });
+      const r = await gerarIA({ modo, tipo, provedor: selProv.value, canal, tema, temaB, nicho, ref, instrucao: instrucao.value.trim() });
       area.replaceChildren(h('span', { class: 'sub', style: 'font-weight:400' }, `${r.ideias.length} ideias · ${(S.provs || []).find((p) => p.id === r.provedor)?.nome || r.provedor}`),
         ...r.ideias.map((s) => h('div', { class: 'vrow', style: 'cursor:default;gap:8px' },
           h('div', { class: 'row', style: 'gap:6px' }, s.tecnica ? chip('#F1F2F4', '#3B3F48', s.tecnica) : null, h('span', { style: 'font-size:12px;color:var(--mute)' }, s.angulo)),
@@ -416,15 +451,21 @@ function abrirSlot(canal, dia, sug) {
     : [['teste', nicho ? 'Adaptar este vídeo do nicho' : 'Gerar testes do nicho'], ['fusao', 'Cruzar com um tema que funciona'], ['reformular', 'Testar com outro nome']];
 
   const nichoLista = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal))).slice(0, 12);
-  const titulo = tipo === 'Voltar' ? (tema ? `Hora de voltar: ${tema.nome}` : 'Escolha o tema que volta') : tipo === 'Funciona' ? (tema ? tema.nome : 'Escolha um tema que funciona') : (nicho ? 'Teste do nicho' : (tema ? 'Teste: ' + tema.nome : 'Teste'));
+  const titulo = tipo === 'Voltar' ? (ref ? 'Hora de voltar com um vídeo validado' : 'Escolha um tema com vídeo validado') : tipo === 'Funciona' ? (tema ? tema.nome : 'Escolha um tema que funciona') : (nicho ? 'Teste do nicho' : (tema ? 'Teste: ' + tema.nome : 'Teste'));
   sheet.replaceChildren(...[
     h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row', style: 'gap:6px' }, chipC(canal), chipSlot(tipo), sug.manual ? chip('#F1F2F4', '#3B3F48', 'fixado pela equipe') : null, h('span', { class: 'sub' }, fmtDia(dia))), h('button', { class: 'btn', onclick: fecharSlot }, 'Fechar')),
     h('h1', { style: 'font-size:clamp(24px,2.6vw,32px)' }, titulo),
     h('span', { class: 'sub', style: 'font-weight:400' }, SLOT[tipo].dica),
+    ref ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:6px;border-color:#9FD8AE' },
+      h('span', { class: 'sub', style: 'font-size:12px' }, 'Vídeo validado que volta (a base da remodelagem)'),
+      h('b', { style: 'font-size:16px' }, ref.titulo),
+      h('span', { style: 'font-size:13px;color:var(--mute)' }, `${fmtDia(ref.dataPost)} · ${fmtK(vw(ref))} views · CTR ${pctTxt(ref.metricas && ref.metricas.ctr)} · ${pctTxt(ref.metricas && ref.metricas.ret)} assistido`)) : null,
+    semValidacao && tipo !== 'Teste' ? h('div', { class: 'banner' }, 'Este tema nunca teve vídeo validado. Pela regra, ele não remodela nem volta: só entra como Teste, com ângulo novo no formato de título que funciona.') : null,
     tema ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:8px' },
       h('div', { class: 'row' }, chipS(tema.st), h('span', { style: 'font-size:14px' }, ST[tema.st] ? ST[tema.st][2] : '')),
       h('span', { class: 'sub', style: 'font-weight:400' }, tema.porque || ''),
-      (tema.list || []).length ? h('div', { style: 'display:flex;flex-direction:column;gap:4px;margin-top:6px' }, h('span', { class: 'sub', style: 'font-size:12px' }, 'Já feitos neste tema (a IA não repete estes ângulos):'), tema.list.slice(0, 6).map((i) => h('span', { style: 'font-size:13px' }, `${fmtDia(i.dataPost)} · ${i.titulo} · ${fmtK(vw(i))} · CTR ${pctTxt(i.metricas && i.metricas.ctr)} · ${pctTxt(i.metricas && i.metricas.ret)}`))) : null) : null,
+      (tema.validados || []).length ? h('div', { style: 'display:flex;flex-direction:column;gap:4px;margin-top:6px' }, h('span', { class: 'sub', style: 'font-size:12px;color:#24642F' }, 'Validados (a IA usa como base):'), tema.validados.slice(0, 5).map((i) => h('span', { style: 'font-size:13px' }, `${fmtDia(i.dataPost)} · ${i.titulo} · ${fmtK(vw(i))} · CTR ${pctTxt(i.metricas && i.metricas.ctr)} · ${pctTxt(i.metricas && i.metricas.ret)}`))) : null,
+      (tema.list || []).some((i) => !(tema.validados || []).includes(i)) ? h('div', { style: 'display:flex;flex-direction:column;gap:4px;margin-top:6px' }, h('span', { class: 'sub', style: 'font-size:12px;color:#A12626' }, 'Fracos (não remodelar; a IA só evita repetir):'), tema.list.filter((i) => !(tema.validados || []).includes(i)).slice(0, 5).map((i) => h('span', { style: 'font-size:13px;color:var(--mute)' }, `${fmtDia(i.dataPost)} · ${i.titulo} · ${fmtK(vw(i))}`))) : null) : null,
     nicho ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:6px' },
       h('span', { class: 'sub', style: 'font-size:12px' }, 'Performando no nicho agora'),
       h('b', null, nicho.titulo), h('span', { style: 'font-size:13px;color:var(--mute)' }, `${nicho.canal} · ${fmtK(nicho.views)} views · ${fmtN(Math.round(nicho.vph))} views/h`, nicho.url ? [' · ', h('a', { href: nicho.url, target: '_blank', rel: 'noopener', style: 'color:#1864AB' }, 'abrir')] : null)) : null,
@@ -519,8 +560,8 @@ function pgSemana() {
         const s = sugs[c.id + '|' + d];
         if (s) return h('div', { class: 'cell sug', title: s.tema ? s.tema.porque : (s.nicho ? s.nicho.canal + ' · ' + fmtK(s.nicho.views) + ' views' : ''), onclick: () => abrirSlot(c.id, d, s) },
           h('div', { class: 'row', style: 'gap:4px' }, chipSlot(s.tipo), s.manual ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'fixado') : null),
-          h('span', { class: 'x', style: 'font-weight:600' }, s.tema ? s.tema.nome : (s.nicho ? s.nicho.titulo.slice(0, 70) + (s.nicho.titulo.length > 70 ? '…' : '') : 'Escolher')),
-          s.tema ? h('span', { style: 'font-size:11px;color:' + (ST[s.tema.st] || ST['Em teste'])[1] }, s.tema.st) : (s.nicho ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Nicho · ' + fmtN(Math.round(s.nicho.vph)) + ' views/h') : null));
+          h('span', { class: 'x', style: 'font-weight:600' }, s.ref ? s.ref.titulo.slice(0, 70) + (s.ref.titulo.length > 70 ? '…' : '') : s.tema ? s.tema.nome : (s.nicho ? s.nicho.titulo.slice(0, 70) + (s.nicho.titulo.length > 70 ? '…' : '') : 'Escolher')),
+          s.ref ? h('span', { style: 'font-size:11px;color:#1D4F91' }, 'Validado · ' + fmtK(vw(s.ref)) + ' views') : s.tema ? h('span', { style: 'font-size:11px;color:' + (ST[s.tema.st] || ST['Em teste'])[1] }, s.tema.st) : (s.nicho ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Nicho · ' + fmtN(Math.round(s.nicho.vph)) + ' views/h') : null));
         const livre = !c.novo && d >= hoje();
         const tipoVago = c.novo ? 'Validada' : (i % 2 === 0 ? 'Funciona' : 'Teste');
         return h('div', { class: 'cell' + (livre ? ' sug' : ''), onclick: livre ? () => abrirSlot(c.id, d, { tipo: tipoVago, tema: null }) : null }, h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Vago · sugestão'), c.novo ? chipT('Validada') : chipSlot(tipoVago));
@@ -563,24 +604,50 @@ function pgSemana() {
 }
 
 /* ---------- Radar de temas ---------- */
+function painelVoltar(f) {
+  const lista = CANAIS.filter((c) => !c.novo && (f === 'Todos' || c.id === f)).flatMap((c) => voltarLista(c.id).map((x) => ({ ...x, canal: c.id })));
+  return h('div', { class: 'panel', style: 'border-left:4px solid #1D4F91;display:flex;flex-direction:column;gap:10px' },
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row' }, chip('#E7F0FB', '#1D4F91', 'Pronto pra voltar'), h('span', { style: 'font-size:14px' }, 'Só vídeos validados, com 3+ semanas, de temas sem vídeo validado recente e que ainda não foram remodelados.')), h('span', { class: 'sub' }, lista.length + (lista.length === 1 ? ' vídeo' : ' vídeos'))),
+    lista.length ? h('div', { class: 'scroll' }, h('table', null,
+      h('thead', null, h('tr', null, ['Canal', 'Vídeo validado', 'Tema', 'Views', 'CTR', '% assistido', ''].map((t) => h('th', null, t)))),
+      h('tbody', null, lista.map((x) => h('tr', null,
+        h('td', null, chipC(x.canal)),
+        h('td', { style: 'max-width:380px' }, h('a', { href: '#', style: 'color:inherit;font-weight:600', onclick: (e) => { e.preventDefault(); abrir(x.video.id); } }, x.video.titulo), h('div', { style: 'font-size:11px;color:var(--mute)' }, fmtDia(x.video.dataPost))),
+        h('td', null, x.tema.nome), h('td', { class: 'n' }, fmtK(vw(x.video))), h('td', { class: 'n' }, pctTxt(x.video.metricas.ctr)), h('td', { class: 'n' }, pctTxt(x.video.metricas.ret)),
+        h('td', null, h('button', { class: 'btn sm', onclick: () => agendar(x.canal, 'Voltar', { tema: x.tema.nome, ref: x.video.id }) }, 'Agendar volta')))))))
+    : h('span', { class: 'empty' }, 'Nenhum vídeo validado esperando para voltar.'));
+}
+async function agendar(canal, tipo, extra) {
+  const seg = segunda(0); const dias = [...Array(13)].map((_, i) => { const d = new Date(seg); d.setDate(d.getDate() + i); return iso(d); }).filter((d) => d >= hoje() && parse(d).getDay() !== 0);
+  const sugs = sugestoesSemana(dias);
+  const livre = (d) => !S.itens.some((x) => x.canal === canal && x.dataPost === d && (x.fase === 'producao' || x.fase === 'validada')) && !((S.agenda || {})[agendaKey(canal, d)] || {}).tipo;
+  const alvo = tipo === 'Teste' ? 'Teste' : 'Funciona';
+  const dia = dias.find((d) => livre(d) && sugs[canal + '|' + d] && (sugs[canal + '|' + d].tipo === tipo || sugs[canal + '|' + d].tipo === alvo)) || dias.find(livre);
+  if (!dia) return toast('Não achei dia livre nas próximas 2 semanas.');
+  await salvarAgenda(canal, dia, { tipo, tema: extra.tema || null, ref: extra.ref || null, nicho: null, por: eu(), em: Date.now() });
+  toast(`Marcado no ${canal} em ${fmtDia(dia)}. Abra o dia na Semana para gerar os títulos.`); render();
+}
 function pgTemas() {
   const f = S.filtro === 'Todos' || CH[S.filtro] ? S.filtro : 'Todos';
   const r = radar(f);
   const grupos = ORDEM_ST.map((st) => [st, r.filter((t) => t.st === st)]).filter(([, l]) => l.length);
   const semTema = S.itens.filter((i) => i.fase === 'producao' && i.metricas && !(i.subnicho || '').trim() && (f === 'Todos' || i.canal === f)).sort((a, b) => (b.dataPost || '').localeCompare(a.dataPost || ''));
   const nomes = [...new Set(S.itens.map((i) => (i.subnicho || '').trim()).filter(Boolean))];
+  const fracoTeste = (st) => st === 'Pausado' || st === 'Em teste';
   return [
-    cabecalho('Cada tema ganha um status pelos números do último vídeo. Atualiza sozinho quando você importa o CSV do Studio.', 'Radar de temas', filtros()),
+    cabecalho('Status pelos números do último mês. Só vídeo validado volta; tema fraco só entra como teste de ângulo novo.', 'Radar de temas', filtros()),
     painelNicho(),
+    painelVoltar(f),
     r.length ? h('section', { style: 'display:flex;flex-direction:column;gap:14px' }, grupos.map(([st, l]) => h('div', { class: 'panel', style: `border-left:4px solid ${ST[st][1]};display:flex;flex-direction:column;gap:10px` },
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row' }, chipS(st), h('span', { style: 'font-size:14px' }, ST[st][2])), h('span', { class: 'sub' }, l.length + (l.length === 1 ? ' tema' : ' temas'))),
       h('div', { class: 'scroll' }, h('table', null,
-        h('thead', null, h('tr', null, ['Canal', 'Tema', 'Último vídeo', 'Views', 'CTR', '% assistido', 'Melhor', st === 'Pausado' ? 'Volta em' : 'Vídeos'].map((t) => h('th', null, t)))),
+        h('thead', null, h('tr', null, ['Canal', 'Tema', 'Último vídeo', 'Views', 'CTR', '% assistido', 'Validados', ''].map((t) => h('th', null, t)))),
         h('tbody', null, l.map((t) => h('tr', null,
           h('td', null, chipC(t.canal)), h('td', { style: 'font-weight:600' }, t.nome),
           h('td', { style: 'max-width:340px' }, h('a', { href: '#', style: 'color:inherit', onclick: (e) => { e.preventDefault(); abrir(t.last.id); } }, (t.last.titulo || '').slice(0, 80)), h('div', { style: 'font-size:11px;color:var(--mute)' }, fmtDia(t.last.dataPost))),
           h('td', { class: 'n' }, fmtK(vw(t.last))), h('td', { class: 'n' }, pctTxt(t.last.metricas.ctr)), h('td', { class: 'n' }, pctTxt(t.last.metricas.ret)),
-          h('td', { class: 'n' }, fmtK(t.best)), h('td', { class: 'n' }, st === 'Pausado' ? fmtDia(t.volta) : t.list.length)))))))))
+          h('td', { class: 'n' }, `${t.validados.length} de ${t.list.length}`),
+          h('td', null, fracoTeste(st) ? h('button', { class: 'btn sm', onclick: () => agendar(t.canal, 'Teste', { tema: t.nome }) }, 'Testar ângulo novo') : st === 'Descansando' ? null : h('button', { class: 'btn sm', onclick: () => agendar(t.canal, 'Funciona', { tema: t.nome }) }, 'Agendar'))))))))))
       : h('div', { class: 'panel empty' }, 'Ainda sem temas com números. Importe o CSV do Studio em Métricas e dê um tema aos vídeos abaixo.'),
     semTema.length ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' },
       h('h2', null, `Vídeos sem tema (${semTema.length})`),
@@ -591,12 +658,12 @@ function pgTemas() {
         h('input', { type: 'text', list: 'temas-dl', 'aria-label': 'Tema do vídeo', placeholder: 'Tema', style: 'width:220px;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--field);font-size:14px', onchange: (e) => { if (e.target.value.trim()) salvar(i.id, { subnicho: e.target.value.trim() }); } })))) : null,
     h('details', { class: 'panel' }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Como o status é calculado'),
       h('ul', { style: 'font-size:14px;line-height:1.6;margin:10px 0 0;padding-left:20px' },
-        h('li', null, `Funciona: último vídeo com CTR de ${REG.ctrBom}% ou mais e ${REG.retBom}% ou mais assistido (ou 1,3× a mediana de views do canal).`),
-        h('li', null, `Cansando o clique: CTR abaixo de ${REG.ctrBaixo}% com retenção normal.`),
-        h('li', null, `Problema de roteiro: menos de ${REG.retBaixo}% assistido.`),
-        h('li', null, `Pausado: os 2 últimos vídeos com 7+ dias ficaram abaixo de ${REG.queda * 100}% do melhor vídeo do tema (o melhor conta até 2× a mediana do canal, para um viral fora da curva não travar o tema). Se o clique caiu mas a retenção segue boa, vira Cansando o clique em vez de pausar.`),
-        h('li', null, `Pronto pra voltar: ${REG.descanso}+ dias sem vídeo e o melhor vídeo do tema passou de 1,3× a mediana do canal.`),
-        h('li', null, 'Tema que nunca pegou (3+ vídeos e o melhor abaixo da metade da mediana do canal) também fica Pausado.'),
+        h('li', null, `Vídeo validado: ${REG_VAL.views}× a mediana de views do canal (últimos 30 vídeos com 7+ dias), CTR de ${REG_VAL.ctr}% ou mais e ${REG_VAL.ret}% ou mais assistido.`),
+        h('li', null, `Pronto pra voltar: só vídeos validados com mais de ${REG.descanso} dias, de temas sem vídeo validado nas últimas 3 semanas e que ainda não foram remodelados. Vídeo fraco nunca volta.`),
+        h('li', null, `Funciona: o tema teve vídeo validado nos últimos ${REG.descanso} dias e o último vídeo segurou CTR e retenção.`),
+        h('li', null, `Cansando o clique e Problema de roteiro: só temas remodelados no último mês. Cansando = CTR abaixo de ${REG.ctrBaixo}% com retenção normal; Problema de roteiro = menos de ${REG.retBaixo}% assistido.`),
+        h('li', null, 'Descansando: tema que já validou, mas está há 3+ semanas sem vídeo validado. Os vídeos validados dele aparecem em Pronto pra voltar.'),
+        h('li', null, 'Pausado: tema que nunca teve vídeo validado, ou que caiu duas vezes seguidas. Não remodela; só entra como Teste, com ângulo novo no formato de título que funciona.'),
         h('li', null, 'Views = views de 48h quando existem; se não, o total do último CSV importado.')))
   ].filter(Boolean);
 }
