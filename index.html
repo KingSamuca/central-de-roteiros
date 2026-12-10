@@ -1032,6 +1032,40 @@ function painelPublico() {
     perguntas.length ? h('div', { class: 'stack' }, h('b', { style: 'font-size:13px' }, 'Dúvidas fortes (boas para vídeo-resposta)'), perguntas.map((c) => linha(c, 'Dúvida'))) : null,
     pedidos.length ? h('div', { class: 'stack' }, h('b', { style: 'font-size:13px' }, 'Pedidos'), pedidos.map((c) => linha(c, 'Pedido'))) : null);
 }
+/* ---------- faceless parecidos com os nossos, explodindo agora ---------- */
+function facelessEmAlta() {
+  const vs = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal)) && v.tipo_canal !== 'authority');
+  const por = {};
+  vs.forEach((v) => { (por[v.canal] = por[v.canal] || []).push(v); });
+  return Object.entries(por).map(([canal, l]) => ({ canal, l: l.sort((a, b) => (b.vph || 0) - (a.vph || 0)), max: Math.max(...l.map((v) => v.vph || 0)), soma: l.reduce((s, v) => s + (v.views || 0), 0) }))
+    .sort((a, b) => b.max - a.max).slice(0, 8);
+}
+async function testeParecido(canal, v, btn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = 'Criando…';
+  try {
+    const r = radar(canal); const bons = r.filter((t) => (t.validados || []).length).map((t) => t.nome).slice(0, 8).join(', ');
+    const instrucao = `Crie 3 ideias de TESTE inspiradas neste vídeo que está explodindo agora num canal faceless parecido com o nosso: [${v.canal}] "${v.titulo}" (${fmtK(v.views)} views, ${fmtN(Math.round(v.vph || 0))} views/h). NÃO copie o título nem a premissa: entenda o gatilho que fez ele explodir e traga para o NOSSO universo, misturando com o que valida no canal (${bons || 'sem histórico'}).${canal === 'TCW' ? ' No TCW, pelo menos 1 das 3 vem do PASSADO dela (antes do Harry ou segredo do casamento).' : ''} Muita polêmica, premissa chocante, consequência pesada. No "porque", diga qual gatilho do vídeo original você aproveitou e com qual tema nosso misturou.`;
+    const res = await gerarIA({ canal, modo: 'teste', tipo: 'Teste', instrucao });
+    let n = 0;
+    for (const s of (res.ideias || []).slice(0, 3)) {
+      if (S.itens.some((i) => normT(i.titulo || '') === normT(s.titulo))) continue;
+      await criar({ fase: 'ideia', canal, tipo: 'Teste', subnicho: s.tecnica || s.tema || '', titulo: s.titulo, angulo: s.angulo || '', justificativa: s.porque || '', fontes: [{ canal: v.canal, titulo: v.titulo, views: v.views, dia: v.publicado ? fmtDia(String(v.publicado).slice(0, 10)) : '' }], thumb: [s.thumb, s.cena].filter(Boolean).join(' — '), gancho: s.gancho || '', pessoa: CH[canal].rot, origemIA: res.provedor || '', bancoTeste: true, passado: /^passado|casamento/i.test(s.tecnica || '') }); n++;
+    }
+    toast(n ? `${n} testes no banco do ${canal}, inspirados no ${v.canal}.` : 'A IA não trouxe ideias novas.');
+  } catch (e) { toast(e.message); }
+  btn.disabled = false; btn.textContent = old;
+}
+function painelFaceless() {
+  if (!pode('estrategia')) return null;
+  const lst = facelessEmAlta();
+  return h('details', { class: 'panel fold' }, h('summary', null, h('h2', null, 'Faceless explodindo agora'), h('span', { class: 'sub' }, 'canais parecidos com os nossos, ordenados pelo vídeo que mais cresce (views por hora), últimos 7 dias')),
+    !lst.length ? h('span', { class: 'sub' }, 'Sem dados do garimpo agora.') : lst.map((c) => h('div', { class: 'com', style: 'flex-direction:column;gap:6px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, c.canal), h('span', { class: 'sub' }, `${c.l.length} vídeo(s) · ${fmtK(c.soma)} views · pico ${fmtN(Math.round(c.max))}/h`)),
+      c.l.slice(0, 2).map((v) => h('div', { class: 'row', style: 'flex-wrap:nowrap;gap:8px' },
+        h('span', { style: 'flex:1;font-size:13px' }, v.url ? h('a', { href: v.url, target: '_blank', rel: 'noopener', style: 'color:inherit' }, v.titulo) : v.titulo, h('span', { class: 'sub' }, ` · ${fmtK(v.views)} · ${fmtN(Math.round(v.vph || 0))}/h`)),
+        ['TDS', 'TCW'].map((cn) => h('button', { class: 'btn sm', title: 'Criar 3 testes parecidos, trazidos para o universo do ' + cn, onclick: (e) => testeParecido(cn, v, e.currentTarget) }, 'Teste parecido ' + cn)))))),
+    h('span', { class: 'sub' }, 'O garimpo do Editorial decide quais canais entram aqui. Canais que ainda não aparecem (Star Spotlight, por exemplo) precisam ser adicionados ao garimpo.'));
+}
 const filtrosLocal = (lista, atual, on) => h('div', { class: 'row', style: 'gap:6px' }, lista.map((x) => h('button', { class: 'btn sm' + (x === atual ? ' dark' : ''), onclick: () => on(x) }, x)));
 /* ---------- equipe e permissões (só a admin) ---------- */
 async function pgEquipeCarregar() { const { data, error } = await sb.rpc('kgd_roteiros_equipe'); S.equipe = error ? { erro: error.message } : data || []; refresh(); }
@@ -1118,6 +1152,7 @@ function pgSemana() {
         h('div', { class: 'row', style: 'gap:6px' }, Object.keys(SLOT).map(chipSlot))),
       leitura.length ? h('div', { class: 'leit' }, leitura.slice(0, 6).map(([cn, cor, txt]) => h('div', { class: 'row', style: 'gap:8px;flex-wrap:nowrap' }, chipC(cn), h('span', { style: 'font-size:13px;color:' + cl(cor) }, txt))), leitura.length > 6 ? h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer' }, `mais ${leitura.length - 6}`), leitura.slice(6).map(([cn, cor, txt]) => h('div', { class: 'row', style: 'gap:8px;flex-wrap:nowrap;margin-top:6px' }, chipC(cn), h('span', { style: 'font-size:13px;color:' + cl(cor) }, txt)))) : null) : null,
       h('div', { class: 'scroll' }, plan)),
+    painelFaceless(),
     painelPublico(),
     h('section', { style: 'display:flex;flex-direction:column;gap:12px' },
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', { style: 'font-size:18px' }, 'Kanban de produção'), filtros()),
