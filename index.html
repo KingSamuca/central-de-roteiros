@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Central de Roteiros</title>
-<meta name="claude:search" content="Central de roteiros para canais do YouTube: Kanban semanal de produção, banco de ideias com aprovação e validação, editor de roteiro com contador de palavras e aprovação, métricas que classificam vídeos em bons, medianos e ruins e sugerem remodelagens, e visão mensal. Menu lateral escuro, fundo claro, uma cor por canal.">
+<meta name="claude:search" content="Central de roteiros para canais do YouTube: Kanban semanal de produção, banco de ideias com aprovação e validação, editor de roteiro com contador de palavras e aprovação, métricas que classificam vídeos em bons, medianos e ruins, radar de temas que diz o que repetir, pausar ou trazer de volta, sugestões de tema e de títulos nos espaços vagos da semana, e visão mensal. Menu lateral escuro, fundo claro, uma cor por canal.">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: ferramenta de trabalho, clara e calma. IDEA: a mesa de produção de uma redação de fofoca.
@@ -62,6 +62,7 @@ main{flex:999 1 560px;padding:32px clamp(16px,3vw,40px) 56px;display:flex;flex-d
 <nav id="nav">
 <div class="brand"><b>Central de Roteiros</b><span>4 canais · Livia + Vitória</span></div>
 <a data-p="semana">Semana</a>
+<a data-p="temas">Radar de temas</a>
 <a data-p="ideias">Ideias</a>
 <a data-p="roteiro">Roteiro e aprovação</a>
 <a data-p="metricas">Métricas</a>
@@ -93,6 +94,9 @@ main{flex:999 1 560px;padding:32px clamp(16px,3vw,40px) 56px;display:flex;flex-d
 .cell{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;background:light-dark(#FAFAFB,#16181C);min-height:64px}
 .cell.has{cursor:pointer;background:var(--panel)}
 .cell .x{font-size:12px;line-height:1.35}
+.cell.sug{cursor:pointer}
+.sel{height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--field);font-size:14px;color:var(--ink)}
+.cell.sug:hover{border-color:#9DA1AB}
 .scroll{overflow-x:auto;padding-bottom:6px}
 .bar{height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
 .bar i{display:block;height:100%}
@@ -201,6 +205,243 @@ function subnichos(canal) {
   }).sort((a, b) => (b.media || 0) - (a.media || 0));
 }
 
+/* ---------- radar de temas ---------- */
+const REG = { ctrBom: 11, retBom: 29, ctrBaixo: 9, retBaixo: 25, queda: 0.3, descanso: 21 };
+const ST = {
+  'Funciona': ['#E6F4EA', '#24642F', 'Repetir em 2 dias com um ângulo novo.'],
+  'Pronto pra voltar': ['#E7F0FB', '#1D4F91', 'Descansou e já foi forte: volta como remodelagem, com ângulo novo.'],
+  'Cansando o clique': ['#FFF1DB', '#8A4B00', 'O público ainda assiste, mas clica menos: manter o tema, trocar a cena da thumb e o tipo de prova.'],
+  'Problema de roteiro': ['#FDE8E8', '#A12626', 'O tema puxa clique, mas o público sai cedo: entregar a promessa do título antes do minuto 4.'],
+  'Em teste': ['#F1F2F4', '#3B3F48', 'Ainda sem sinal claro: mais um vídeo decide.'],
+  'Pausado': ['#ECEDF0', '#5C606B', 'Caiu duas vezes seguidas: descansa até a data de volta.']
+};
+const ORDEM_ST = ['Funciona', 'Pronto pra voltar', 'Cansando o clique', 'Problema de roteiro', 'Em teste', 'Pausado'];
+const chipS = (s) => ST[s] ? chip(ST[s][0], ST[s][1], s) : null;
+const vw = (i) => +((i.metricas && (i.metricas.views48 || i.metricas.viewsTotal)) || 0);
+const idadeDe = (s) => s ? Math.round((parse(hoje()) - parse(s)) / 86400000) : 0;
+const fmtK = (n) => n >= 1000 ? fmtN(Math.round(n / 1000)) + ' mil' : fmtN(Math.round(n || 0));
+const pctTxt = (x) => x == null ? '—' : String(Math.round(x * 10) / 10).replace('.', ',') + '%';
+function medCanal(canal) {
+  const vs = S.itens.filter((i) => i.canal === canal && i.fase === 'producao' && vw(i) && idadeDe(i.dataPost) >= 7)
+    .sort((a, b) => (b.dataPost || '').localeCompare(a.dataPost || '')).slice(0, 30).map(vw);
+  return vs.length ? median(vs) : 0;
+}
+function radar(canal) {
+  const mapa = {};
+  S.itens.filter((i) => i.fase === 'producao' && i.metricas && (i.subnicho || '').trim() && (canal === 'Todos' || i.canal === canal)).forEach((i) => {
+    const k = i.canal + '|' + normT(i.subnicho); mapa[k] = mapa[k] || { canal: i.canal, nome: i.subnicho.trim(), list: [] }; mapa[k].list.push(i);
+  });
+  const meds = {};
+  return Object.values(mapa).map((t) => {
+    const med = meds[t.canal] ?? (meds[t.canal] = medCanal(t.canal));
+    t.list.sort((a, b) => (b.dataPost || '').localeCompare(a.dataPost || ''));
+    const maduros = t.list.filter((i) => idadeDe(i.dataPost) >= 7 && vw(i));
+    t.best = maduros.length ? Math.max(...maduros.map(vw)) : Math.max(0, ...t.list.map(vw));
+    const last = t.last = t.list[0]; const m = last.metricas || {}; const dias = t.dias = idadeDe(last.dataPost);
+    const forte = med > 0 && t.best >= 1.3 * med;
+    const ref = med > 0 ? Math.min(t.best, 2 * med) : t.best; t.ref = ref;
+    const caiu = maduros.length >= 3 && vw(maduros[0]) < REG.queda * ref && vw(maduros[1]) < REG.queda * ref;
+    const fraco = med > 0 && maduros.length >= 3 && t.best < 0.5 * med;
+    if (dias >= REG.descanso && forte) t.st = 'Pronto pra voltar';
+    else if (fraco) t.st = 'Pausado';
+    else if (caiu && m.ctr != null && m.ctr < REG.ctrBaixo && m.ret >= 27) t.st = 'Cansando o clique';
+    else if (caiu) t.st = 'Pausado';
+    else if (m.ret != null && m.ret < REG.retBaixo && (m.ctr == null || m.ctr >= REG.ctrBaixo)) t.st = 'Problema de roteiro';
+    else if (m.ctr != null && m.ctr < REG.ctrBaixo) t.st = 'Cansando o clique';
+    else if ((m.ctr >= REG.ctrBom && m.ret >= REG.retBom) || (med > 0 && vw(last) >= 1.3 * med && idadeDe(last.dataPost) >= 3)) t.st = 'Funciona';
+    else t.st = 'Em teste';
+    t.volta = t.st === 'Pausado' ? addDias(last.dataPost, REG.descanso) : null;
+    t.porque = `Último (${fmtDia(last.dataPost)}): ${fmtK(vw(last))} views · CTR ${pctTxt(m.ctr)} · ${pctTxt(m.ret)} assistido · melhor do tema: ${fmtK(t.best)}`;
+    t.score = t.best;
+    return t;
+  }).sort((a, b) => ORDEM_ST.indexOf(a.st) - ORDEM_ST.indexOf(b.st) || b.score - a.score);
+}
+/* ---------- plano da semana: Funciona / Voltar / Teste ---------- */
+const SLOT = {
+  Funciona: { cor: TIPOS.Funciona, dica: 'Tema que funciona: muda o ângulo.' },
+  Voltar: { cor: ['#E6F4EA', '#24642F'], dica: 'Tema que descansou e já foi forte: volta agora.' },
+  Teste: { cor: TIPOS.Teste, dica: 'Teste: algo que está performando no nicho ou um tema novo seu.' }
+};
+const chipSlot = (t) => SLOT[t] ? chip(SLOT[t].cor[0], SLOT[t].cor[1], t === 'Voltar' ? 'Pronto pra voltar' : t) : null;
+const tipoItem = (t) => t === 'Voltar' ? 'Remodelagem' : t;
+let meusCanaisSet = null;
+const meusCanais = { has: (x) => (meusCanaisSet = meusCanaisSet || new Set(CANAIS.map((c) => normT(c.nome)))).has(x) };
+const agendaKey = (canal, dia) => canal + '_' + dia;
+
+function sugestoesSemana(dias) {
+  const out = {}; const usoCanal = {}; const donoTema = {}; const nichoUsado = new Set();
+  S.itens.filter((x) => dias.includes(x.dataPost) && (x.subnicho || '').trim()).forEach((x) => { const k = normT(x.subnicho); donoTema[k] = donoTema[k] || x.canal; usoCanal[x.canal + '|' + k] = (usoCanal[x.canal + '|' + k] || 0) + 1; });
+  Object.values(S.agenda || {}).forEach((a) => { if (a && a.nicho) nichoUsado.add(a.nicho.video_id); });
+  const nicho = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal)));
+  for (const c of CANAIS.filter((c) => !c.novo)) {
+    const r = radar(c.id);
+    const voltar = r.filter((t) => t.st === 'Pronto pra voltar');
+    const funciona = r.filter((t) => t.st === 'Funciona' || t.st === 'Problema de roteiro');
+    const teste = r.filter((t) => ['Cansando o clique', 'Em teste'].includes(t.st));
+    let ultimo = null; let voltouNaSemana = 0;
+    dias.forEach((d, i) => {
+      if (d < hoje() || S.itens.some((x) => x.canal === c.id && x.dataPost === d && (x.fase === 'producao' || x.fase === 'validada'))) return;
+      const ov = (S.agenda || {})[agendaKey(c.id, d)];
+      if (ov && ov.tipo) {
+        const tema = ov.tema ? r.find((t) => normT(t.nome) === normT(ov.tema)) || { nome: ov.tema, st: 'Em teste', list: [], porque: 'Tema escolhido pela equipe.' } : null;
+        out[c.id + '|' + d] = { tipo: ov.tipo, tema, nicho: ov.nicho || null, manual: true };
+        if (tema) { const k = normT(tema.nome); donoTema[k] = c.id; usoCanal[c.id + '|' + k] = (usoCanal[c.id + '|' + k] || 0) + 1; ultimo = k; }
+        return;
+      }
+      const ok = (t, max) => { const k = normT(t.nome); return (!donoTema[k] || donoTema[k] === c.id) && (usoCanal[c.id + '|' + k] || 0) < max && k !== ultimo; };
+      const marca = (t) => { const k = normT(t.nome); donoTema[k] = c.id; usoCanal[c.id + '|' + k] = (usoCanal[c.id + '|' + k] || 0) + 1; ultimo = k; };
+      let s = null;
+      if (i % 2 === 0) {
+        const v = voltouNaSemana < 2 ? voltar.find((t) => ok(t, 1)) : null;
+        if (v) { s = { tipo: 'Voltar', tema: v }; voltouNaSemana++; }
+        else { const f = funciona.find((t) => ok(t, 2)); if (f) s = { tipo: 'Funciona', tema: f }; }
+      } else {
+        const n = nicho.find((v) => !nichoUsado.has(v.video_id));
+        if (n) { nichoUsado.add(n.video_id); s = { tipo: 'Teste', tema: null, nicho: n }; }
+        else { const t = teste.find((t) => ok(t, 1)) || funciona.find((t) => ok(t, 2)); if (t) s = { tipo: 'Teste', tema: t }; }
+      }
+      if (!s) return;
+      if (s.tema) marca(s.tema);
+      out[c.id + '|' + d] = s;
+    });
+  }
+  return out;
+}
+async function salvarAgenda(canal, dia, valor) {
+  const k = agendaKey(canal, dia);
+  valor = valor || { tipo: null, removido: true, por: eu(), em: Date.now() };
+  S.agenda = { ...(S.agenda || {}), [k]: valor };
+  try { await S.db.doc('agenda/' + k).set(valor); } catch (e) { toast('Não salvou: ' + (e && e.message || '')); }
+}
+
+/* ---------- garimpo do nicho (Editorial do KGD Cloud) ---------- */
+async function carregarNicho() {
+  if (!sb || S.nichoCarregando) return; S.nichoCarregando = true;
+  let lista = null;
+  try {
+    const { data, error } = await sb.rpc('kgd_roteiros_nicho', { p_dias: 7, p_limite: 80 });
+    if (!error && Array.isArray(data)) lista = data.map((v) => ({ ...v, vph: +v.views_hora }));
+  } catch (e) { /* segue para a leitura direta */ }
+  if (!lista) {
+    try {
+      const desde = new Date(Date.now() - 7 * 864e5).toISOString();
+      const { data, error } = await sb.from('kgd_editorial_radar_videos').select('video_id,data').gte('data->>published_at', desde).limit(800);
+      if (!error && Array.isArray(data)) {
+        lista = data.map((r) => { const d = r.data || {}; const horas = Math.max(1, ((d.observed_at ? Date.parse(d.observed_at) : Date.now()) - Date.parse(d.published_at)) / 36e5);
+          return { video_id: r.video_id, titulo: String(d.title || '').slice(0, 200), canal: String(d.channel_title || '').slice(0, 120), url: /^https:\/\//.test(d.url || '') ? d.url : null, publicado: d.published_at, views: +d.views || 0, vph: Math.round((+d.views || 0) / horas * 10) / 10 }; })
+          .sort((a, b) => b.vph - a.vph).slice(0, 80);
+      }
+    } catch (e) { /* sem acesso */ }
+  }
+  S.nicho = lista || []; S.nichoOk = !!lista; S.nichoCarregando = false; refresh();
+}
+
+/* ---------- IA (Claude, GPT, Gemini pela função do Supabase) ---------- */
+async function provedores() {
+  if (S.provs) return S.provs;
+  try { const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'provedores' } }); S.provs = !error && data && Array.isArray(data.provedores) ? data.provedores : []; }
+  catch (e) { S.provs = []; }
+  return S.provs;
+}
+const resumoVideo = (i) => ({ titulo: i.titulo, views: vw(i), ctr: i.metricas && i.metricas.ctr, ret: i.metricas && i.metricas.ret, angulo: i.angulo || '' });
+async function gerarIA(p) {
+  const top = S.itens.filter((i) => i.canal === p.canal && vw(i)).sort((a, b) => vw(b) - vw(a)).slice(0, 8).map(resumoVideo);
+  const body = {
+    modo: p.modo, provedor: p.provedor, quantidade: 5, canal: CH[p.canal].nome, instrucao: p.instrucao || '',
+    tema: p.tema ? p.tema.nome : (p.nicho ? 'Teste do nicho' : ''), status: p.tema ? p.tema.st : 'Teste', acao: p.tema && ST[p.tema.st] ? ST[p.tema.st][2] : '',
+    videosTema: p.tema ? (p.tema.list || []).slice(0, 10).map(resumoVideo) : [],
+    temaB: p.temaB ? p.temaB.nome : '', videosTemaB: p.temaB ? (p.temaB.list || []).slice(0, 6).map(resumoVideo) : [],
+    nicho: p.tipo !== 'Teste' ? [] : p.nicho ? [{ titulo: p.nicho.titulo, canal: p.nicho.canal, views: p.nicho.views, vph: p.nicho.vph }] : (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal))).slice(0, 12).map((v) => ({ titulo: v.titulo, canal: v.canal, views: v.views, vph: v.vph })),
+    topCanal: top
+  };
+  const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body });
+  if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) { /* mantém a mensagem */ } throw new Error(m); }
+  if (!data || !Array.isArray(data.ideias)) throw new Error((data && data.erro) || 'A IA não respondeu.');
+  return data;
+}
+
+function abrirSlot(canal, dia, sug) {
+  S.aberto = null; S.slotAberto = true;
+  const temas = radar(canal);
+  const tipo = sug.tipo; const tema = sug.tema; const nicho = sug.nicho;
+  const area = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
+  const reabrir = (s) => abrirSlot(canal, dia, s);
+
+  // troca manual: tipo, tema, nicho
+  const selTipo = h('select', { 'aria-label': 'Tipo do dia', class: 'sel' }, Object.keys(SLOT).map((t) => h('option', { value: t, selected: t === tipo ? true : null }, t === 'Voltar' ? 'Pronto pra voltar' : t)));
+  const selTema = h('select', { 'aria-label': 'Tema', class: 'sel' }, h('option', { value: '' }, tipo === 'Teste' ? 'Sem tema (teste do nicho ou livre)' : 'Escolher tema…'), temas.map((t) => h('option', { value: t.nome, selected: tema && normT(tema.nome) === normT(t.nome) ? true : null }, `${t.nome} · ${t.st}`)));
+  const novoTema = h('input', { type: 'text', placeholder: 'Ou escreva um tema novo para testar', class: 'sel', style: 'flex:2 1 220px' });
+  const aplicar = h('button', { class: 'btn sm dark', onclick: async () => {
+    const nome = novoTema.value.trim() || selTema.value;
+    const valor = { tipo: selTipo.value, tema: nome || null, nicho: selTipo.value === 'Teste' && !nome ? (nicho || null) : null, por: eu(), em: Date.now() };
+    await salvarAgenda(canal, dia, valor);
+    const t = nome ? (temas.find((x) => normT(x.nome) === normT(nome)) || { nome, st: 'Em teste', list: [], porque: 'Tema novo escolhido pela equipe.' }) : null;
+    reabrir({ tipo: valor.tipo, tema: t, nicho: valor.nicho, manual: true }); refresh();
+  } }, 'Fixar neste dia');
+  const restaurar = sug.manual ? h('button', { class: 'btn sm', onclick: async () => { await salvarAgenda(canal, dia, null); fecharSlot(); } }, 'Voltar para a sugestão do sistema') : null;
+
+  // provedor
+  const selProv = h('select', { 'aria-label': 'IA', class: 'sel' }, h('option', { value: '' }, 'Carregando IAs…'));
+  provedores().then((ps) => { selProv.replaceChildren(...(ps.length ? ps.map((p) => h('option', { value: p.id }, p.nome)) : [h('option', { value: '' }, 'Nenhuma IA configurada')])); if (S.provPref && ps.some((p) => p.id === S.provPref)) selProv.value = S.provPref; });
+  selProv.addEventListener('change', () => { S.provPref = selProv.value; });
+  const instrucao = h('textarea', { rows: 2, placeholder: 'Opcional: direção sua (ex.: quero a consequência no Harry, puxar o Thomas Markle, evitar DNA).', 'aria-label': 'Direção para a IA' });
+  const selB = h('select', { 'aria-label': 'Tema B', class: 'sel' }, h('option', { value: '' }, 'Tema B para fundir…'), temas.filter((t) => !tema || normT(t.nome) !== normT(tema.nome)).map((t) => h('option', { value: t.nome }, `${t.nome} · ${t.st}`)));
+
+  const usar = async (s, ondeVai) => {
+    const base = { canal, tipo: tipoItem(tipo), subnicho: tema ? tema.nome : (s.tecnica ? 'Teste do nicho' : ''), angulo: s.angulo || '', titulo: s.titulo || '', thumb: [s.thumb, s.cena].filter(Boolean).join(' — '), gancho: s.gancho || '', pessoa: CH[canal].rot, referencia: nicho && nicho.url ? nicho.url : '', origemIA: s.provedor || '' };
+    if (ondeVai === 'banco') { await criar({ ...base, fase: 'ideia' }); toast('Guardado no banco de ideias.'); return; }
+    await criar({ ...base, fase: 'producao', etapa: 0, aprovacao: 'rascunho', dataPost: dia }); toast('Foi para o Kanban em A fazer.'); fecharSlot();
+  };
+  const gerar = async (btn, modo) => {
+    if (modo === 'fusao' && !selB.value) return toast('Escolha o tema B para fundir.');
+    const old = btn.textContent; btn.disabled = true; btn.textContent = 'Gerando…';
+    try {
+      const temaB = temas.find((t) => t.nome === selB.value) || null;
+      const r = await gerarIA({ modo, tipo, provedor: selProv.value, canal, tema, temaB, nicho, instrucao: instrucao.value.trim() });
+      area.replaceChildren(h('span', { class: 'sub', style: 'font-weight:400' }, `${r.ideias.length} ideias · ${(S.provs || []).find((p) => p.id === r.provedor)?.nome || r.provedor}`),
+        ...r.ideias.map((s) => h('div', { class: 'vrow', style: 'cursor:default;gap:8px' },
+          h('div', { class: 'row', style: 'gap:6px' }, s.tecnica ? chip('#F1F2F4', '#3B3F48', s.tecnica) : null, h('span', { style: 'font-size:12px;color:var(--mute)' }, s.angulo)),
+          h('b', { style: 'font-size:15px;line-height:1.35' }, s.titulo),
+          s.alternativa ? h('span', { style: 'font-size:13px;color:var(--mute)' }, 'Alternativa: ' + s.alternativa) : null,
+          h('span', { style: 'font-size:13px' }, 'Thumb: ', h('b', null, s.thumb || '—'), s.cena ? ' · ' + s.cena : ''),
+          s.gancho ? h('span', { style: 'font-size:13px' }, 'Gancho: ' + s.gancho) : null,
+          s.porque ? h('span', { style: 'font-size:12px;color:var(--mute)' }, s.porque) : null,
+          h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: () => usar({ ...s, provedor: r.provedor }) }, 'Usar neste dia'), h('button', { class: 'btn sm', onclick: () => usar({ ...s, provedor: r.provedor }, 'banco') }, 'Guardar no banco de ideias')))));
+    } catch (e) { toast(e.message || 'Não deu para gerar agora.'); }
+    btn.disabled = false; btn.textContent = old;
+  };
+
+  const modos = tipo === 'Funciona' ? [['angulo', 'Mudar o ângulo'], ['reformular', 'Mesma história, outro nome'], ['fusao', 'Fundir com outro tema']]
+    : tipo === 'Voltar' ? [['voltar', 'Voltar com gancho novo'], ['angulo', 'Voltar com ângulo novo'], ['fusao', 'Voltar fundindo com outro tema']]
+    : [['teste', nicho ? 'Adaptar este vídeo do nicho' : 'Gerar testes do nicho'], ['fusao', 'Cruzar com um tema que funciona'], ['reformular', 'Testar com outro nome']];
+
+  const nichoLista = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal))).slice(0, 12);
+  const titulo = tipo === 'Voltar' ? (tema ? `Hora de voltar: ${tema.nome}` : 'Escolha o tema que volta') : tipo === 'Funciona' ? (tema ? tema.nome : 'Escolha um tema que funciona') : (nicho ? 'Teste do nicho' : (tema ? 'Teste: ' + tema.nome : 'Teste'));
+  sheet.replaceChildren(...[
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row', style: 'gap:6px' }, chipC(canal), chipSlot(tipo), sug.manual ? chip('#F1F2F4', '#3B3F48', 'fixado pela equipe') : null, h('span', { class: 'sub' }, fmtDia(dia))), h('button', { class: 'btn', onclick: fecharSlot }, 'Fechar')),
+    h('h1', { style: 'font-size:clamp(24px,2.6vw,32px)' }, titulo),
+    h('span', { class: 'sub', style: 'font-weight:400' }, SLOT[tipo].dica),
+    tema ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:8px' },
+      h('div', { class: 'row' }, chipS(tema.st), h('span', { style: 'font-size:14px' }, ST[tema.st] ? ST[tema.st][2] : '')),
+      h('span', { class: 'sub', style: 'font-weight:400' }, tema.porque || ''),
+      (tema.list || []).length ? h('div', { style: 'display:flex;flex-direction:column;gap:4px;margin-top:6px' }, h('span', { class: 'sub', style: 'font-size:12px' }, 'Já feitos neste tema (a IA não repete estes ângulos):'), tema.list.slice(0, 6).map((i) => h('span', { style: 'font-size:13px' }, `${fmtDia(i.dataPost)} · ${i.titulo} · ${fmtK(vw(i))} · CTR ${pctTxt(i.metricas && i.metricas.ctr)} · ${pctTxt(i.metricas && i.metricas.ret)}`))) : null) : null,
+    nicho ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:6px' },
+      h('span', { class: 'sub', style: 'font-size:12px' }, 'Performando no nicho agora'),
+      h('b', null, nicho.titulo), h('span', { style: 'font-size:13px;color:var(--mute)' }, `${nicho.canal} · ${fmtK(nicho.views)} views · ${fmtN(Math.round(nicho.vph))} views/h`, nicho.url ? [' · ', h('a', { href: nicho.url, target: '_blank', rel: 'noopener', style: 'color:#1864AB' }, 'abrir')] : null)) : null,
+    tipo === 'Teste' && nichoLista.length ? h('details', { class: 'panel' }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Escolher outro vídeo do nicho (' + nichoLista.length + ')'),
+      h('div', { style: 'display:flex;flex-direction:column;gap:6px;margin-top:10px' }, nichoLista.map((v) => h('button', { class: 'vrow', style: 'text-align:left', onclick: async () => { await salvarAgenda(canal, dia, { tipo: 'Teste', tema: null, nicho: v, por: eu(), em: Date.now() }); reabrir({ tipo: 'Teste', tema: null, nicho: v, manual: true }); refresh(); } },
+        h('span', { style: 'font-size:13px;font-weight:600' }, v.titulo), h('span', { style: 'font-size:12px;color:var(--mute)' }, `${v.canal} · ${fmtK(v.views)} · ${fmtN(Math.round(v.vph))} views/h`))))) : null,
+    h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Sugestões de título'), h('label', { class: 'row', style: 'gap:6px;font-size:13px' }, 'IA', selProv)),
+      h('div', { class: 'field' }, instrucao),
+      h('div', { class: 'row' }, modos.map(([m, nome], i) => m === 'fusao' ? h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, selB, h('button', { class: 'btn' + (i === 0 ? ' dark' : ''), onclick: (e) => gerar(e.currentTarget, m) }, nome)) : h('button', { class: 'btn' + (i === 0 ? ' dark' : ''), onclick: (e) => gerar(e.currentTarget, m) }, nome))),
+      area),
+    h('details', { class: 'panel' }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Mudar o que vai neste dia'),
+      h('div', { class: 'row', style: 'margin-top:12px;align-items:flex-end' }, h('label', { class: 'field', style: 'flex:1 1 160px' }, 'Tipo', selTipo), h('label', { class: 'field', style: 'flex:2 1 220px' }, 'Tema', selTema), novoTema, aplicar, restaurar))].filter(Boolean));
+  drawer.classList.add('open');
+}
+function fecharSlot() { S.slotAberto = false; drawer.classList.remove('open'); render(); }
+
 /* ---------- banco de dados ---------- */
 function col(n) { return S.db.collection(n); }
 async function salvar(id, campos) {
@@ -238,7 +479,7 @@ async function gerarRemodelagem(it) {
 }
 
 /* ---------- navegação ---------- */
-const PAGES = ['semana', 'ideias', 'roteiro', 'metricas', 'mensal'];
+const PAGES = ['semana', 'temas', 'ideias', 'roteiro', 'metricas', 'mensal'];
 function irPara(p) { S.page = PAGES.includes(p) ? p : 'semana'; if (location.hash !== '#' + S.page) history.replaceState(null, '', '#' + S.page); render(); window.scrollTo(0, 0); }
 document.getElementById('nav').addEventListener('click', (e) => { const a = e.target.closest('a[data-p]'); if (a) irPara(a.dataset.p); });
 window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if (PAGES.includes(p) && p !== S.page) irPara(p); });
@@ -256,6 +497,7 @@ function pgSemana() {
   const sab = parse(dias[5]);
   const titulo = `${seg.getDate()} a ${sab.getDate()} de ${MESES[sab.getMonth()]}`;
   const prod = S.itens.filter((i) => i.fase === 'producao');
+  const sugs = sugestoesSemana(dias);
 
   const estoque = h('section', { class: 'grid' }, CANAIS.map((c) => {
     const pronto = prod.filter((i) => i.canal === c.id && i.etapa === 5).length;
@@ -274,8 +516,14 @@ function pgSemana() {
       dias.map((d, i) => {
         const its = S.itens.filter((x) => x.canal === c.id && x.dataPost === d && (x.fase === 'producao' || x.fase === 'validada'));
         if (its.length) return h('div', { class: 'cell has' }, its.map((x) => h('div', { style: 'display:flex;flex-direction:column;gap:4px', onclick: () => abrir(x.id) }, h('div', { class: 'row', style: 'gap:4px' }, chipT(x.tipo), x.fase === 'validada' ? chip('#F1F2F4', '#3B3F48', 'não iniciado') : null), h('span', { class: 'x' }, x.titulo || 'Sem título'))));
-        const sug = c.novo ? 'Validada' : (i % 2 === 0 ? 'Funciona' : 'Teste');
-        return h('div', { class: 'cell' }, h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Vago · sugestão'), chipT(sug));
+        const s = sugs[c.id + '|' + d];
+        if (s) return h('div', { class: 'cell sug', title: s.tema ? s.tema.porque : (s.nicho ? s.nicho.canal + ' · ' + fmtK(s.nicho.views) + ' views' : ''), onclick: () => abrirSlot(c.id, d, s) },
+          h('div', { class: 'row', style: 'gap:4px' }, chipSlot(s.tipo), s.manual ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'fixado') : null),
+          h('span', { class: 'x', style: 'font-weight:600' }, s.tema ? s.tema.nome : (s.nicho ? s.nicho.titulo.slice(0, 70) + (s.nicho.titulo.length > 70 ? '…' : '') : 'Escolher')),
+          s.tema ? h('span', { style: 'font-size:11px;color:' + (ST[s.tema.st] || ST['Em teste'])[1] }, s.tema.st) : (s.nicho ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Nicho · ' + fmtN(Math.round(s.nicho.vph)) + ' views/h') : null));
+        const livre = !c.novo && d >= hoje();
+        const tipoVago = c.novo ? 'Validada' : (i % 2 === 0 ? 'Funciona' : 'Teste');
+        return h('div', { class: 'cell' + (livre ? ' sug' : ''), onclick: livre ? () => abrirSlot(c.id, d, { tipo: tipoVago, tema: null }) : null }, h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Vago · sugestão'), c.novo ? chipT('Validada') : chipSlot(tipoVago));
       })
     ]));
 
@@ -304,14 +552,123 @@ function pgSemana() {
       h('button', { class: 'btn dark', onclick: () => irPara('ideias') }, '+ Puxar ideia validada')),
     estoque,
     h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:14px' },
-      h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', null, h('h2', null, 'Plano de entregas · ritmo de 2 dias'), h('span', { class: 'sub', style: 'font-weight:400' }, 'A cada 2 dias: 1 tema que já funciona (ou remodelagem) + 1 teste. Canais novos: só ideias validadas até ter histórico.')),
-        h('div', { class: 'row' }, Object.keys(TIPOS).map(chipT))),
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', null, h('h2', null, 'Plano de entregas · ritmo de 2 dias'), h('span', { class: 'sub', style: 'font-weight:400' }, 'Dias pares: tema que funciona (com ângulo novo) ou tema pronto pra voltar. Dias ímpares: teste, vindo do que performa no nicho. Tudo sai do Radar de temas e do garimpo do Editorial; clique num dia para gerar títulos ou trocar o que vai nele. Um tema não sai no TDS e no TCW na mesma semana. Canais novos: só ideias validadas até ter histórico.')),
+        h('div', { class: 'row' }, Object.keys(SLOT).map(chipSlot), chipT('Validada'))),
       h('div', { class: 'scroll' }, plan)),
     h('section', { style: 'display:flex;flex-direction:column;gap:12px' },
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', { style: 'font-size:18px' }, 'Kanban de produção'), filtros()),
       h('span', { class: 'sub', style: 'font-weight:400' }, 'Arraste os cartões entre as colunas ou use ‹ ›. Clique num cartão para abrir o roteiro.'),
       h('div', { class: 'scroll' }, kanban))
   ];
+}
+
+/* ---------- Radar de temas ---------- */
+function pgTemas() {
+  const f = S.filtro === 'Todos' || CH[S.filtro] ? S.filtro : 'Todos';
+  const r = radar(f);
+  const grupos = ORDEM_ST.map((st) => [st, r.filter((t) => t.st === st)]).filter(([, l]) => l.length);
+  const semTema = S.itens.filter((i) => i.fase === 'producao' && i.metricas && !(i.subnicho || '').trim() && (f === 'Todos' || i.canal === f)).sort((a, b) => (b.dataPost || '').localeCompare(a.dataPost || ''));
+  const nomes = [...new Set(S.itens.map((i) => (i.subnicho || '').trim()).filter(Boolean))];
+  return [
+    cabecalho('Cada tema ganha um status pelos números do último vídeo. Atualiza sozinho quando você importa o CSV do Studio.', 'Radar de temas', filtros()),
+    painelNicho(),
+    r.length ? h('section', { style: 'display:flex;flex-direction:column;gap:14px' }, grupos.map(([st, l]) => h('div', { class: 'panel', style: `border-left:4px solid ${ST[st][1]};display:flex;flex-direction:column;gap:10px` },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row' }, chipS(st), h('span', { style: 'font-size:14px' }, ST[st][2])), h('span', { class: 'sub' }, l.length + (l.length === 1 ? ' tema' : ' temas'))),
+      h('div', { class: 'scroll' }, h('table', null,
+        h('thead', null, h('tr', null, ['Canal', 'Tema', 'Último vídeo', 'Views', 'CTR', '% assistido', 'Melhor', st === 'Pausado' ? 'Volta em' : 'Vídeos'].map((t) => h('th', null, t)))),
+        h('tbody', null, l.map((t) => h('tr', null,
+          h('td', null, chipC(t.canal)), h('td', { style: 'font-weight:600' }, t.nome),
+          h('td', { style: 'max-width:340px' }, h('a', { href: '#', style: 'color:inherit', onclick: (e) => { e.preventDefault(); abrir(t.last.id); } }, (t.last.titulo || '').slice(0, 80)), h('div', { style: 'font-size:11px;color:var(--mute)' }, fmtDia(t.last.dataPost))),
+          h('td', { class: 'n' }, fmtK(vw(t.last))), h('td', { class: 'n' }, pctTxt(t.last.metricas.ctr)), h('td', { class: 'n' }, pctTxt(t.last.metricas.ret)),
+          h('td', { class: 'n' }, fmtK(t.best)), h('td', { class: 'n' }, st === 'Pausado' ? fmtDia(t.volta) : t.list.length)))))))))
+      : h('div', { class: 'panel empty' }, 'Ainda sem temas com números. Importe o CSV do Studio em Métricas e dê um tema aos vídeos abaixo.'),
+    semTema.length ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' },
+      h('h2', null, `Vídeos sem tema (${semTema.length})`),
+      h('span', { class: 'sub', style: 'font-weight:400' }, 'Sem tema o vídeo não entra no radar. Escreva o tema (ou escolha um que já existe) e saia do campo para salvar.'),
+      h('datalist', { id: 'temas-dl' }, nomes.map((s) => h('option', { value: s }))),
+      semTema.slice(0, 40).map((i) => h('div', { class: 'row', style: 'flex-wrap:nowrap;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)' }, chipC(i.canal),
+        h('span', { style: 'flex:1;font-size:13px' }, i.titulo || 'Sem título', h('span', { style: 'color:var(--mute)' }, ' · ' + fmtK(vw(i)))),
+        h('input', { type: 'text', list: 'temas-dl', 'aria-label': 'Tema do vídeo', placeholder: 'Tema', style: 'width:220px;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--field);font-size:14px', onchange: (e) => { if (e.target.value.trim()) salvar(i.id, { subnicho: e.target.value.trim() }); } })))) : null,
+    h('details', { class: 'panel' }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Como o status é calculado'),
+      h('ul', { style: 'font-size:14px;line-height:1.6;margin:10px 0 0;padding-left:20px' },
+        h('li', null, `Funciona: último vídeo com CTR de ${REG.ctrBom}% ou mais e ${REG.retBom}% ou mais assistido (ou 1,3× a mediana de views do canal).`),
+        h('li', null, `Cansando o clique: CTR abaixo de ${REG.ctrBaixo}% com retenção normal.`),
+        h('li', null, `Problema de roteiro: menos de ${REG.retBaixo}% assistido.`),
+        h('li', null, `Pausado: os 2 últimos vídeos com 7+ dias ficaram abaixo de ${REG.queda * 100}% do melhor vídeo do tema (o melhor conta até 2× a mediana do canal, para um viral fora da curva não travar o tema). Se o clique caiu mas a retenção segue boa, vira Cansando o clique em vez de pausar.`),
+        h('li', null, `Pronto pra voltar: ${REG.descanso}+ dias sem vídeo e o melhor vídeo do tema passou de 1,3× a mediana do canal.`),
+        h('li', null, 'Tema que nunca pegou (3+ vídeos e o melhor abaixo da metade da mediana do canal) também fica Pausado.'),
+        h('li', null, 'Views = views de 48h quando existem; se não, o total do último CSV importado.')))
+  ].filter(Boolean);
+}
+
+/* ---------- nicho e Editorial nas telas ---------- */
+function painelNicho() {
+  const lista = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal))).slice(0, 15);
+  return h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' },
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Em alta no nicho (últimos 7 dias)'), h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Do garimpo do Editorial do KGD Cloud · views por hora desde a publicação')),
+    !S.nichoOk ? h('span', { class: 'empty' }, S.nichoCarregando ? 'Carregando o garimpo…' : 'O garimpo do Editorial ainda não está liberado para esta conta.')
+    : lista.length ? h('div', { class: 'scroll' }, h('table', null, h('thead', null, h('tr', null, ['Vídeo', 'Canal', 'Views', 'Views/h', ''].map((t) => h('th', null, t)))),
+      h('tbody', null, lista.map((v) => h('tr', null,
+        h('td', { style: 'max-width:420px;font-weight:600' }, v.url ? h('a', { href: v.url, target: '_blank', rel: 'noopener', style: 'color:inherit' }, v.titulo) : v.titulo),
+        h('td', null, v.canal), h('td', { class: 'n' }, fmtK(v.views)), h('td', { class: 'n' }, fmtN(Math.round(v.vph))),
+        h('td', null, h('button', { class: 'btn sm', onclick: () => testarNicho(v) }, 'Testar')))))))
+    : h('span', { class: 'empty' }, 'Nada novo no nicho nos últimos 7 dias.'));
+}
+async function testarNicho(v) {
+  const canal = S.filtro === 'TCW' ? 'TCW' : 'TDS';
+  const seg = segunda(0); const dias = [...Array(13)].map((_, i) => { const d = new Date(seg); d.setDate(d.getDate() + i); return iso(d); }).filter((d) => d >= hoje() && parse(d).getDay() !== 0);
+  const sugs = sugestoesSemana(dias);
+  const dia = dias.find((d) => { const s = sugs[canal + '|' + d]; return s && s.tipo === 'Teste'; }) || dias.find((d) => !S.itens.some((x) => x.canal === canal && x.dataPost === d));
+  if (!dia) return toast('Não achei dia livre nas próximas 2 semanas.');
+  await salvarAgenda(canal, dia, { tipo: 'Teste', tema: null, nicho: v, por: eu(), em: Date.now() });
+  toast(`Teste marcado no ${canal} em ${fmtDia(dia)}. Abra o dia na Semana para gerar os títulos.`);
+}
+async function carregarEditorial() {
+  S.editorialCarregando = true; render();
+  let lista = null;
+  try { const { data, error } = await sb.rpc('kgd_roteiros_editorial_titulos', { p_limite: 60 }); if (!error && Array.isArray(data)) lista = data; } catch (e) { /* tenta direto */ }
+  if (!lista) {
+    try {
+      const { data, error } = await sb.from('kgd_editorial_lab_sessions').select('id,content,updated_at').order('updated_at', { ascending: false }).limit(20);
+      if (!error && Array.isArray(data)) {
+        lista = [];
+        data.forEach((s) => ((s.content && s.content.versions) || []).forEach((ver) => ((ver && ver.ideas) || []).forEach((i) => {
+          if (!i || !i.title || i.status === 'rejected') return;
+          lista.push({ sessao: s.id, modo: ver.input && ver.input.mode, canal: ver.input && ver.input.channel, titulo: String(i.title).slice(0, 220), angulo: String(i.angle || '').slice(0, 600), thumb: String(i.thumbnail_text || '').slice(0, 60), motivo: String(i.editorial_reason || '').slice(0, 600), criado: ver.created_at });
+        })));
+        lista.sort((a, b) => String(b.criado || '').localeCompare(String(a.criado || '')));
+      }
+    } catch (e) { /* sem acesso */ }
+  }
+  S.editorial = lista; S.editorialCarregando = false; render();
+}
+function painelEditorial() {
+  const MODO = { fusion: 'Fusão', angle: 'Ângulo', variation: 'Variação' };
+  const ja = new Set(S.itens.map((i) => normT(i.titulo)));
+  return h('details', { class: 'panel', ontoggle: (e) => { if (e.target.open && S.editorial === undefined && !S.editorialCarregando) carregarEditorial(); }, open: S.editorial !== undefined ? true : null },
+    h('summary', { style: 'cursor:pointer;font-weight:700;font-family:Space Grotesk,sans-serif' }, 'Títulos do Laboratório do Editorial (KGD Cloud)'),
+    h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:12px' },
+      S.editorialCarregando ? h('span', { class: 'empty' }, 'Carregando…')
+      : S.editorial === null ? h('span', { class: 'empty' }, 'O Laboratório do Editorial ainda não está liberado para esta conta.')
+      : (S.editorial || []).length ? S.editorial.slice(0, 40).map((t) => h('div', { class: 'vrow', style: 'cursor:default' },
+          h('div', { class: 'row', style: 'gap:6px' }, t.canal && CH[t.canal] ? chipC(t.canal) : null, MODO[t.modo] ? chip('#F1F2F4', '#3B3F48', MODO[t.modo]) : null, t.thumb ? h('span', { style: 'font-size:12px;color:var(--mute)' }, 'Thumb: ' + t.thumb) : null),
+          h('b', { style: 'font-size:14px' }, t.titulo), t.angulo ? h('span', { style: 'font-size:12px;color:var(--mute)' }, t.angulo) : null,
+          ja.has(normT(t.titulo)) ? h('span', { class: 'sub', style: 'font-size:12px' }, '✓ já está na Central')
+          : h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: async () => { await criar({ fase: 'ideia', titulo: t.titulo, canal: CH[t.canal] ? t.canal : 'TDS', subnicho: '', angulo: t.angulo || '', thumb: t.thumb || '', tipo: 'Teste', pessoa: CH[CH[t.canal] ? t.canal : 'TDS'].rot, origem: 'editorial' }); toast('Trazido para o banco de ideias.'); render(); } }, 'Trazer para o banco de ideias')))
+      : h('span', { class: 'empty' }, 'Nenhum título salvo no Laboratório ainda.')));
+}
+
+/* Retrato do radar gravado para o KGD Cloud ler (kgd_roteiros_docs, caminho radar/<canal>). */
+let ultimoRadar = '';
+function publicarRadar() {
+  if (!S.db || !S.carregado || !S.dono) return;
+  CANAIS.filter((c) => !c.novo).forEach((c) => {
+    const temas = radar(c.id).map((t) => ({ tema: t.nome, status: t.st, acao: ST[t.st] ? ST[t.st][2] : '', ultimo: t.last && t.last.titulo, ultimoDia: t.last && t.last.dataPost, melhor: Math.round(t.best || 0), volta: t.volta || null, videos: t.list.length }));
+    const k = c.id + JSON.stringify(temas);
+    if (ultimoRadar.includes(k)) return;
+    ultimoRadar = ultimoRadar.split('\u0001').filter((x) => !x.startsWith(c.id + '[')).concat(k).join('\u0001');
+    salvarDoc('radar/' + c.id, { canal: c.id, temas, atualizado: Date.now() });
+  });
 }
 
 /* ---------- Ideias ---------- */
@@ -328,7 +685,7 @@ function pgIdeias() {
     fTitulo.value = ''; fRef.value = ''; render(); document.getElementById('n-titulo')?.focus();
   } },
   h('label', { class: 'field', style: 'flex:3 1 260px' }, 'Nova ideia', fTitulo), h('label', { class: 'field', style: 'flex:1 1 170px' }, 'Canal', fCanal),
-  h('label', { class: 'field', style: 'flex:1 1 150px' }, 'Subnicho', fSub), h('label', { class: 'field', style: 'flex:2 1 200px' }, 'Link de referência', fRef),
+  h('label', { class: 'field', style: 'flex:1 1 150px' }, 'Tema', fSub), h('label', { class: 'field', style: 'flex:2 1 200px' }, 'Link de referência', fRef),
   subsList, h('button', { class: 'btn dark', type: 'submit' }, 'Adicionar'));
 
   const funcionando = subnichos('Todos').filter((s) => s.status === 'Funcionando' && (S.filtro === 'Todos' || s.canal === S.filtro));
@@ -359,7 +716,7 @@ function pgIdeias() {
           h('button', { class: 'btn sm', style: 'align-self:flex-start;border:none;background:none;padding:0;color:var(--mute)', onclick: () => abrir(it.id) }, 'Abrir e editar'));
       }));
   }));
-  return [cabecalho('Ideia bruta → aprovada pela Livia → validada (título + thumb + gancho) → semana', 'Ideias'), form, sugest, filtros(), quadro];
+  return [cabecalho('Ideia bruta → aprovada pela Livia → validada (título + thumb + gancho) → semana', 'Ideias'), form, sugest, painelEditorial(), filtros(), quadro];
 }
 
 /* ---------- Editor de roteiro (usado no Roteiro e na gaveta) ---------- */
@@ -398,7 +755,7 @@ function editor(it, ondeFica) {
       h('div', { class: 'l' },
         h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px' }, h('h2', null, 'Briefing'),
           campo('Título', 'titulo'), campo('Conceito da thumb', 'thumb', 'area'), campo('Gancho (primeiros 15 s)', 'gancho', 'area'),
-          campo('Subnicho', 'subnicho', 'text', { list: 'subs-ed' }), h('datalist', { id: 'subs-ed' }, [...new Set(S.itens.map((i) => (i.subnicho || '').trim()).filter(Boolean))].map((s) => h('option', { value: s }))),
+          campo('Tema', 'subnicho', 'text', { list: 'subs-ed' }), campo('Ângulo (o que é novo neste vídeo)', 'angulo'), h('datalist', { id: 'subs-ed' }, [...new Set(S.itens.map((i) => (i.subnicho || '').trim()).filter(Boolean))].map((s) => h('option', { value: s }))),
           campo('Vídeo de referência', 'referencia', 'url'), campo('Fontes', 'fontes', 'area'),
           h('div', { class: 'row', style: 'gap:10px' },
             h('label', { class: 'field', style: 'flex:1 1 120px' }, 'Canal', h('select', { value: it.canal, onchange: up('canal') }, CANAIS.map((c) => h('option', { value: c.id }, c.id)))),
@@ -647,10 +1004,9 @@ function pgMetricas() {
         h('h2', { style: 'color:light-dark(#1F4D2A,#9FD8AE)' }, 'Próximas remodelagens (automáticas)'),
         h('span', { class: 'sub', style: 'font-weight:400' }, 'Todo vídeo Bom gera uma remodelagem 2 dias depois, mesmo subnicho. Ela espera em Ideias › Validadas.'),
         remodel.length ? remodel.map((r) => h('div', { class: 'vrow', onclick: () => abrir(r.id) }, h('div', { class: 'row', style: 'gap:6px' }, chipC(r.canal), h('span', { style: 'font-size:13px;font-weight:600' }, r.titulo)), h('span', { style: 'font-size:12px;color:var(--mute)' }, 'Sugerido para ' + fmtDia(r.dataPost)))) : h('span', { class: 'empty' }, 'Nenhuma por enquanto.')),
-      h('section', { class: 'panel', style: 'flex:1.4 1 440px;display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Subnichos'),
-        subs.length ? h('div', { class: 'scroll' }, h('table', null, h('thead', null, h('tr', null, ['Canal', 'Subnicho', 'Vídeos', 'Média', 'Status'].map((t) => h('th', null, t)))),
-          h('tbody', null, subs.map((s) => h('tr', null, h('td', null, chipC(s.canal)), h('td', { style: 'font-weight:600' }, s.nome), h('td', { class: 'n' }, s.n), h('td', { class: 'n' }, fmtX(s.media)), h('td', null, chip(STC[s.status][0], STC[s.status][1], s.status))))))) : h('span', { class: 'empty' }, 'Preencha o subnicho dos vídeos para ver o ranking.'),
-        h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Descansando = os 2 últimos vídeos do subnicho ficaram Ruins. Volta sozinho depois de 2 semanas.')))
+      h('section', { class: 'panel', style: 'flex:1.4 1 440px;display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Temas'),
+        h('span', { class: 'sub', style: 'font-weight:400' }, 'O status de cada tema (funciona, cansando, pausado, pronto pra voltar) agora fica no Radar de temas.'),
+        h('button', { class: 'btn dark', style: 'align-self:flex-start', onclick: () => irPara('temas') }, 'Abrir o radar')))
   ];
 }
 
@@ -701,18 +1057,19 @@ function abrir(id) {
   drawer.classList.add('open');
 }
 function fechar() { S.aberto = null; drawer.classList.remove('open'); render(); }
-drawer.querySelector('.shade').addEventListener('click', fechar);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.aberto) fechar(); });
+drawer.querySelector('.shade').addEventListener('click', () => S.slotAberto ? fecharSlot() : fechar());
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.slotAberto) fecharSlot(); else if (e.key === 'Escape' && S.aberto) fechar(); });
 
 /* ---------- render ---------- */
 const main = document.getElementById('main');
 function editando() { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && (main.contains(a) || sheet.contains(a)); }
-function refresh() { if (editando()) { S.pend = true; return; } render(); }
+let radarTimer;
+function refresh() { clearTimeout(radarTimer); radarTimer = setTimeout(publicarRadar, 5000); if (editando()) { S.pend = true; return; } render(); }
 function render() {
   S.pend = false;
   document.querySelectorAll('nav a[data-p]').forEach((a) => a.classList.toggle('on', a.dataset.p === S.page));
   if (!S.carregado) return;
-  const pg = { semana: pgSemana, ideias: pgIdeias, roteiro: pgRoteiro, metricas: pgMetricas, mensal: pgMensal }[S.page];
+  const pg = { semana: pgSemana, temas: pgTemas, ideias: pgIdeias, roteiro: pgRoteiro, metricas: pgMetricas, mensal: pgMensal }[S.page];
   const kids = [];
   try { kids.push(...pg()); } catch (e) { kids.push(h('div', { class: 'banner' }, 'Algo deu errado nesta tela: ' + e.message)); }
   main.replaceChildren(...kids);
@@ -801,6 +1158,8 @@ async function iniciar() {
   S.db.collection('itens').onSnapshot((snap) => { S.itens = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (!S.carregado) { S.carregado = true; clearTimeout(fim); render(); } else refresh(); }, (e) => { clearTimeout(fim); S.carregado = true; toast('Erro ao ler os dados: ' + (e && e.message || '')); render(); });
   S.db.collection('fichas').onSnapshot((snap) => { S.fichas = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
   S.db.collection('mensal').onSnapshot((snap) => { S.mensal = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
+  S.db.collection('agenda').onSnapshot((snap) => { S.agenda = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]).filter(([, v]) => v)); refresh(); }, () => {});
+  carregarNicho(); setInterval(carregarNicho, 30 * 60 * 1000);
 }
 
 S.page = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'semana';
