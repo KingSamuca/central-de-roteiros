@@ -1,0 +1,124 @@
+// kgd-roteiros-ia — gera ângulos, fusões, reformulações, testes e ideias a partir dos comentários para a Central de Roteiros.
+// Provedores: Claude (ANTHROPIC_API_KEY), GPT (OPENAI_API_KEY), Gemini (GEMINI_API_KEY).
+// As chaves ficam só nos segredos do Supabase. Só membros aprovados da Central podem chamar.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+const PROV = {
+  claude: { chave: 'ANTHROPIC_API_KEY', modelo: Deno.env.get('ANTHROPIC_MODEL') || 'claude-sonnet-5-5', nome: 'Claude' },
+  gpt: { chave: 'OPENAI_API_KEY', modelo: Deno.env.get('OPENAI_MODEL') || 'gpt-5.1', nome: 'GPT' },
+  gemini: { chave: 'GEMINI_API_KEY', modelo: Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-pro', nome: 'Gemini' },
+} as const;
+type Prov = keyof typeof PROV;
+const disponiveis = () => (Object.keys(PROV) as Prov[]).filter((p) => !!Deno.env.get(PROV[p].chave));
+
+const MODOS: Record<string, string> = {
+  angulo: `MUDAR O ÂNGULO de um tema que FUNCIONA. Mesmo tema, pergunta central nova com desenvolvimento próprio. Trocar só verbo, adjetivo ou autoridade NÃO é ângulo novo. Use técnicas diferentes em cada sugestão, por exemplo:
+- ESCADA: o próximo degrau de consequência depois do último vídeo (o público quer a continuação).
+- NOVA PROVA: outro objeto concreto (documento, foto, mensagem, registro, testemunha) que leva à mesma história.
+- TROCA DE PROTAGONISTA: a mesma história contada pela reação de outra pessoa (Harry, Meghan, William, um familiar).
+- QUEM DESCOBRE: muda quem descobre/revela e o que isso custa.
+- LINHA DO TEMPO: liga o tema a um momento passado conhecido (casamento, saída da realeza, entrevista).
+- CONSEQUÊNCIA: foca no que acontece agora (divórcio, custódia, títulos, dinheiro).`,
+  reformular: `REFORMULAR: contar uma história que já deu certo com OUTRO NOME/CONCEITO, para parecer novidade ao público. Exemplo real do canal: "barriga de aluguel" virou "meio-irmãos (half-siblings)" — tecnicamente a mesma história, rótulo novo e mais concreto. Encontre rótulos novos, palavras-chave novas e uma porta de entrada nova para a mesma premissa. Diga qual era o rótulo antigo e qual é o novo.`,
+  fusao: `FUSÃO de dois temas A e B que funcionam. Decomponha cada um (premissa, personagens, objeto concreto, tensão, consequência). Proponha uma história comum com pergunta central nova que só existe juntando os dois. Juntar com "AND" não conta como fusão. Diga o papel de A e o de B.`,
+  voltar: `VOLTAR COM UM TEMA que descansou e já foi forte. Traga o tema de volta com um gancho novo que faça parecer notícia: o que mudou desde o último vídeo, qual é o próximo capítulo. Diga por que agora.`,
+  comentarios: `IDEIAS A PARTIR DOS COMENTÁRIOS do público. Leia os comentários (com curtidas) dos vídeos recentes e ache: (1) DÚVIDAS FORTES que muita gente faz e que um vídeo pode responder; (2) PEDIDOS do público ("faz um vídeo sobre...", nomes e assuntos que repetem); (3) REMODELAGENS: o que o público mais reagiu num vídeo que pode virar outro ângulo. Priorize o que tem mais curtidas e mais repetição. Em cada ideia, diga no campo "origem" qual comentário ou padrão gerou a ideia e no campo "tipo" se é resposta, pedido ou remodelagem.`,
+  teste: `TESTE vindo do NICHO: um vídeo de outro canal está performando agora. Adapte a premissa para o formato e a linguagem do nosso canal, cruzando com o que já funciona no canal quando fizer sentido. Não copie o título; reconstrua.`,
+};
+
+const REGRAS = `Regras dos títulos (em inglês):
+- Estrutura que dá certo no canal: [Harry ou Meghan] [EMOÇÃO/REAÇÃO EM CAPS] + As/After + [quem revela: Lady C, Tom Bower, Piers Morgan etc.] + [verbo: Exposes/Reveals/Claims/Leaks/Reopens] + [objeto concreto] + [consequência]. Pode abrir com a autoridade ("Lady C Drops BOMBSHELL: ...") ou com uma frase curta entre aspas.
+- 2 a 4 palavras em CAPS, até 100 caracteres, linguagem natural e bombástica, nada de linguagem genérica de análise ("In Focus", "Sparks Debate").
+- Objetos e números concretos (fotos, mensagens, documento, "6 years", "1974") prendem o clique.
+- Diga quem faz a afirmação. Nunca apresente como fato confirmado um acontecimento inventado (nada de "Lab Confirms", "Judge Seizes", "FBI Arrests", "Court Proves"). Nada de insinuação sexual. Não declare como fato a origem biológica das crianças. Isso protege a retenção: título que promete o que o vídeo não mostra derruba o % assistido.
+- Explicações em português.`;
+
+const FORMATO = `Responda SÓ com JSON, sem texto fora dele:
+{"ideias":[{"tipo":"resposta | pedido | remodelagem (só no modo comentários)","origem":"comentário ou padrão que gerou (só no modo comentários)","tema":"tema do canal mais próximo","tecnica":"nome curto da técnica","angulo":"o que é novo, em português","titulo":"...","alternativa":"outro título da MESMA ideia","thumb":"TEXTO DA THUMB até 4 palavras","cena":"cena da thumb em 1 frase, em português","gancho":"primeiros 15 segundos do roteiro, em português","porque":"1 frase ligando aos números"}]}`;
+
+function montarPrompt(b: any) {
+  const modo = MODOS[b.modo] ? b.modo : 'angulo';
+  const n = Math.min(Math.max(+b.quantidade || 5, 1), 10);
+  const lim = (s: unknown, max: number) => String(s ?? '').slice(0, max);
+  const lista = (arr: any[], max: number) => (Array.isArray(arr) ? arr : []).slice(0, max).map((v: any) => `- ${lim(v.titulo, 200)}${v.views != null ? ` · ${lim(v.views, 20)} views` : ''}${v.ctr != null ? ` · CTR ${lim(v.ctr, 8)}%` : ''}${v.ret != null ? ` · ${lim(v.ret, 8)}% assistido` : ''}${v.angulo ? ` · ângulo: ${lim(v.angulo, 160)}` : ''}${v.canal ? ` · canal: ${lim(v.canal, 80)}` : ''}${v.vph != null ? ` · ${lim(v.vph, 12)} views/h` : ''}${v.validado === true ? ' · VALIDADO' : v.validado === false ? ' · FRACO (não usar como base)' : ''}`).join('\n') || '- (nenhum)';
+  return `Você é o diretor editorial dos canais de YouTube do grupo (comentário sobre a família real britânica para público de língua inglesa, vídeos de ~30 min com cortes de comentaristas). Seu trabalho é achar ângulos que deem muitas views, sempre a partir das métricas reais.
+
+Canal: ${lim(b.canal, 60)}
+${b.analise ? `Leitura dos números do canal: ${lim(b.analise, 1400)}\n` : ''}Trabalhe como analista de dados: cada ideia precisa se apoiar no que os números mostram (o que validou, o que caiu, o que está em alta no nicho), e o "porque" deve citar esse dado.
+Tarefa: ${MODOS[modo]}
+
+Tema: ${lim(b.tema, 120)}
+Situação do tema pelas métricas: ${lim(b.status, 60)} — ${lim(b.acao, 300)}
+${b.referencia ? `Vídeo VALIDADO que volta agora (a base da remodelagem):\n${lista([b.referencia], 1)}\n\n` : ''}Vídeos deste tema (não repita os ângulos):
+${lista(b.videosTema, 12)}
+Use como base só os vídeos VALIDADOS. Vídeos FRACOS servem só para saber o que não repetir; se aproveitar algo de um fraco, tem que ser com ângulo novo e na estrutura de título que funciona no canal.
+${modo === 'fusao' ? `\nTema B: ${lim(b.temaB, 120)}\nVídeos do tema B:\n${lista(b.videosTemaB, 6)}\n` : ''}${Array.isArray(b.nicho) && b.nicho.length ? `\nVídeos do nicho performando agora (outros canais${modo === 'teste' ? '' : '; nas fusões e reformulações use o vídeo do nicho como referência A'}):\n${lista(b.nicho, 12)}\n` : ''}
+Maiores sucessos do canal (copie a ESTRUTURA, não o assunto):
+${lista(b.topCanal, 8)}
+${modo === 'comentarios' && Array.isArray(b.comentarios) ? `\nComentários do público (vídeo · curtidas · texto):\n${b.comentarios.slice(0, 120).map((c: any) => `- [${lim(c.video, 70)}] ${lim(c.likes, 8)} curtidas: ${lim(c.texto, 280)}`).join('\n')}\n` : ''}${b.instrucao ? `\nPedido da equipe: ${lim(b.instrucao, 600)}\n` : ''}
+Gere ${n} ideias, cada uma com técnica ou ponto de partida diferente.
+${REGRAS}
+${FORMATO}`;
+}
+
+async function chamar(p: Prov, prompt: string): Promise<string> {
+  const k = Deno.env.get(PROV[p].chave)!; const modelo = PROV[p].modelo;
+  if (p === 'claude') {
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': k, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: modelo, max_tokens: 4000, messages: [{ role: 'user', content: prompt }] }) });
+    const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || `Claude ${r.status}`);
+    return (d.content || []).map((c: any) => c.text || '').join('');
+  }
+  if (p === 'gpt') {
+    const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${k}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: modelo, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] }) });
+    const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || `GPT ${r.status}`);
+    return d.choices?.[0]?.message?.content || '';
+  }
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': k, 'content-type': 'application/json' },
+    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json' } }) });
+  const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || `Gemini ${r.status}`);
+  return (d.candidates?.[0]?.content?.parts || []).map((x: any) => x.text || '').join('');
+}
+
+function extrair(txt: string) {
+  const ini = txt.indexOf('{'), fim = txt.lastIndexOf('}');
+  if (ini < 0 || fim < ini) throw new Error('A IA não devolveu JSON.');
+  const o = JSON.parse(txt.slice(ini, fim + 1));
+  const s = (v: unknown, m: number) => String(v ?? '').slice(0, m);
+  return (Array.isArray(o.ideias) ? o.ideias : []).filter((i: any) => i && i.titulo).slice(0, 10).map((i: any) => ({
+    tecnica: s(i.tecnica, 60), angulo: s(i.angulo, 400), titulo: s(i.titulo, 160), alternativa: s(i.alternativa, 160),
+    thumb: s(i.thumb, 40), cena: s(i.cena, 300), gancho: s(i.gancho, 600), porque: s(i.porque, 300),
+    tipo: s(i.tipo, 20), origem: s(i.origem, 300), tema: s(i.tema, 80),
+  }));
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return json({ erro: 'Use POST.' }, 405);
+  const auth = req.headers.get('Authorization') || '';
+  const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
+  const { data: membro, error } = await sb.rpc('kgd_roteiros_membro');
+  if (error || membro !== true) return json({ erro: 'Só membros aprovados da Central podem usar a IA.' }, 403);
+
+  let b: any; try { b = await req.json(); } catch { return json({ erro: 'Pedido inválido.' }, 400); }
+  if (b?.acao === 'provedores') return json({ provedores: disponiveis().map((p) => ({ id: p, nome: PROV[p].nome })) });
+
+  const lista = disponiveis();
+  if (!lista.length) return json({ erro: 'Nenhuma chave de IA configurada no Supabase (ANTHROPIC_API_KEY, OPENAI_API_KEY ou GEMINI_API_KEY).' }, 503);
+  const p: Prov = lista.includes(b.provedor) ? b.provedor : lista[0];
+  try {
+    const ideias = extrair(await chamar(p, montarPrompt(b)));
+    if (!ideias.length) return json({ erro: 'A IA não trouxe ideias. Tente de novo ou troque de IA.' }, 502);
+    return json({ provedor: p, ideias });
+  } catch (e) {
+    return json({ erro: `${PROV[p].nome}: ${(e as Error).message}`.slice(0, 300) }, 502);
+  }
+});

@@ -111,6 +111,7 @@ async function sincronizar(canal: string, refresh: string) {
       const r = await report(at, { startDate: "2015-01-01", endDate: fim, metrics: m, dimensions: "video", filters: "video==" + ids.join(","), sort: "-views", maxResults: "200" });
       met = Object.fromEntries(linhas(r).map((l) => [l.video as string, l as Record<string, number>]));
       if (m !== tentativas[0]) avisos.push(m.includes("Revenue") ? "CTR não veio pela API" : "Receita e CTR não vieram pela API (falta permissão de receita?)");
+      else avisos = [];
       break;
     } catch (e) { avisos = [String((e as Error).message)]; }
   }
@@ -118,7 +119,7 @@ async function sincronizar(canal: string, refresh: string) {
   const { data: itens } = await admin.from("kgd_roteiros_itens").select("id,data").eq("data->>canal", canal);
   const porYt: Record<string, { id: string; data: Record<string, unknown> }> = {};
   for (const r of itens || []) { const y = (r.data as Record<string, unknown>).ytId as string; if (y) porYt[y] = r as never; }
-  let novos = 0, atual = 0;
+  let novos = 0, atual = 0; const finLinhas: Record<string, unknown>[] = [];
   for (const id of ids) {
     const v = vids[id]; const m = met[id] || {}; const { dia, hora } = spLocal(v.pub);
     const idade = Math.round((Date.parse(fim) - Date.parse(dia)) / 864e5);
@@ -126,7 +127,8 @@ async function sincronizar(canal: string, refresh: string) {
     const nm: Record<string, unknown> = { ...antes, viewsTotal: v.views, duracao: v.dur, sincronizadoEm: new Date().toISOString() };
     if (m.averageViewPercentage != null) nm.ret = Math.round(m.averageViewPercentage * 100) / 100;
     if (m.videoThumbnailImpressionsClickRate != null) nm.ctr = Math.round(m.videoThumbnailImpressionsClickRate * 100) / 100;
-    if (m.estimatedRevenue != null) { nm.rev = Math.round(m.estimatedRevenue * 100) / 100; if (m.views) nm.rpm = Math.round(m.estimatedRevenue / m.views * 1000 * 100) / 100; }
+    delete nm.rev; delete nm.rpm; // receita fica só na tabela protegida
+    const fin = m.estimatedRevenue != null ? { rev: Math.round(m.estimatedRevenue * 100) / 100, rpm: m.views ? Math.round(m.estimatedRevenue / m.views * 1000 * 100) / 100 : null } : null;
     // views das primeiras 48h (só vídeos novos e ainda sem o número exato)
     if (idade >= 2 && idade <= 21 && antes.v48fonte !== "exato") {
       try { const r = linhas(await report(at, { startDate: dia, endDate: addD(dia, 1), metrics: "views", filters: "video==" + id })); if (r[0]) { nm.views48 = +r[0].views; nm.v48fonte = "exato"; nm.v48dist = 0; } } catch (_) { /* segue sem 48h */ }
@@ -139,14 +141,35 @@ async function sincronizar(canal: string, refresh: string) {
         if (r.length >= 10) { const c: number[] = []; for (let k = 0; k <= 20; k++) { const alvo = k / 20; const p = r.reduce((a, b) => Math.abs(+b.elapsedVideoTimeRatio - alvo) < Math.abs(+a.elapsedVideoTimeRatio - alvo) ? b : a); c.push(Math.round(+p.audienceWatchRatio * 1000) / 1000); } nm.retCurva = c; nm.retEm = new Date().toISOString(); }
       } catch (_) { /* segue sem curva */ }
     }
+    // comentários mais curtidos dos vídeos recentes (perguntas e pedidos do público)
+    let comentarios: any[] | null = null;
+    const comVelho = !ex?.data?.comentariosEm || Date.now() - Date.parse(ex.data.comentariosEm as string) > 24 * 3600e3;
+    if (idade <= 21 && comVelho) {
+      try {
+        const c = await g(`https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&order=relevance&maxResults=100&textFormat=plainText&videoId=${id}`, at);
+        comentarios = (c.items || []).map((x: any) => ({ t: String(x.snippet.topLevelComment.snippet.textDisplay || '').slice(0, 400), l: +x.snippet.topLevelComment.snippet.likeCount || 0, r: +x.snippet.totalReplyCount || 0 }))
+          .sort((a: any, b: any) => (b.l + b.r * 2) - (a.l + a.r * 2)).slice(0, 40);
+      } catch (_) { /* comentários desativados */ }
+    }
+    const itemId = ex ? ex.id : "yt" + id;
+    if (fin) finLinhas.push({ chave: "v:" + itemId, tipo: "video", canal, ref: itemId, dia, rev: fin.rev, rpm: fin.rpm, atualizado: new Date().toISOString() });
     if (ex) {
       const d = { ...ex.data, metricas: nm, horaPost: (ex.data.horaPost as string) || hora, dataPost: (ex.data.dataPost as string) || dia } as Record<string, unknown>;
       if (d.fase === "producao" && ((d.etapa as number) || 0) < 6) d.etapa = 6;
+      if (comentarios) { d.comentarios = comentarios; d.comentariosEm = new Date().toISOString(); }
       await admin.from("kgd_roteiros_itens").update({ data: d }).eq("id", ex.id); atual++;
     } else if (idade <= 120) {
-      await admin.from("kgd_roteiros_itens").upsert({ id: "yt" + id, data: { fase: "producao", etapa: 6, canal, titulo: v.titulo, dataPost: dia, horaPost: hora, ytId: id, metricas: nm, aprovacao: "aprovado", criado: Date.now(), criadoPor: "YouTube" } }); novos++;
+      await admin.from("kgd_roteiros_itens").upsert({ id: "yt" + id, data: { fase: "producao", etapa: 6, canal, titulo: v.titulo, dataPost: dia, horaPost: hora, ytId: id, metricas: nm, aprovacao: "aprovado", criado: Date.now(), criadoPor: "YouTube", ...(comentarios ? { comentarios, comentariosEm: new Date().toISOString() } : {}) } }); novos++;
     }
   }
+  // views e receita do canal por dia (últimos 90 dias) para o relatório da semana
+  try {
+    let r: Record<string, unknown>[] = [];
+    try { r = linhas(await report(at, { startDate: addD(fim, -90), endDate: fim, metrics: "views,estimatedRevenue", dimensions: "day" })); }
+    catch (_) { r = linhas(await report(at, { startDate: addD(fim, -90), endDate: fim, metrics: "views", dimensions: "day" })); }
+    for (const l of r) finLinhas.push({ chave: `d:${canal}:${l.day}`, tipo: "dia", canal, dia: l.day, views: +(l.views as number) || 0, rev: l.estimatedRevenue != null ? Math.round(+(l.estimatedRevenue as number) * 100) / 100 : null, atualizado: new Date().toISOString() });
+  } catch (_) { avisos.push("Views diárias do canal não vieram"); }
+  for (let k = 0; k < finLinhas.length; k += 200) await admin.from("kgd_roteiros_financeiro").upsert(finLinhas.slice(k, k + 200));
   return { canal, videos: ids.length, atualizados: atual, novos, avisos };
 }
 
@@ -156,7 +179,7 @@ Deno.serve(async (req) => {
   // retorno do Google
   if (req.method === "GET" && (url.searchParams.get("code") || url.searchParams.get("error"))) {
     const volta = (msg: string) => Response.redirect(CENTRAL + "#metricas?yt=" + encodeURIComponent(msg), 302);
-    const st = await conferir(url.searchParams.get("state") || "");
+    const st = await conferir(url.searchParams.get("state") || "").catch(() => null);
     if (!st) return volta("O link de conexão expirou. Tente de novo.");
     if (url.searchParams.get("error")) return volta("Conexão cancelada.");
     const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
