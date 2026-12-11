@@ -2038,9 +2038,9 @@ function analisar(arqs) {
   for (const [k, v] of Object.entries(vids)) {
     const d = diarios[k];
     if (d && v.pub) {
-      const ini = parse(v.pub); ini.setDate(ini.getDate() - 1); const dias = Object.keys(d).filter((x) => x >= iso(ini)).sort();
+      const ini = parse(v.pub); ini.setDate(ini.getDate() - 1); const todos = Object.keys(d).sort(); const dias = todos.filter((x) => x >= iso(ini));
       const i0 = dias.findIndex((x) => d[x] > 0);
-      if (i0 >= 0 && dias.length - i0 >= 2) { v.v48 = d[dias[i0]] + d[dias[i0 + 1]]; v.exato = true; }
+      if (todos[0] <= iso(ini) && i0 >= 0 && dias.length - i0 >= 2) { v.v48 = d[dias[i0]] + d[dias[i0 + 1]]; v.exato = true; }
     }
     if (v.pub) v.idade = Math.round((hj - parse(v.pub)) / 86400000);
     if (v.v48 == null && v.views != null && v.idade >= 1 && v.idade <= 3) { v.v48 = Math.round(v.views * 2 / v.idade); v.dist = Math.abs(v.idade - 2); }
@@ -2048,6 +2048,7 @@ function analisar(arqs) {
   const todasDatas = Object.values(diarios).flatMap((o) => Object.keys(o)).sort();
   const lista = Object.values(vids).filter((v) => v.views != null || v.v48 != null).sort((a, b) => (b.pub || '').localeCompare(a.pub || ''));
   lista.inicio = todasDatas[0] || null;
+  lista.forEach((v) => { v.antes = !!(lista.inicio && v.pub && v.pub < lista.inicio); });
   return lista;
 }
 function casar(v, canal) {
@@ -2063,7 +2064,8 @@ async function aplicarImport() {
     if (v.alvo === 'ignorar') continue;
     const it = v.alvo === 'novo' ? null : S.itens.find((i) => i.id === v.alvo);
     const p = (it && it.metricas) || {};
-    const m = { ...p, viewsTotal: v.views ?? p.viewsTotal ?? null, ctr: v.ctr ?? p.ctr ?? null, ret: v.ret ?? p.ret ?? null, importadoEm: hoje() }; delete m.rev; delete m.rpm;
+    /* arquivo de período curto: views nunca diminuem; CTR e retenção de vídeo antigo só valem do período, então ficam os de antes */
+    const m = { ...p, viewsTotal: Math.max(v.views ?? 0, p.viewsTotal ?? 0) || null, ctr: (v.antes && p.ctr != null ? p.ctr : v.ctr ?? p.ctr) ?? null, ret: (v.antes && p.ret != null ? p.ret : v.ret ?? p.ret) ?? null, importadoEm: hoje() }; delete m.rev; delete m.rpm;
     if (v.v48 != null && (v.exato || p.v48fonte == null || (p.v48fonte !== 'exato' && v.dist <= (p.v48dist ?? 9)))) { m.views48 = v.v48; m.v48fonte = v.exato ? 'exato' : 'estimado'; m.v48dist = v.exato ? 0 : v.dist; }
     let idFin = it && it.id;
     if (!it) { idFin = await criar({ fase: 'producao', etapa: 6, canal, titulo: v.titulo || 'Sem título', pessoa: CH[canal].rot, dataPost: v.pub || null, ytId: v.id || null, metricas: m, aprovacao: 'aprovado' }); novos++; }
@@ -2073,6 +2075,7 @@ async function aplicarImport() {
       const nn = m.views48 ? nota({ ...it, metricas: m }) : null;
       if (nn && nn.classe === 'bom' && !it.remodelGerada) { await salvar(it.id, { remodelGerada: true }); await gerarRemodelagem(it); }
     }
+    const finAnt = idFin && S.fin && S.fin['v:' + idFin]; if (finAnt && v.rev != null && finAnt.rev != null && +finAnt.rev > v.rev) { v.rev = +finAnt.rev; v.rpm = finAnt.rpm ?? v.rpm; }
     if ((v.rev != null || v.rpm != null) && pode('receita') && idFin) finUp.push({ chave: 'v:' + idFin, tipo: 'video', canal, ref: idFin, dia: v.pub || (it && it.dataPost) || null, rev: v.rev ?? null, rpm: v.rpm ?? null, atualizado: new Date().toISOString() });
     n++; await pausa(150);
   }
