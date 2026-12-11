@@ -622,7 +622,206 @@ function extrasIA(p) {
     + (q.length ? ` No vídeo "${alvo.titulo}", o público mais sai em: ${q.map((x) => (x.tempo != null ? mmss(x.tempo) : Math.round(x.p * 100) + '%') + ' (−' + Math.round(x.queda * 100) + ' pts)').join(', ')}. O gancho e a entrega da promessa precisam vir antes disso.` : '')
     + (p.evento ? ` Data especial: ${p.evento.nome}.` : '');
 }
+/* ---------- IA sem API: a Central monta o prompt, você cola num chat (Claude, ChatGPT, Gemini) e cola a resposta de volta ---------- */
+const MODOS_IA = {
+  angulo: `MUDAR O ÂNGULO de um tema que FUNCIONA. Mesmo tema, pergunta central nova com desenvolvimento próprio. Trocar só verbo, adjetivo ou autoridade NÃO é ângulo novo. Use técnicas diferentes em cada sugestão, por exemplo:
+- ESCADA: o próximo degrau de consequência depois do último vídeo (o público quer a continuação).
+- NOVA PROVA: outro objeto concreto (documento, foto, mensagem, registro, testemunha) que leva à mesma história.
+- TROCA DE PROTAGONISTA: a mesma história contada pela reação de outra pessoa (Harry, Meghan, William, um familiar).
+- QUEM DESCOBRE: muda quem descobre/revela e o que isso custa.
+- LINHA DO TEMPO: liga o tema a um momento passado conhecido (casamento, saída da realeza, entrevista).
+- CONSEQUÊNCIA: foca no que acontece agora (divórcio, custódia, títulos, dinheiro).`,
+  reformular: `REFORMULAR: contar uma história que já deu certo com OUTRO NOME/CONCEITO, para parecer novidade ao público. Exemplo real do canal: "barriga de aluguel" virou "meio-irmãos (half-siblings)" — tecnicamente a mesma história, rótulo novo e mais concreto. Encontre rótulos novos, palavras-chave novas e uma porta de entrada nova para a mesma premissa. Diga qual era o rótulo antigo e qual é o novo.`,
+  fusao: `FUSÃO de dois temas A e B que funcionam. Decomponha cada um (premissa, personagens, objeto concreto, tensão, consequência). Proponha uma história comum com pergunta central nova que só existe juntando os dois. Juntar com "AND" não conta como fusão. Diga o papel de A e o de B.`,
+  voltar: `VOLTAR COM UM TEMA que descansou e já foi forte. Traga o tema de volta com um gancho novo que faça parecer notícia: o que mudou desde o último vídeo, qual é o próximo capítulo. Diga por que agora.`,
+  comentarios: `IDEIAS A PARTIR DOS COMENTÁRIOS do público. Leia os comentários (com curtidas) dos vídeos recentes e ache: (1) DÚVIDAS FORTES que muita gente faz e que um vídeo pode responder; (2) PEDIDOS do público ("faz um vídeo sobre...", nomes e assuntos que repetem); (3) REMODELAGENS: o que o público mais reagiu num vídeo que pode virar outro ângulo. Priorize o que tem mais curtidas e mais repetição. Em cada ideia, diga no campo "origem" qual comentário ou padrão gerou a ideia e no campo "tipo" se é resposta, pedido ou remodelagem.`,
+  teste: `TESTE vindo do NICHO: um vídeo de outro canal está performando agora. Adapte a premissa para o formato e a linguagem do nosso canal, cruzando com o que já funciona no canal quando fizer sentido. Não copie o título; reconstrua.`,
+};
+
+const REGRAS_IA = `Regras dos títulos (em inglês) — são RASCUNHOS DE IDEIA; a equipe passa no corretor antes de publicar:
+- Estrutura que dá certo no canal: [Harry ou Meghan] [EMOÇÃO EM CAPS: PANICS / IN TEARS / DEVASTATED / HUMILIATED / FURIOUS / IN SHOCK] As/After [quem revela: Lady C, Tom Bower, Piers Morgan, Thomas Markle etc.] [verbo forte: EXPOSES / LEAKS / REVEALS / DROPS BOMBSHELL] [objeto concreto] — [CONSEQUÊNCIA PESADA]. Pode abrir com a autoridade ("Lady C Drops BOMBSHELL: ...") ou com uma fala curta entre aspas.
+- A CONSEQUÊNCIA é obrigatória e precisa doer: divórcio, casamento acabou, perder tudo, banida da família, cortado do testamento, despojado do título, foge do país, ultimato, abandonado no Natal, humilhada em público, traição descoberta. Exemplos reais do canal: "Meghan Just Lost CUSTODY Of Archie As Harry Signs The Secret Divorce Papers", "Harry FILES FOR DIVORCE After...", "Harry CUTS ALL TIES With Meghan...", "Meghan FLEES UK In Tears As Harry's Explosive Divorce Goes Public!".
+- Ative gatilhos: choque, raiva, humilhação, traição, medo de perder, curiosidade ("what she hid", "who he is"). O leitor precisa SENTIR algo.
+- PREMISSA FORA DA CAIXA: não repita a notícia como ela é ("o programa dela foi ruim" é fraco). Use a notícia quente só como gancho para uma revelação chocante, que o leitor nunca imaginou e que soa quase absurda, encaixada no que o canal valida: Meghan planejando a vida depois do Harry, de olho num bilionário, já escolhendo o substituto, usando os filhos por dinheiro ou imagem, vida dupla, sabotando a família real, traição descoberta pelo Harry, interesse por trás do casamento.
+- Afirmação direta, tom sensacionalista. NUNCA use "allegedly", "reportedly", "rumors", "might", "could", "claims" nem ponto de interrogação para amaciar (no máximo um "?!" de impacto).
+- 2 a 4 palavras em CAPS, até 100 caracteres. Objetos e números concretos (fotos, mensagens, documento, "6 years", "1974") prendem o clique.
+- O escândalo "Half-Siblings" / barriga de aluguel pode aparecer como rótulo do escândalo, entre aspas, do jeito que o canal já usa ("The 'Half-Siblings' Truth", "'Half-Siblings' Scandal").
+- Limites mesmo no rascunho: nada de crime, polícia, FBI, prisão, decisão de tribunal ou exame de laboratório apresentado como fato; nada sexual; nada de doença ou morte.
+- Explicações em português.`;
+
+const FORMATO_IA = `Responda SÓ com JSON, sem texto fora dele:
+{"ideias":[{"tipo":"resposta | pedido | remodelagem (só no modo comentários)","origem":"comentário ou padrão que gerou (só no modo comentários)","tema":"tema do canal mais próximo","tecnica":"nome curto da técnica","angulo":"o que é novo, em português","titulo":"...","alternativa":"outro título da MESMA ideia","thumb":"TEXTO DA THUMB até 4 palavras","cena":"cena da thumb em 1 frase, em português","gancho":"primeiros 15 segundos do roteiro, em português","porque":"1 frase ligando aos números"}]}`;
+
+function montarPromptIA(b) {
+  const modo = MODOS_IA[b.modo] ? b.modo : 'angulo';
+  const n = Math.min(Math.max(+b.quantidade || 5, 1), 10);
+  const lim = (s, max) => String(s ?? '').slice(0, max);
+  const lista = (arr, max) => (Array.isArray(arr) ? arr : []).slice(0, max).map((v) => `- ${lim(v.titulo, 200)}${v.views != null ? ` · ${lim(v.views, 20)} views` : ''}${v.ctr != null ? ` · CTR ${lim(v.ctr, 8)}%` : ''}${v.ret != null ? ` · ${lim(v.ret, 8)}% assistido` : ''}${v.angulo ? ` · ângulo: ${lim(v.angulo, 160)}` : ''}${v.canal ? ` · canal: ${lim(v.canal, 80)}` : ''}${v.vph != null ? ` · ${lim(v.vph, 12)} views/h` : ''}${v.validado === true ? ' · VALIDADO' : v.validado === false ? ' · FRACO (não usar como base)' : ''}`).join('\n') || '- (nenhum)';
+  return `Você é o diretor editorial dos canais de YouTube do grupo (comentário sobre a família real britânica para público de língua inglesa, vídeos de ~30 min com cortes de comentaristas). Seu trabalho é achar ângulos que deem muitas views, sempre a partir das métricas reais.
+
+Canal: ${lim(b.canal, 60)}
+${b.analise ? `Leitura dos números do canal: ${lim(b.analise, 1400)}\n` : ''}Trabalhe como analista de dados: cada ideia precisa se apoiar no que os números mostram (o que validou, o que caiu, o que está em alta no nicho), e o "porque" deve citar esse dado.
+Tarefa: ${MODOS_IA[modo]}
+
+Tema: ${lim(b.tema, 120)}
+Situação do tema pelas métricas: ${lim(b.status, 60)} — ${lim(b.acao, 300)}
+${b.referencia ? `Vídeo VALIDADO que volta agora (a base da remodelagem):\n${lista([b.referencia], 1)}\n\n` : ''}Vídeos deste tema (não repita os ângulos):
+${lista(b.videosTema, 12)}
+Use como base só os vídeos VALIDADOS. Vídeos FRACOS servem só para saber o que não repetir; se aproveitar algo de um fraco, tem que ser com ângulo novo e na estrutura de título que funciona no canal.
+${modo === 'fusao' ? `\nTema B: ${lim(b.temaB, 120)}\nVídeos do tema B:\n${lista(b.videosTemaB, 6)}\n` : ''}${Array.isArray(b.nicho) && b.nicho.length ? `\nVídeos do nicho performando agora (outros canais${modo === 'teste' ? '' : '; nas fusões e reformulações use o vídeo do nicho como referência A'}):\n${lista(b.nicho, 12)}\n` : ''}
+Maiores sucessos do canal (copie a ESTRUTURA, não o assunto):
+${lista(b.topCanal, 8)}
+${modo === 'comentarios' && Array.isArray(b.comentarios) ? `\nComentários do público (vídeo · curtidas · texto):\n${b.comentarios.slice(0, 120).map((c) => `- [${lim(c.video, 70)}] ${lim(c.likes, 8)} curtidas: ${lim(c.texto, 280)}`).join('\n')}\n` : ''}${b.instrucao ? `\nPedido da equipe: ${lim(b.instrucao, 6000)}\n` : ''}
+Gere ${n} ideias, cada uma com técnica ou ponto de partida diferente. Nada aleatório: o campo "porque" cita a evidência (canal + título + números, ou o vídeo nosso que validou) e explica por que este público tende a clicar.
+${REGRAS_IA}
+${FORMATO_IA}`;
+}
+
+
+function extrairIdeias(txt) {
+  const ini = txt.indexOf('{'), fim = txt.lastIndexOf('}');
+  if (ini < 0 || fim < ini) throw new Error('Não achei o JSON na resposta. Peça ao chat: "responda só com o JSON".');
+  const o = JSON.parse(txt.slice(ini, fim + 1)); const s = (v, m) => String(v ?? '').slice(0, m);
+  return (Array.isArray(o.ideias) ? o.ideias : []).filter((i) => i && i.titulo).slice(0, 10).map((i) => ({ tecnica: s(i.tecnica, 60), angulo: s(i.angulo, 400), titulo: s(i.titulo, 160), alternativa: s(i.alternativa, 160), thumb: s(i.thumb, 40), cena: s(i.cena, 300), gancho: s(i.gancho, 600), porque: s(i.porque, 500), tipo: s(i.tipo, 20), origem: s(i.origem, 300), tema: s(i.tema, 80) }));
+}
+function iaManual(body) {
+  return new Promise((resolve, reject) => {
+    const prompt = montarPromptIA(body);
+    const resp = h('textarea', { rows: 8, placeholder: 'Cole aqui a resposta inteira do chat', style: 'width:100%;font:12px/1.4 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:inherit' });
+    const fechar = (erro) => { fundo.remove(); if (erro) reject(new Error(erro)); };
+    const copiar = async (e) => { try { await navigator.clipboard.writeText(prompt); e.currentTarget.textContent = 'Copiado ✓'; } catch (err) { pre.focus(); document.execCommand && document.execCommand('selectAll'); toast('Selecione o texto e copie com Cmd+C.'); } };
+    const pre = h('textarea', { readonly: true, rows: 6, style: 'width:100%;font:12px/1.4 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:inherit' }); pre.value = prompt;
+    const usar = () => { try { const ideias = extrairIdeias(resp.value); if (!ideias.length) throw new Error('A resposta não tem ideias com título.'); fundo.remove(); resolve({ provedor: 'manual', ideias }); } catch (e) { toast(e.message); } };
+    const caixa = h('div', { class: 'panel', style: 'max-width:760px;width:calc(100% - 32px);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Gerar títulos sem API'), h('button', { class: 'btn sm', onclick: () => fechar('Cancelado.') }, 'Fechar')),
+      h('ol', { style: 'margin:0;padding-left:20px;font-size:14px;line-height:1.55' },
+        h('li', null, 'Clique em ', h('b', null, 'Copiar prompt'), '. Ele já leva os números do canal, os temas que validaram, as formas de título que funcionam e as palavras cansadas.'),
+        h('li', null, 'Cole num chat que você já usa de graça: Claude, ChatGPT ou Gemini. Mande.'),
+        h('li', null, 'Copie a resposta inteira, cole na caixa de baixo e clique em ', h('b', null, 'Usar resposta'), '. A Central lê as ideias e dá nota a cada título.')),
+      h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn dark', onclick: copiar }, 'Copiar prompt'), h('span', { class: 'sub' }, `${body.canal} · ${body.modo || 'ideias'}`)),
+      h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer' }, 'Ver o prompt'), pre),
+      resp,
+      h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn ok', onclick: usar }, 'Usar resposta'), h('button', { class: 'btn', onclick: () => fechar('Cancelado.') }, 'Cancelar')));
+    const fundo = h('div', { style: 'position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:9999', onclick: (e) => { if (e.target === fundo) fechar('Cancelado.'); } }, caixa);
+    document.body.appendChild(fundo);
+  });
+}
+async function iaPedir(body) {
+  const ps = await provedores();
+  if (body.provedor === 'manual' || !ps.length) return iaManual(body);
+  const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body });
+  if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) { /* mantém a mensagem */ } throw new Error(m); }
+  return data;
+}
+/* ---------- Gerador da Central (grátis, sem API): monta títulos a partir dos títulos que validaram, das formas que mais rendem e das palavras que não estão cansadas ---------- */
+const L_AUTORIDADES = ['lady c', 'tom bower', 'piers morgan', 'dan wootton', 'neil sean', 'paula froelich', 'mark dolan', 'angela levin', 'richard eden', 'kinsey schofield', 'andrew lownie', 'valentine low', 'omid scobie', 'thomas markle', 'samantha markle'];
+const L_PROVAS = ['Secret Texts', 'Secret Photos', 'A Hidden Contract', 'Her Private Diary', 'A Secret Recording', 'Old Emails', 'The Missing Video', 'A Sealed Letter'];
+const L_CONSEQ = {
+  Meghan: ['Harry FILES FOR DIVORCE', 'Harry CUTS ALL TIES', 'The Palace BANS Her For Good', 'She LOSES Everything', 'Harry WALKS OUT', 'She’s STRIPPED Of Her Titles', 'Harry Signs The Divorce Papers'],
+  Harry: ['It’s OVER For Meghan', 'He FILES FOR DIVORCE', 'He CUTS Her Off For Good', 'William SLAMS The Door', 'He LOSES The Kids’ Trust', 'He Moves Back To The UK ALONE']
+};
+const L_EMO = { Meghan: ['PANICS', 'HUMILIATED', 'IN SHOCK', 'MELTDOWN', 'TRAPPED', 'FURIOUS'], Harry: ['DEVASTATED', 'IN TEARS', 'FURIOUS', 'IN SHOCK', 'BETRAYED', 'HUMILIATED'] };
+const L_THUMB = ['IT’S OVER', 'SHE LIED', 'HE KNEW', 'CAUGHT', 'NO WAY BACK', 'THE PROOF', 'SHE PICKED HIM', 'EXPOSED'];
+const L_PASSADO = ['What She Hid Before Harry', 'Her Secret Life In Toronto', 'The First Husband She Erased', 'The Yacht Years She Buried', 'Her Hidden Suits Scandal', 'The Wedding Secret She Kept From Harry'];
+const sorteio = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const embaralhar = (arr) => arr.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+function nucleoDe(t) {
+  let s = String(t || '').replace(/^["“][^"”]*["”]\s*/, '').split(/\s+[—–-]\s+/)[0].replace(/[!?.]+$/, '').trim();
+  const m = /\b(?:exposes|exposed|reveals|revealed|leaks|leaked|confirms|uncovers|reopens|investigates|discovers|proves|drops bombshell:?|finds)\s+(.+)$/i.exec(s)
+    || /\b(?:as|after|over|when)\s+(.+)$/i.exec(s) || /:\s*(.+)$/.exec(s);
+  s = (m ? m[1] : s).replace(/^(?:finally|just)\s+/i, '').trim();
+  return s.split(/\s+/).slice(0, 12).join(' ');
+}
+const nucleoRuim = (n) => !n || (n.replace(/[^A-Za-z]/g, '').length > 8 && n.replace(/[^A-Z]/g, '').length / n.replace(/[^A-Za-z]/g, '').length > 0.6) || /[!?]/.test(n) || /\b(expose|exposes|exposed|reveal|reveals|leak|leaks|investigat\w*)\b/i.test(n) || n.split(/\s+/).length < 3;
+function melhorNucleo(lista) { const ns = lista.filter(Boolean).map((i) => nucleoDe(i.titulo)); return ns.find((n) => !nucleoRuim(n)) || ns[0] || ''; }
+function encurtar(n, max) { const w = String(n).split(/\s+/); while (w.length > 3 && w.join(' ').length > max) w.pop(); return w.join(' ').replace(/\b(the|of|to|and|her|his|a|as|that|with|for|in|on)$/i, '').trim(); }
+function fontesDoCanal(canal) {
+  const cont = {};
+  tMedidos(canal).filter((i) => classeVideo(i) === 'bom').forEach((i) => { const f = temTermo(i.titulo, L_AUTORIDADES); if (f) cont[f] = (cont[f] || 0) + vw(i); });
+  const nomes = Object.entries(cont).sort((a, b) => b[1] - a[1]).map(([f]) => f.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/^Lady C$/i, 'Lady C'));
+  return [...new Set([...nomes, 'Lady C', 'Tom Bower', 'Piers Morgan'])].slice(0, 5);
+}
+function emocaoBoa(canal, pessoa, usadas) {
+  const desg = CH[canal] ? desgasteCanal(canal) : [];
+  const cans = new Set(desg.filter((d) => d.st === 'cansada' || d.st === 'olho').map((d) => d.w.toUpperCase()));
+  const fortes = desg.filter((d) => d.st === 'forte').map((d) => d.w.toUpperCase()).filter((w) => !['EXPOSES', 'REVEALS', 'LEAKS', 'CONFIRMS', 'DROPS', 'BOMBSHELL', 'REOPENS', 'DISCOVERS', 'INVESTIGATES', 'UNCOVERS'].includes(w));
+  const pool = [...fortes, ...embaralhar(L_EMO[pessoa] || L_EMO.Meghan)].filter((w) => !cans.has(w) && !usadas.has(w));
+  const e = pool[0] || sorteio(L_EMO[pessoa] || L_EMO.Meghan); usadas.add(e); return e;
+}
+const L_ORACAO = /^(meghan|harry|kate|william|charles|camilla|she|he|they|archie|lilibet)\s+(has|have|is|was|were|had|hid|lied|picked|never|secretly|knew|wants|used|faked|planned|bought|married|chose|tried|will|can)\b/i;
+function rotuloDe(n) { const nomes = /^(meghan|harry|kate|william|charles|camilla|archie|lilibet|lili|markle|prince|princess|king|queen|royal|her|his|she|he|the|has|had|is|was|zero|real|secret|that|who|what|why|to|of|and|after|before|with|from|she’s|he’s)$/i; const w = String(n).replace(/[“”"']/g, '').split(/\s+/).filter((x) => x.length > 2 && !nomes.test(x)); return (w.slice(0, 2).join(' ') || 'Hidden').replace(/\b\w/g, (c) => c.toUpperCase()); }
+const objeto = (n) => L_ORACAO.test(n) ? 'That ' + n : n;
+const sobre = (n) => L_ORACAO.test(n) ? 'Proving ' + n : 'About ' + n;
+function caber(fn) { for (const max of [70, 60, 50, 40, 32, 26]) { const t = fn(max); if (t.length <= 100) return t; } return fn(20).slice(0, 100); }
+function geradorLocal(p, qtd) {
+  const canal = p.canal; const usadas = new Set(); const fontes = embaralhar(fontesDoCanal(canal));
+  const tops = estruturasCanal(canal).filter((e) => e.top);
+  const base = p.ref || (p.tema && (p.tema.validados || []).slice().sort((a, b) => vw(b) - vw(a))[0]) || (p.tema && p.tema.last) || null;
+  const nicho = p.nicho || null;
+  let nuc = base ? (nucleoRuim(nucleoDe(base.titulo)) && p.tema ? melhorNucleo([base, ...(p.tema.validados || []).slice().sort((a, b) => vw(b) - vw(a)), ...(p.tema.list || [])]) : nucleoDe(base.titulo)) : nicho ? nucleoDe(nicho.titulo) : '';
+  const nucB = p.temaB ? nucleoDe(((p.temaB.validados || [])[0] || p.temaB.last || {}).titulo || p.temaB.nome) : '';
+  const pessoaDe = (n) => /\bmeghan\b/i.test(n) && !/\bharry\b/i.test(n) ? 'Harry' : 'Meghan';
+  const fonte = (k) => fontes[k % fontes.length];
+  const prova = () => sorteio(L_PROVAS);
+  const ev = base ? `Base: "${base.titulo}" (${fmtK(vw(base))} views${classeVideo(base) === 'bom' ? ', validado' : ''})` : nicho ? `Base: em alta no nicho, "${nicho.titulo}" (${nicho.canal}, ${fmtK(nicho.views)} views)` : 'Base: temas que mais validaram no canal';
+  const formaTxt = tops.length ? ` Forma que mais valida no ${canal}: ${tops[0].k} (mediana ${fmtK(tops[0].med)}).` : '';
+  const out = [];
+  const add = (tecnica, angulo, titulo, alternativa, gancho) => out.push({ tecnica, angulo, titulo, alternativa, thumb: sorteio(L_THUMB), cena: 'Rosto em choque de quem perde + foto da prova em destaque', gancho, porque: ev + '.' + formaTxt });
+  // sem base nenhuma (banco de testes): funde o que está quente no nicho com os temas que validaram
+  if (!nuc) {
+    const quentes = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal))).slice(0, 8);
+    const comBons = radar(canal).filter((t) => (t.validados || []).length); const vivos = comBons.filter((t) => t.st !== 'Saturado' && t.st !== 'Descansando'); const validos = (vivos.length ? vivos : comBons).slice(0, 5);
+    for (let k = 0; out.length < qtd + 3 && k < 18; k++) {
+      const q = quentes[k % Math.max(1, quentes.length)]; const t = validos[k % Math.max(1, validos.length)];
+      const t2 = validos.length > 1 ? validos[(k + 1) % validos.length] : null;
+      const nqBruto = q ? nucleoDe(q.titulo) : ''; const nq = q && !nucleoRuim(nqBruto) && !temTermo(nqBruto, L_AUTORIDADES) && nqBruto !== q.titulo.replace(/[!?.]+$/, '') ? nqBruto : t2 && k % 2 ? (melhorNucleo((t2.validados || []).slice().sort((a, b) => vw(b) - vw(a))) || t2.nome) : ''; const nt = t ? melhorNucleo((t.validados || []).slice().sort((a, b) => vw(b) - vw(a))) || t.nome : '';
+      const P = pessoaDe(nq + ' ' + nt); const E = emocaoBoa(canal, P, usadas); const C = sorteio(L_CONSEQ[P === 'Harry' ? 'Meghan' : 'Harry']);
+      if (canal === 'TCW' && k % 3 === 2) { const pas = sorteio(L_PASSADO); const t1 = `Meghan ${E} As ${fonte(k)} Exposes ${pas} — ${C}!`; const t1b = `${fonte(k + 1)} Drops BOMBSHELL: ${pas} — ${C}!`;
+        add('Passado da Meghan', `Passado dela (${pas}) misturado com ${t ? t.nome : 'o assunto quente'}`, t1.length <= 100 ? t1 : `Meghan ${E} As ${fonte(k)} Exposes ${pas}!`, t1b.length <= 100 ? t1b : `${fonte(k + 1)} Drops BOMBSHELL: ${pas}!`, `Abra com a revelação do passado (${pas}) e ligue ao que está em alta agora.`); continue; }
+      if ((!nq && !nt) || (nq && nt && similaridade(nq, nt).s >= 0.5)) continue;
+      const doNicho = !!(q && nq === nqBruto);
+      add('Fusão: nicho + validado', `Assunto quente${q ? ` (${q.canal})` : ''} + tema que validou${t ? ` (${t.nome})` : ''}`,
+        caber((m) => nq && nt ? `${P} ${E} As ${fonte(k)} Links ${encurtar(nq, Math.round(m / 2))} To ${encurtar(nt, Math.round(m / 2))}!` : `${P} ${E} As ${fonte(k)} Exposes ${objeto(encurtar(nq || nt, m))} — ${C}!`),
+        caber((m) => `${fonte(k + 1)} Drops BOMBSHELL: ${encurtar(nq || nt, m)} — ${C}!`), `Comece pelo assunto do momento${q ? ` (${encurtar(nq, 40)})` : ''} e vire para a revelação do tema que já validou no canal.`);
+      if (doNicho) out[out.length - 1].porque = `Em alta: "${q.titulo}" (${q.canal}, ${fmtK(q.views)} views)` + (t ? ` + tema validado ${t.nome} (${t.validados.length} bons).` : '.') + formaTxt;
+      else if (t2 && nq) out[out.length - 1].porque = `Fusão de dois temas que validaram: ${t.nome} (${t.validados.length} bons) + ${t2.nome} (${(t2.validados || []).length} bons).` + formaTxt;
+    }
+  } else {
+    const P = pessoaDe(nuc); const outro = P === 'Harry' ? 'Meghan' : 'Harry';
+    const tecs = {
+      voltar: ['Gancho novo: nova prova', 'Gancho novo: próximo capítulo', 'Gancho novo: quem descobre', 'Volta na forma que valida', 'Consequência agora'],
+      angulo: ['Escada (próxima consequência)', 'Nova prova', 'Troca de protagonista', 'Quem descobre', 'Linha do tempo'],
+      reformular: ['Rótulo novo', 'Nova prova', 'Escada (próxima consequência)', 'Troca de protagonista', 'Quem descobre'],
+      fusao: ['Fusão', 'Fusão pela prova', 'Fusão pela consequência', 'Fusão: quem descobre', 'Fusão: protagonista'],
+      teste: ['Teste do nicho na nossa forma', 'Nova prova', 'Consequência agora', 'Quem descobre', 'Troca de protagonista']
+    }[p.modo] || ['Nova prova', 'Escada (próxima consequência)', 'Troca de protagonista', 'Quem descobre', 'Consequência agora'];
+    tecs.concat(tecs).slice(0, qtd + 3).forEach((tec, k) => {
+      const E = emocaoBoa(canal, P, usadas); const E2 = emocaoBoa(canal, outro, usadas); const C = sorteio(L_CONSEQ[P === 'Harry' ? 'Meghan' : 'Harry']); const F = fonte(k); const pr = prova();
+      let t, alt, ang, gan;
+      if (/fus/i.test(tec) && nucB && /prova/i.test(tec)) { t = caber((m) => `${P} ${E} As ${F} Leaks ${pr} Tying ${encurtar(nuc, Math.round(m / 2))} To ${encurtar(nucB, Math.round(m / 2))}!`); alt = caber((m) => `${F} Drops BOMBSHELL: ${pr} Link ${encurtar(nuc, Math.round(m / 2))} To ${encurtar(nucB, Math.round(m / 2))}!`); ang = `A prova (${pr}) que liga ${p.tema ? p.tema.nome : 'o tema'} a ${p.temaB.nome}`; gan = `Abra com ${pr}.`; }
+      else if (/fus/i.test(tec) && nucB && /consequ/i.test(tec)) { t = caber((m) => `${C} After ${F} Links ${encurtar(nuc, Math.round(m / 2))} To ${encurtar(nucB, Math.round(m / 2))}!`); alt = caber((m) => `${P} ${E}: ${encurtar(nuc, Math.round(m / 2))} + ${encurtar(nucB, Math.round(m / 2))} — ${C}!`); ang = `As duas histórias levam à mesma consequência: ${C}`; gan = 'Comece pela consequência e mostre as duas pontas.'; }
+      else if (/fus/i.test(tec) && nucB && /descobre/i.test(tec)) { const F2 = fonte(k + 2); t = caber((m) => `${F2} FINALLY REVEALS ${objeto(encurtar(nuc, Math.round(m / 2)))} Was About ${encurtar(nucB, Math.round(m / 2))} All Along!`); alt = caber((m) => `${P} ${E} As ${F2} Connects ${encurtar(nuc, Math.round(m / 2))} And ${encurtar(nucB, Math.round(m / 2))}!`); ang = `${F2} revela que as duas histórias são uma só`; gan = `${F2} abre ligando as duas histórias.`; }
+      else if (/fus/i.test(tec) && nucB && /protagonista/i.test(tec)) { t = caber((m) => `${outro} ${E2} As ${F} Links ${encurtar(nuc, Math.round(m / 2))} To ${encurtar(nucB, Math.round(m / 2))}!`); alt = caber((m) => `${outro} ${E2} After Discovering ${encurtar(nuc, Math.round(m / 2))} Is Tied To ${encurtar(nucB, Math.round(m / 2))}!`); ang = `A fusão contada pela reação de ${outro}`; gan = `Abra na reação de ${outro}.`; }
+      else if (/fus/i.test(tec) && nucB) { t = caber((m) => `${P} ${E} As ${F} Links ${encurtar(nuc, Math.round(m / 2))} To ${encurtar(nucB, Math.round(m / 2))}!`); alt = caber((m) => `${F} Drops BOMBSHELL: ${encurtar(nuc, Math.round(m / 2))} Was About ${encurtar(nucB, Math.round(m / 2))} All Along!`); ang = `Junta ${p.tema ? p.tema.nome : 'o tema'} com ${p.temaB.nome}`; gan = 'Abra com a prova que liga as duas histórias.'; }
+      else if (/prova/i.test(tec)) { t = caber((m) => `${P} ${E} As ${F} Leaks ${pr} ${sobre(encurtar(nuc, m))}!`); alt = caber((m) => `${F} Drops BOMBSHELL: ${pr} Prove ${encurtar(nuc, m)} — ${C}!`); ang = `Mesma história, prova nova: ${pr}`; gan = `Mostre a prova (${pr}) nos primeiros segundos.`; }
+      else if (/escada|consequ|capítulo/i.test(tec)) { t = caber((m) => `${C} After ${F} Exposes ${objeto(encurtar(nuc, m))}!`); alt = caber((m) => `${P} ${E}: ${encurtar(nuc, m)} — ${C}!`); ang = `O próximo degrau depois do vídeo que validou: ${C}`; gan = 'Comece pela consequência e volte para explicar como chegou nela.'; }
+      else if (/protagonista/i.test(tec)) { t = caber((m) => `${outro} ${E2} As ${F} Reveals ${objeto(encurtar(nuc, m))}!`); alt = caber((m) => `${outro} ${E2} After Discovering ${objeto(encurtar(nuc, m))} — ${C}!`); ang = `A mesma história pela reação de ${outro}`; gan = `Abra na reação de ${outro} ao descobrir.`; }
+      else if (/quem descobre/i.test(tec)) { const F2 = fonte(k + 2); t = caber((m) => `${F2} FINALLY REVEALS ${objeto(encurtar(nuc, m))} — ${C}!`); alt = caber((m) => `${P} ${E} As ${F2} Confirms ${objeto(encurtar(nuc, m))}!`); ang = `Outra pessoa revela: ${F2}`; gan = `${F2} entra logo no começo com a revelação.`; }
+      else if (/rótulo/i.test(tec)) { t = caber((m) => `${P} ${E} As ${F} Exposes The “${rotuloDe(nuc)}” Scandal — ${C}!`); alt = caber((m) => `The “${rotuloDe(nuc)}” Files: ${F} Drops BOMBSHELL!`); ang = 'Mesma premissa com nome de escândalo novo'; gan = 'Apresente o escândalo pelo nome novo e prometa a prova.'; }
+      else if (/linha do tempo/i.test(tec)) { t = caber((m) => `${P} ${E} As ${F} Traces ${objeto(encurtar(nuc, m))} Back To The Wedding!`); alt = caber((m) => `${F} Exposes What Happened Before The Wedding: ${encurtar(nuc, m)}!`); ang = 'Liga a história a um momento passado conhecido (casamento)'; gan = 'Abra com uma imagem do casamento e a pergunta do que ninguém viu.'; }
+      else { t = caber((m) => `${P} ${E} As ${F} Exposes ${objeto(encurtar(nuc, m))} — ${C}!`); alt = caber((m) => `${F} Drops BOMBSHELL: ${encurtar(nuc, m)} — ${C}!`); ang = 'Mesma premissa que validou, na forma que mais rende, com consequência nova'; gan = `Abra com ${F} e a frase mais forte da revelação.`; }
+      add(tec, ang, t, alt, gan);
+    });
+  }
+  // nota de cada título, sem repetidos, melhores primeiro
+  const vistos = new Set();
+  return out.filter((i) => { const k = normT(i.titulo); if (vistos.has(k) || S.itens.some((x) => normT(x.titulo || '') === k)) return false; vistos.add(k); return true; })
+    .map((i) => ({ ...i, _n: (notaTitulo(i.titulo, canal) || { nota: 0 }).nota })).sort((a, b) => b._n - a._n).slice(0, qtd).map(({ _n, ...i }) => i);
+}
+
 async function gerarIA(p) {
+  const ps = await provedores();
+  if (p.provedor === 'local' || (!ps.length && p.provedor !== 'manual')) { const ideias = geradorLocal(p, p.qtd || 6); if (!ideias.length) throw new Error('Não achei base para montar títulos (falta vídeo validado ou assunto em alta).'); return { provedor: 'local', ideias }; }
   const top = S.itens.filter((i) => i.canal === p.canal && vw(i)).sort((a, b) => vw(b) - vw(a)).slice(0, 8).map(resumoVideo);
   const body = {
     modo: p.modo, provedor: p.provedor, quantidade: 5, canal: CH[p.canal].nome, instrucao: p.instrucao || '',
@@ -634,8 +833,7 @@ async function gerarIA(p) {
     topCanal: top,
     analise: analiseCanal(p.canal) + extrasIA(p) + regrasTituloIA(p.canal)
   };
-  const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body });
-  if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) { /* mantém a mensagem */ } throw new Error(m); }
+  const data = await iaPedir(body);
   if (!data || !Array.isArray(data.ideias)) throw new Error((data && data.erro) || 'A IA não respondeu.');
   return data;
 }
@@ -667,7 +865,7 @@ function abrirSlot(canal, dia, sug) {
 
   // provedor
   const selProv = h('select', { 'aria-label': 'IA', class: 'sel' }, h('option', { value: '' }, 'Carregando IAs…'));
-  provedores().then((ps) => { selProv.replaceChildren(...(ps.length ? ps.map((p) => h('option', { value: p.id }, p.nome)) : [h('option', { value: '' }, 'Nenhuma IA configurada')])); if (S.provPref && ps.some((p) => p.id === S.provPref)) selProv.value = S.provPref; });
+  provedores().then((ps) => { selProv.replaceChildren(h('option', { value: 'local' }, 'Gerador da Central (grátis)'), ...ps.map((p) => h('option', { value: p.id }, p.nome)), h('option', { value: 'manual' }, 'Copiar prompt para o chat')); if (S.provPref && ps.some((p) => p.id === S.provPref)) selProv.value = S.provPref; });
   selProv.addEventListener('change', () => { S.provPref = selProv.value; });
   const instrucao = h('textarea', { rows: 2, placeholder: 'Opcional: direção sua (ex.: quero a consequência no Harry, puxar o Thomas Markle, evitar DNA).', 'aria-label': 'Direção para a IA' });
   if (sug.alerta) instrucao.value = `Vídeo JÁ PUBLICADO com CTR baixo (${pctTxt(sug.ref.metricas.ctr)}). O conteúdo não muda: só título e texto de thumb novos, com clique mais forte, fiéis ao que o vídeo entrega.`;
@@ -686,7 +884,7 @@ function abrirSlot(canal, dia, sug) {
     try {
       const temaB = temas.find((t) => t.nome === selB.value) || null;
       const r = await gerarIA({ modo, tipo, provedor: selProv.value, canal, tema, temaB, nicho, ref, instrucao: instrucao.value.trim(), evento: sug.evento || null });
-      area.replaceChildren(h('span', { class: 'sub', style: 'font-weight:400' }, `${r.ideias.length} ideias · ${(S.provs || []).find((p) => p.id === r.provedor)?.nome || r.provedor}`),
+      area.replaceChildren(h('span', { class: 'sub', style: 'font-weight:400' }, `${r.ideias.length} ideias · ${(S.provs || []).find((p) => p.id === r.provedor)?.nome || (r.provedor === 'manual' ? 'chat, sem API' : r.provedor === 'local' ? 'Gerador da Central' : r.provedor)}`),
         ...r.ideias.map((s) => h('div', { class: 'vrow', style: 'cursor:default;gap:8px' },
           h('div', { class: 'row', style: 'gap:6px' }, s.tecnica ? chip('#F1F2F4', '#3B3F48', s.tecnica) : null, chipNota(s.titulo, canal, dia), h('span', { style: 'font-size:12px;color:var(--mute)' }, s.angulo)),
           h('b', { style: 'font-size:15px;line-height:1.35' }, s.titulo),
@@ -1018,7 +1216,7 @@ async function ideiasDosComentarios(canal, btn) {
   if (btn) { btn.disabled = true; btn.textContent = 'Lendo comentários…'; }
   try {
     const top = S.itens.filter((i) => i.canal === canal && vw(i)).sort((a, b) => vw(b) - vw(a)).slice(0, 8).map(resumoVideo);
-    const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { modo: 'comentarios', quantidade: 8, canal: CH[canal].nome, tema: '', topCanal: top, analise: analiseCanal(canal), comentarios: cs.map((c) => ({ video: c.it.titulo, likes: c.l, texto: c.t })) } });
+    const error = null; const data = await iaPedir({ modo: 'comentarios', quantidade: 8, canal: CH[canal].nome, tema: '', topCanal: top, analise: analiseCanal(canal), comentarios: cs.map((c) => ({ video: c.it.titulo, likes: c.l, texto: c.t })) });
     if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) { /* mantém */ } throw new Error(m); }
     let n = 0;
     for (const s of (data.ideias || [])) {
