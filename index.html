@@ -276,6 +276,7 @@ const FAIXA_PADRAO = { bom: 50000, ruim: 15000 };
 const faixa = (canal) => ({ ...FAIXA_PADRAO, ...((((S.config || {})[canal]) || {}).faixa || {}) });
 const REG_VAL = { get views() { return FAIXA_PADRAO.bom; } };
 function classeVideo(i) {
+  if (i.classeManual) return i.classeManual; /* a Livia marca quando um acidente (ex.: ficou não listado) estragou os números */
   const a = idadeDe(i.dataPost); if (a < 3 || !vw(i)) return null;
   const f = faixa(i.canal); const k = a >= 7 ? 1 : 0.6; const v = vw(i);
   return v >= f.bom * k ? 'bom' : v < f.ruim * k ? 'ruim' : 'mediano';
@@ -952,8 +953,9 @@ function notaVideo(it) {
   if (!pode('metricas') || !it.metricas || !vw(it)) return null;
   const c = classeVideo(it); const m = it.metricas;
   const extra = [fmtK(vw(it)) + ' views', m.ctr != null ? 'CTR ' + pctTxt(m.ctr) : null, m.ret != null ? pctTxt(m.ret) + ' assistido' : null].filter(Boolean).join(' · ');
-  if (!c) return h('span', { class: 'nota', style: 'color:var(--mute)' }, h('b', null, 'Aguardando 3 dias'), ' · ' + extra);
-  return h('span', { class: 'nota', style: 'color:' + cl(NOTA[c][1]) }, h('b', null, NOTA[c][0]), ' · ' + extra);
+  const inc = it.incidente ? h('span', { style: 'display:block;color:var(--mute)' }, '⚠ ' + it.incidente) : null;
+  if (!c) return h('span', { class: 'nota', style: 'color:var(--mute)' }, h('b', null, 'Aguardando 3 dias'), ' · ' + extra, inc);
+  return h('span', { class: 'nota', style: 'color:' + cl(NOTA[c][1]) }, h('b', null, NOTA[c][0] + (it.classeManual ? ' (marcado pela Livia)' : '')), ' · ' + extra, inc);
 }
 /* leitura automática: o que subiu, o que saturou, o que está na última chance */
 function leituraSemana() {
@@ -1911,6 +1913,9 @@ function editor(it, ondeFica) {
           h('div', { class: 'row', style: 'gap:8px' },
             ['views48', 'ctr', 'ret'].map((k, i) => h('label', { class: 'field', style: 'flex:1 1 80px' }, ['Views 48h', 'CTR %', 'Retenção %'][i], h('input', { type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: (it.metricas || {})[k] ?? '', 'data-m': k })))),
           h('button', { class: 'btn dark', onclick: (e) => { const m = {}; e.target.closest('section').querySelectorAll('[data-m]').forEach((inp) => { m[inp.dataset.m] = inp.value === '' ? null : +inp.value; }); registrarMetricas(it, m); reRender(); } }, 'Salvar e calcular nota'),
+          S.dono ? h('div', { class: 'row', style: 'gap:8px' },
+            h('label', { class: 'field', style: 'flex:1 1 140px' }, 'Classificação', h('select', { value: it.classeManual || '', onchange: (e) => salvar(it.id, { classeManual: e.target.value || null }) }, [['', 'Automática (pelas views)'], ['bom', 'Bom (marcar na mão)'], ['mediano', 'Mediano'], ['ruim', 'Ruim']].map(([v, t]) => h('option', { value: v }, t)))),
+            h('label', { class: 'field', style: 'flex:2 1 220px' }, 'Aconteceu algo? (ex.: ficou não listado)', h('input', { type: 'text', value: it.incidente || '', onchange: (e) => salvar(it.id, { incidente: e.target.value.trim() || null }) }))) : null,
           n ? h('span', { class: 'sub', style: 'color:' + cl(CLASSE[n.classe][2]) }, CLASSE[n.classe][0] + (n.x != null ? ' · ' + fmtX(n.x) + ' a mediana do canal' : ' · precisa de 3 vídeos com números no canal')) : null),
         painelThumbTeste(it),
         painelRetencao(it),
