@@ -154,7 +154,7 @@ async function sincronizar(canal: string, refresh: string) {
     const itemId = ex ? ex.id : "yt" + id;
     if (fin) finLinhas.push({ chave: "v:" + itemId, tipo: "video", canal, ref: itemId, dia, rev: fin.rev, rpm: fin.rpm, atualizado: new Date().toISOString() });
     if (ex) {
-      const d = { ...ex.data, metricas: nm, horaPost: (ex.data.horaPost as string) || hora, dataPost: (ex.data.dataPost as string) || dia } as Record<string, unknown>;
+      const d = { ...ex.data, metricas: nm, horaPost: hora, dataPost: dia /* a data do YouTube (já no horário de Brasília) é a verdade: corrige o dia que o CSV do Studio adianta */ } as Record<string, unknown>;
       if (d.fase === "producao" && ((d.etapa as number) || 0) < 6) d.etapa = 6;
       if (comentarios) { d.comentarios = comentarios; d.comentariosEm = new Date().toISOString(); }
       await admin.from("kgd_roteiros_itens").update({ data: d }).eq("id", ex.id); atual++;
