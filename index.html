@@ -2072,7 +2072,7 @@ async function aplicarImport() {
     let idFin = it && it.id;
     if (!it) { idFin = await criar({ fase: 'producao', etapa: 6, canal, titulo: v.titulo || 'Sem título', pessoa: CH[canal].rot, dataPost: v.pub || null, ytId: v.id || null, metricas: m, aprovacao: 'aprovado' }); novos++; }
     else {
-      const campos = { metricas: m }; if (v.id) campos.ytId = v.id; if (!it.dataPost && v.pub) campos.dataPost = v.pub; if (it.fase === 'producao' && (it.etapa || 0) < 6) campos.etapa = 6;
+      const campos = { metricas: m }; if (v.id) campos.ytId = v.id; if ((!it.dataPost || v.pubEditado) && v.pub) campos.dataPost = v.pub; if (it.fase === 'producao' && (it.etapa || 0) < 6) campos.etapa = 6;
       await salvar(it.id, campos);
       const nn = m.views48 ? nota({ ...it, metricas: m }) : null;
       if (nn && nn.classe === 'bom' && !it.remodelGerada) { await salvar(it.id, { remodelGerada: true }); await gerarRemodelagem(it); }
@@ -2159,7 +2159,7 @@ function painelImport() {
         h('thead', null, h('tr', null, ['Vídeo', 'Publicado', 'Views no período', 'Views 48h', 'CTR', 'Retenção', 'Vincular a'].map((t) => h('th', null, t)))),
         h('tbody', null, S.imp.vids.map((v) => h('tr', null,
           h('td', { style: 'font-weight:600;max-width:280px' }, v.titulo || v.id),
-          h('td', { style: 'white-space:nowrap' }, v.pub ? fmtDia(v.pub) : '—'),
+          h('td', { style: 'white-space:nowrap' }, h('input', { type: 'date', value: v.pub || '', 'aria-label': 'Data de publicação', title: 'O Studio às vezes põe o dia seguinte em vídeo postado tarde da noite. Corrija aqui se precisar.', style: 'height:34px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:13px', onchange: (e) => { v.pub = e.target.value || null; v.pubEditado = true; } })),
           h('td', { class: 'n' }, v.views != null ? fmtN(v.views) : '—'),
           h('td', { class: 'n' }, v.v48 != null ? (v.exato ? '' : '≈ ') + fmtN(v.v48) : '—'),
           h('td', { class: 'n' }, v.ctr != null ? String(v.ctr).replace('.', ',') + '%' : '—'),
