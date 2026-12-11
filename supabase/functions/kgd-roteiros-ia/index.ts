@@ -13,7 +13,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const PROV = {
   claude: { chave: 'ANTHROPIC_API_KEY', modelo: Deno.env.get('ANTHROPIC_MODEL') || 'claude-sonnet-5-5', nome: 'Claude' },
   gpt: { chave: 'OPENAI_API_KEY', modelo: Deno.env.get('OPENAI_MODEL') || 'gpt-5.1', nome: 'GPT' },
-  gemini: { chave: 'GEMINI_API_KEY', modelo: Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-pro', nome: 'Gemini' },
+  gemini: { chave: 'GEMINI_API_KEY', modelo: Deno.env.get('GEMINI_MODEL') || 'gemini-flash-latest', nome: 'Gemini' },
 } as const;
 type Prov = keyof typeof PROV;
 const disponiveis = () => (Object.keys(PROV) as Prov[]).filter((p) => !!Deno.env.get(PROV[p].chave));
@@ -86,10 +86,18 @@ async function chamar(p: Prov, prompt: string): Promise<string> {
     const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || `GPT ${r.status}`);
     return d.choices?.[0]?.message?.content || '';
   }
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': k, 'content-type': 'application/json' },
-    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json' } }) });
-  const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || `Gemini ${r.status}`);
-  return (d.candidates?.[0]?.content?.parts || []).map((x: any) => x.text || '').join('');
+  // plano gratuito: tenta o modelo escolhido e, se ele não estiver liberado ou estourar a cota, cai para os Flash gratuitos
+  const fila = [...new Set([modelo, 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'])];
+  let ultimo = '';
+  for (const m of fila) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': k, 'content-type': 'application/json' },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json' } }) });
+    const d = await r.json();
+    if (r.ok) return (d.candidates?.[0]?.content?.parts || []).map((x: any) => x.text || '').join('');
+    ultimo = d?.error?.message || `Gemini ${r.status}`;
+    if (![400, 403, 404, 429].includes(r.status)) break;
+  }
+  throw new Error(/quota|exhausted|rate/i.test(ultimo) ? 'A cota gratuita do Gemini acabou por hoje. Ela volta amanhã.' : ultimo);
 }
 
 function extrair(txt: string) {
