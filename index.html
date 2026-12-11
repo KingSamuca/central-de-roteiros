@@ -61,14 +61,10 @@ main{flex:999 1 560px;padding:32px clamp(16px,3vw,40px) 56px;display:flex;flex-d
 <div id="app">
 <nav id="nav">
 <div class="brand"><b>Central de Roteiros</b><span>4 canais · Livia + Vitória</span></div>
-<a data-p="semana">Semana</a>
-<a data-p="agenda">Agenda do mês</a>
-<a data-p="temas">Radar de temas</a>
-<a data-p="ideias">Ideias</a>
-<a data-p="roteiro">Roteiro e aprovação</a>
-<a data-p="metricas">Métricas</a>
-<a data-p="mensal">Mensal</a>
-<a data-p="equipe" hidden>Equipe e permissões</a>
+<a data-g="hoje">Hoje</a>
+<a data-g="agenda">Agenda</a>
+<a data-g="ideias">Ideias</a>
+<a data-g="numeros">Números</a>
 <div class="sec">Canais</div>
 <div class="ch"><span class="dot" style="background:#E64980"></span>The Daily Spill</div>
 <div class="ch"><span class="dot" style="background:#4DABF7"></span>The Crown Wire</div>
@@ -123,6 +119,15 @@ table.rel td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top
 input.mini{width:110px;height:30px;margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--field);color:var(--ink);font-size:13px}
 .stack{display:flex;flex-direction:column;gap:6px}
 .opt{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:10px}
+.subtabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin:-8px 0 -8px}
+.subtab{border:0;background:none;padding:10px 14px;font-size:14px;font-weight:600;color:var(--mute);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.subtab:hover{color:var(--ink)}.subtab.on{color:var(--ink);border-bottom-color:var(--ink)}
+.hoje{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start}
+.hcard{display:flex;flex-direction:column;gap:10px}
+.hcard h2{font-size:17px}
+.hlin{display:flex;gap:10px;align-items:center;font-size:14px;padding:8px 0;border-top:1px solid var(--line)}
+.hlin:first-of-type{border-top:0}
+.ok{color:light-dark(#24642F,#9BD3A8)}.at{color:light-dark(#8A4B00,#F3C37A)}.ru{color:light-dark(#A12626,#F0A3A3)}
 .com{display:flex;gap:10px;align-items:flex-start;font-size:13px;padding:8px 0;border-top:1px solid var(--line)}
 .eq{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)}
 .eq:last-child{border-bottom:0}
@@ -329,8 +334,8 @@ function voltarLista(canal, futuro) {
 }
 /* ---------- plano da semana: Funciona / Voltar / Teste ---------- */
 const SLOT = {
-  Funciona: { cor: TIPOS.Funciona, dica: 'Tema que funciona: muda o ângulo.' },
-  Voltar: { cor: ['#E6F4EA', '#24642F'], dica: 'Um vídeo validado que descansou 3+ semanas volta agora, com ângulo novo.' },
+  Funciona: { cor: ['#E6F4EA', '#24642F'], dica: 'Tema que funciona: muda o ângulo.' },
+  Voltar: { cor: ['#E7F0FB', '#1D4F91'], dica: 'Um vídeo validado que descansou 3+ semanas volta agora, com ângulo novo.' },
   Teste: { cor: TIPOS.Teste, dica: 'Teste: algo que está performando no nicho ou um tema novo seu.' }
 };
 const chipSlot = (t) => SLOT[t] ? chip(SLOT[t].cor[0], SLOT[t].cor[1], t === 'Voltar' ? 'Pronto pra voltar' : t) : null;
@@ -398,9 +403,8 @@ async function carregarFin() {
 }
 async function salvarFin(linha) { if (!pode('receita')) return; S.fin = { ...(S.fin || {}), [linha.chave]: linha }; const { error } = await sb.from('kgd_roteiros_financeiro').upsert({ ...linha, atualizado: new Date().toISOString() }); if (error) toast('Não salvou: ' + error.message); refresh(); }
 function aplicarPermissoesNav() {
-  const esconder = { metricas: !pode('metricas'), temas: !pode('estrategia'), agenda: !pode('estrategia'), mensal: !pode('metricas'), equipe: !S.admin };
-  document.querySelectorAll('nav a[data-p]').forEach((a) => { a.hidden = !!esconder[a.dataset.p]; });
-  if (esconder[S.page]) irPara('semana');
+  document.querySelectorAll('nav a[data-g]').forEach((a) => { a.hidden = !GRUPOS[a.dataset.g].some(([k]) => paginaPermitida(k)); });
+  if (!paginaPermitida(S.page)) irPara('hoje');
 }
 /* valor de um vídeo para o plano: views (igual para toda a equipe). Vídeo novo é corrigido pela idade. */
 function valor(i) {
@@ -830,10 +834,22 @@ async function gerarRemodelagem(it) {
 }
 
 /* ---------- navegação ---------- */
-const PAGES = ['semana', 'agenda', 'equipe', 'temas', 'ideias', 'roteiro', 'metricas', 'mensal'];
-function irPara(p) { S.page = PAGES.includes(p) ? p : 'semana'; if (location.hash !== '#' + S.page) history.replaceState(null, '', '#' + S.page); render(); window.scrollTo(0, 0); }
-document.getElementById('nav').addEventListener('click', (e) => { const a = e.target.closest('a[data-p]'); if (a) irPara(a.dataset.p); });
-window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if (PAGES.includes(p) && p !== S.page) irPara(p); });
+const PAGES = ['hoje', 'semana', 'agenda', 'roteiro', 'ideias', 'testes', 'garimpo', 'faceless', 'laboratorio', 'metricas', 'temas', 'relatorio', 'mensal', 'equipe'];
+/* 4 grupos no menu; cada grupo tem subabas. Cada tela responde uma pergunta. */
+const GRUPOS = {
+  hoje: [['hoje', 'Hoje']],
+  agenda: [['semana', 'Semana'], ['agenda', 'Mês'], ['roteiro', 'Roteiros e aprovação']],
+  ideias: [['ideias', 'Banco de ideias'], ['testes', 'Testes do dia'], ['garimpo', 'Comentários'], ['faceless', 'Faceless em alta'], ['laboratorio', 'Laboratório']],
+  numeros: [['metricas', 'Métricas'], ['temas', 'Radar de temas'], ['relatorio', 'Relatório e estratégia'], ['mensal', 'Mensal']],
+  equipe: [['equipe', 'Equipe e permissões']]
+};
+const grupoDe = (p) => Object.keys(GRUPOS).find((g) => GRUPOS[g].some(([k]) => k === p)) || 'hoje';
+function paginaPermitida(p) {
+  return !({ metricas: !pode('metricas'), mensal: !pode('metricas'), temas: !pode('estrategia'), agenda: !pode('estrategia'), relatorio: !(pode('estrategia') || pode('relatorio')), faceless: !pode('estrategia'), garimpo: !pode('comentarios'), equipe: !S.admin })[p];
+}
+function irPara(p) { if (GRUPOS[p] && !PAGES.includes(p)) p = (S.ultimaSub || {})[p] || GRUPOS[p].map(([k]) => k).find(paginaPermitida); S.page = PAGES.includes(p) && paginaPermitida(p) ? p : 'hoje'; S.ultimaSub = { ...(S.ultimaSub || {}), [grupoDe(S.page)]: S.page }; if (location.hash !== '#' + S.page) history.replaceState(null, '', '#' + S.page); render(); window.scrollTo(0, 0); }
+document.getElementById('nav').addEventListener('click', (e) => { const a = e.target.closest('a[data-g]'); if (a) irPara(a.dataset.g); });
+window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if ((PAGES.includes(p) || GRUPOS[p]) && p !== S.page) irPara(p); });
 
 function filtros(onPick, lista) {
   return h('div', { class: 'row' }, (lista || ['Todos', 'TDS', 'TCW', 'RC', 'PG']).map((f) => h('button', { class: 'pill' + (S.filtro === f ? ' on' : ''), onclick: () => { S.filtro = f; onPick ? onPick() : render(); } }, f)));
@@ -1150,6 +1166,73 @@ function pgEquipe() {
     h('span', { class: 'sub' }, 'Quem ainda não tem conta no KGD Cloud aparece aqui depois que o Samuel aprovar o cadastro. Por padrão a equipe vê métricas, estratégia e comentários, e não vê receita nem o relatório.')];
 }
 
+/* ---------- Hoje: só o que pede ação ---------- */
+function aberto(el) { if (el && el.tagName === 'DETAILS') el.open = true; return el; }
+const rotDia = (d) => d === hoje() ? 'Hoje' : d === addDias(hoje(), 1) ? 'Amanhã' : fmtDia(d);
+function tituloSlot(s) { return s.ideia ? s.ideia.titulo : s.ref ? s.ref.titulo : s.tema ? s.tema.nome : s.evento ? s.evento.nome : 'Teste do dia'; }
+function linhaHoje(meta, titulo, status, cls, onclick) {
+  return h('div', { class: 'hlin', style: 'flex-direction:column;align-items:stretch;gap:4px' + (onclick ? ';cursor:pointer' : ''), onclick },
+    h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, meta, status ? h('b', { class: cls, style: 'font-size:12px;margin-left:auto;white-space:nowrap' }, status) : null),
+    h('span', { style: 'font-size:14px;line-height:1.35' }, titulo));
+}
+function pgHoje() {
+  const hj = hoje(), am = addDias(hj, 1); const mapa = planoCompleto();
+  const prod = S.itens.filter((i) => i.fase === 'producao' || i.fase === 'validada');
+  const card = (titulo, sub, corpo, acao) => h('section', { class: 'panel hcard' }, h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, titulo), acao || null), sub ? h('span', { class: 'sub', style: 'font-weight:400' }, sub) : null, corpo);
+  // 1. posta hoje e amanhã
+  const post = [];
+  [hj, am].forEach((d) => CANAIS.forEach((c) => {
+    const its = prod.filter((i) => i.canal === c.id && i.dataPost === d);
+    if (its.length) its.forEach((i) => { const e = i.etapa || 0; post.push(linhaHoje([h('span', { class: 'sub' }, rotDia(d)), chipC(c.id)], i.titulo || 'Sem título', e >= 6 ? 'Postado' : e === 5 ? 'Pronto' : ETAPAS[e], e >= 5 ? 'ok' : 'at', () => abrir(i.id))); });
+    else if (!c.novo && mapa[c.id + '|' + d]) { const s = mapa[c.id + '|' + d]; post.push(linhaHoje([h('span', { class: 'sub' }, rotDia(d)), chipC(c.id), chipSlot(s.tipo)], tituloSlot(s), 'Não começou', 'ru', () => abrirSlot(c.id, d, s))); }
+  }));
+  // 2. teste do dia (próximo dia de teste com as 3 ideias)
+  const testes = [];
+  ['TDS', 'TCW'].forEach((cn) => {
+    const k = Object.keys(mapa).filter((k) => k.startsWith(cn + '|') && (mapa[k].opcoes || []).length && k.split('|')[1] >= hj).sort()[0];
+    if (!k) return; const s = mapa[k]; const d = k.split('|')[1];
+    testes.push(h('div', { class: 'hlin', style: 'flex-direction:column;align-items:stretch;gap:6px' }, h('div', { class: 'row', style: 'gap:8px' }, chipC(cn), h('b', null, rotDia(d)), h('button', { class: 'btn sm dark', style: 'margin-left:auto', onclick: () => abrirSlot(cn, d, s) }, 'Escolher 1 de 3')),
+      s.opcoes.map((i) => h('span', { style: 'font-size:13px' }, '• ' + i.titulo))));
+  });
+  // 3. aprovação
+  const revisao = prod.filter((i) => (i.etapa || 0) === 2);
+  const ideiasNovas = S.itens.filter((i) => i.fase === 'ideia' && !i.bancoTeste).length;
+  // 4. minha fila (equipe)
+  const minha = prod.filter((i) => (i.etapa || 0) < 5 && (i.pessoa === S.nome || (CH[i.canal] && (CH[i.canal].ed === S.nome || CH[i.canal].rot === S.nome)))).sort((a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9')).slice(0, 8);
+  // 5. meta da semana
+  const seg = segunda(0); const verRev = pode('receita');
+  const meta = pode('relatorio') ? CANAIS.filter((c) => !c.novo).map((c) => { const a = numerosSemana(c.id, seg); const mv = +(((S.config || {})[c.id]) || {}).metaViewsSemana || 0; const mr = verRev ? +((((S.fin || {})['meta:' + c.id] || {}).extra || {}).rev || 0) : 0; const r = (v) => a.passados < 7 ? v / a.passados * 7 : v;
+    return h('div', { class: 'hlin' }, chipC(c.id), h('span', { style: 'flex:1' }, fmtN(a.views) + ' views' + (verRev && a.rev != null ? ' · ' + brl(a.rev) : '')), mv ? h('b', { class: r(a.views) >= mv ? 'ok' : 'ru', style: 'font-size:12px' }, Math.round(r(a.views) / mv * 100) + '% da meta') : h('span', { class: 'sub' }, 'sem meta'), mr && a.rev != null ? h('b', { class: r(a.rev) >= mr ? 'ok' : 'ru', style: 'font-size:12px' }, ' · faturamento ' + Math.round(r(a.rev) / mr * 100) + '%') : null); }) : null;
+  const leit = leituraSemana().slice(0, 4);
+  const alerta = pode('metricas') ? painelAlertas() : null;
+  return [
+    cabecalho(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }), 'Hoje'),
+    alerta,
+    h('div', { class: 'hoje' },
+      card('Posta hoje e amanhã', 'O que está agendado e o que ainda não começou.', post.length ? post : h('span', { class: 'sub' }, 'Nada agendado para hoje e amanhã.'), h('button', { class: 'btn sm', onclick: () => irPara('semana') }, 'Ver semana')),
+      testes.length ? card('Teste do dia', 'Escolha 1 das 3 ideias: 2 mesclas novas e 1 do que já funcionou.', testes, h('button', { class: 'btn sm', onclick: () => irPara('testes') }, 'Ver todos')) : null,
+      S.dono ? card('Espera a sua aprovação', null, [revisao.length ? revisao.slice(0, 5).map((i) => linhaHoje([chipC(i.canal), h('span', { class: 'sub' }, i.pessoa || '')], i.titulo || 'Sem título', i.dataPost ? rotDia(i.dataPost) : '', 'at', () => abrir(i.id))) : h('span', { class: 'sub' }, 'Nenhum roteiro em revisão.'), h('span', { class: 'sub' }, `${ideiasNovas} ideias no banco esperando avaliação.`)], h('button', { class: 'btn sm', onclick: () => irPara('roteiro') }, 'Abrir')) : null,
+      !S.admin ? card('Minha fila', 'O que está com você, pela data de postagem.', minha.length ? minha.map((i) => linhaHoje([h('span', { class: 'sub' }, i.dataPost ? rotDia(i.dataPost) : '—'), chipC(i.canal)], i.titulo || 'Sem título', ETAPAS[i.etapa || 0], 'at', () => abrir(i.id))) : h('span', { class: 'sub' }, 'Nada pendente com você.')) : null,
+      meta ? card('Meta da semana', 'No ritmo dos dias que já passaram.', meta, h('button', { class: 'btn sm', onclick: () => irPara('relatorio') }, 'Relatório')) : null,
+      leit.length ? card('O que mudou nos temas', null, leit.map(([cn, cor, txt]) => h('div', { class: 'hlin' }, chipC(cn), h('span', { style: 'font-size:13px;color:' + cl(cor) }, txt))), h('button', { class: 'btn sm', onclick: () => irPara('temas') }, 'Radar')) : null)
+  ];
+}
+function pgTestes() {
+  const mapa = planoCompleto();
+  const ks = Object.keys(mapa).filter((k) => (mapa[k].opcoes || []).length && k.split('|')[1] >= hoje() && k.split('|')[1] <= addDias(hoje(), 14)).sort((a, b) => a.split('|')[1].localeCompare(b.split('|')[1]));
+  return [cabecalho('Cada dia de teste traz 3 ideias: 2 mesclas novas e 1 do que já funcionou no canal. Próximos 14 dias.', 'Testes do dia'),
+    !ks.length ? h('div', { class: 'empty' }, 'Nenhum dia de teste nos próximos 14 dias.') : h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:0' }, ks.map((k) => { const [cn, d] = k.split('|'); const s = mapa[k];
+      return h('div', { class: 'hlin', style: 'flex-direction:column;align-items:stretch;gap:6px;padding:12px 0' }, h('div', { class: 'row', style: 'gap:8px' }, chipC(cn), h('b', null, rotDia(d)), s.prov ? h('span', { class: 'sub' }, 'provável') : null, h('button', { class: 'btn sm dark', style: 'margin-left:auto', onclick: () => abrirSlot(cn, d, s) }, 'Abrir e escolher')),
+        s.opcoes.map((i) => h('span', { style: 'font-size:13px' }, (i.passado ? '★ ' : '• ') + i.titulo))); }))];
+}
+function pgRelatorio() {
+  const leit = leituraSemana();
+  return [cabecalho('Views e faturamento contra a meta, e a estratégia de cada canal.', 'Relatório e estratégia'),
+    aberto(painelRelatorio(segunda(0))),
+    leit.length ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:8px' }, h('h2', null, 'Leitura dos temas'), leit.map(([cn, cor, txt]) => h('div', { class: 'row', style: 'gap:8px;flex-wrap:nowrap' }, chipC(cn), h('span', { style: 'font-size:13px;color:' + cl(cor) }, txt)))) : null,
+    pode('estrategia') ? painelEstrategia() : null];
+}
+
 /* ---------- Semana ---------- */
 function pgSemana() {
   const seg = segunda(S.sem); const dias = [...Array(7)].map((_, i) => { const d = new Date(seg); d.setDate(d.getDate() + i); return iso(d); });
@@ -1211,17 +1294,11 @@ function pgSemana() {
       S.sem ? h('button', { class: 'btn', onclick: () => { S.sem = 0; render(); } }, 'Esta semana') : null,
       h('button', { class: 'btn', onclick: () => { S.sem++; render(); } }, 'Próxima ›'),
       h('button', { class: 'btn dark', onclick: () => irPara('ideias') }, '+ Puxar ideia validada')),
-    pode('metricas') ? painelAlertas() : null,
-    visao,
-    painelRelatorio(seg),
-    pode('estrategia') ? h('details', { class: 'panel fold' }, h('summary', null, h('h2', null, 'Estratégia do mês'), h('span', { class: 'sub' }, 'modo de cada canal, temas saturados, metas de vídeos, faixas de views' + (pode('receita') ? ', projeção de receita' : ''))), painelEstrategia()) : null,
     h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:14px' },
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', null, h('h2', null, 'Plano da semana'), h('span', { class: 'sub', style: 'font-weight:400' }, 'Montado e refeito sozinho pelas notas de cada vídeo. Clique num dia para gerar títulos ou trocar o que vai nele.')),
         h('div', { class: 'row', style: 'gap:6px' }, Object.keys(SLOT).map(chipSlot))),
-      leitura.length ? h('div', { class: 'leit' }, leitura.slice(0, 6).map(([cn, cor, txt]) => h('div', { class: 'row', style: 'gap:8px;flex-wrap:nowrap' }, chipC(cn), h('span', { style: 'font-size:13px;color:' + cl(cor) }, txt))), leitura.length > 6 ? h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer' }, `mais ${leitura.length - 6}`), leitura.slice(6).map(([cn, cor, txt]) => h('div', { class: 'row', style: 'gap:8px;flex-wrap:nowrap;margin-top:6px' }, chipC(cn), h('span', { style: 'font-size:13px;color:' + cl(cor) }, txt)))) : null) : null,
+      leitura.length ? h('details', { class: 'leit' }, h('summary', { style: 'cursor:pointer;font-size:13px;font-weight:600' }, `O que mudou nos temas (${leitura.length})`), leitura.slice(0, 6).map(([cn, cor, txt]) => h('div', { class: 'row', style: 'gap:8px;flex-wrap:nowrap' }, chipC(cn), h('span', { style: 'font-size:13px;color:' + cl(cor) }, txt))), leitura.length > 6 ? h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer' }, `mais ${leitura.length - 6}`), leitura.slice(6).map(([cn, cor, txt]) => h('div', { class: 'row', style: 'gap:8px;flex-wrap:nowrap;margin-top:6px' }, chipC(cn), h('span', { style: 'font-size:13px;color:' + cl(cor) }, txt)))) : null) : null,
       h('div', { class: 'scroll' }, plan)),
-    painelFaceless(),
-    painelGarimpo(),
     h('section', { style: 'display:flex;flex-direction:column;gap:12px' },
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', { style: 'font-size:18px' }, 'Kanban de produção'), filtros()),
       h('span', { class: 'sub', style: 'font-weight:400' }, 'Arraste os cartões entre as colunas ou use ‹ ›. Clique num cartão para abrir o roteiro.'),
@@ -1430,7 +1507,7 @@ function pgIdeias() {
           h('button', { class: 'btn sm', style: 'align-self:flex-start;border:none;background:none;padding:0;color:var(--mute)', onclick: () => abrir(it.id) }, 'Abrir e editar'));
       }));
   }));
-  return [cabecalho('Ideia bruta → aprovada pela Livia → validada (título + thumb + gancho) → semana', 'Ideias'), form, sugest, painelEditorial(), filtros(), quadro];
+  return [cabecalho('Ideia bruta → aprovada pela Livia → validada (título + thumb + gancho) → semana', 'Ideias'), form, sugest, filtros(), quadro];
 }
 
 /* ---------- Editor de roteiro (usado no Roteiro e na gaveta) ---------- */
@@ -1865,10 +1942,12 @@ let radarTimer;
 function refresh() { S._plano = null; clearTimeout(radarTimer); radarTimer = setTimeout(publicarRadar, 5000); if (editando()) { S.pend = true; return; } render(); }
 function render() {
   S.pend = false;
-  document.querySelectorAll('nav a[data-p]').forEach((a) => a.classList.toggle('on', a.dataset.p === S.page));
+  const g = grupoDe(S.page);
+  document.querySelectorAll('nav a[data-g]').forEach((a) => a.classList.toggle('on', a.dataset.g === g));
   if (!S.carregado) return;
-  const pg = { semana: pgSemana, agenda: pgAgenda, equipe: pgEquipe, temas: pgTemas, ideias: pgIdeias, roteiro: pgRoteiro, metricas: pgMetricas, mensal: pgMensal }[S.page];
-  const kids = [];
+  const pg = { hoje: pgHoje, semana: pgSemana, agenda: pgAgenda, equipe: pgEquipe, temas: pgTemas, ideias: pgIdeias, roteiro: pgRoteiro, metricas: pgMetricas, mensal: pgMensal, testes: pgTestes, garimpo: () => [cabecalho('O que o público fala nos nossos vídeos, nos concorrentes faceless e nas autoridades.', 'Comentários'), aberto(painelGarimpo())], faceless: () => [cabecalho('Canais parecidos com os nossos, explodindo agora.', 'Faceless em alta'), aberto(painelFaceless())], laboratorio: () => [cabecalho('Títulos salvos no Laboratório do Editorial (KGD Cloud).', 'Laboratório'), aberto(painelEditorial())], relatorio: pgRelatorio }[S.page];
+  const subs = GRUPOS[g].filter(([k]) => paginaPermitida(k));
+  const kids = subs.length > 1 ? [h('div', { class: 'subtabs', role: 'tablist' }, subs.map(([k, n]) => h('button', { class: 'subtab' + (k === S.page ? ' on' : ''), role: 'tab', 'aria-selected': k === S.page ? 'true' : 'false', onclick: () => irPara(k) }, n)))] : [];
   try { kids.push(...pg()); } catch (e) { kids.push(h('div', { class: 'banner' }, 'Algo deu errado nesta tela: ' + e.message)); }
   main.replaceChildren(...kids.filter((k) => k != null && k !== false));
   if (S.aberto) { const it = S.itens.find((i) => i.id === S.aberto); if (it && !sheet.contains(document.activeElement)) { const y = sheet.scrollTop; abrir(S.aberto); sheet.scrollTop = y; } }
@@ -1950,7 +2029,7 @@ async function iniciar() {
   document.getElementById('nav').style.display = '';
   const me = document.getElementById('me');
   const temaBtn = h('button', { class: 'btn sm', style: 'margin-top:8px;margin-right:6px;background:#22252B;border-color:#2E3138;color:#C9CCD4', onclick: () => { const atual = document.documentElement.dataset.theme || 'auto'; const prox = { auto: 'dark', dark: 'light', light: 'auto' }[atual]; aplicarTema(prox); temaBtn.textContent = rotuloTema(prox); } }, rotuloTema(document.documentElement.dataset.theme || 'auto'));
-  me.replaceChildren(h('div', null, 'Você: ' + S.nome + (S.dono ? ' (aprova roteiros)' : '')), h('div', null, temaBtn, h('button', { class: 'btn sm', style: 'margin-top:8px;background:#22252B;border-color:#2E3138;color:#C9CCD4', onclick: sair }, 'Sair')));
+  me.replaceChildren(h('div', null, 'Você: ' + S.nome + (S.dono ? ' (aprova roteiros)' : '')), h('div', null, temaBtn, S.admin ? h('button', { class: 'btn sm', title: 'Equipe e permissões', 'aria-label': 'Equipe e permissões', style: 'margin-top:8px;margin-right:6px;background:#22252B;border-color:#2E3138;color:#C9CCD4', onclick: () => irPara('equipe') }, '⚙ Equipe') : null, h('button', { class: 'btn sm', style: 'margin-top:8px;background:#22252B;border-color:#2E3138;color:#C9CCD4', onclick: sair }, 'Sair')));
   S.db = criarDb();
   main.replaceChildren(h('div', { class: 'empty' }, 'Carregando os dados da equipe…'));
   const fim = setTimeout(() => { if (!S.carregado) { S.carregado = true; render(); } }, 10000);
@@ -1965,7 +2044,7 @@ async function iniciar() {
 
 S.ytMsg = null;
 { const m = /^#metricas\?yt=(.*)$/.exec(location.hash); if (m) { const t = decodeURIComponent(m[1]); S.ytMsg = t.startsWith('ok:') ? `Canal ${t.split(':')[1]} conectado ao YouTube (${t.split(':').slice(2).join(':') || 'sem nome'}). Sincronizando…` : t; history.replaceState(null, '', '#metricas'); } }
-S.page = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'semana';
+S.page = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'hoje';
 if (!sb) main.replaceChildren(h('div', { class: 'banner' }, 'Não consegui carregar o sistema de login. Verifique a internet e recarregue a página.'));
 else iniciar();
 }
