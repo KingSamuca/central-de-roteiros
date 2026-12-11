@@ -277,8 +277,9 @@ const faixa = (canal) => ({ ...FAIXA_PADRAO, ...((((S.config || {})[canal]) || {
 const REG_VAL = { get views() { return FAIXA_PADRAO.bom; } };
 function classeVideo(i) {
   if (i.classeManual) return i.classeManual; /* a Livia marca quando um acidente (ex.: ficou não listado) estragou os números */
-  const a = idadeDe(i.dataPost); if (a < 3 || !vw(i)) return null;
-  const f = faixa(i.canal); const k = a >= 7 ? 1 : 0.6; const v = vw(i);
+  const a = idadeDe(i.dataPost); if (!vw(i) || a < 0) return null;
+  const f = faixa(i.canal);
+  if (a < 3) return vw(i) >= f.bom ? 'bom' : null; /* já passou do bom antes de 3 dias: não tem como piorar */ const k = a >= 7 ? 1 : 0.6; const v = vw(i);
   return v >= f.bom * k ? 'bom' : v < f.ruim * k ? 'ruim' : 'mediano';
 }
 function validado(i) { return classeVideo(i) === 'bom'; }
@@ -928,7 +929,8 @@ function pgAgenda() {
     const d = iso(x); const fora = !d.startsWith(mes); const dom = x.getDay() === 0;
     const linhas = fora ? [] : canais.map((c) => {
       const its = S.itens.filter((i) => i.canal === c.id && i.dataPost === d && (i.fase === 'producao' || i.fase === 'validada'));
-      if (its.length) return its.map((i) => h('div', { class: 'ag', onclick: () => abrir(i.id) }, chipC(c.id), h('span', null, (i.titulo || 'Sem título').slice(0, 46))));
+      if (its.length) return its.map((i) => { const k = d <= hoje() && pode('metricas') ? classeVideo(i) : null; const sem = d < hoje() && pode('metricas') && !vw(i);
+        return h('div', { class: 'ag', onclick: () => abrir(i.id) }, chipC(c.id), k ? h('b', { style: 'font-size:11px;color:' + cl(NOTA[k][1]) }, NOTA[k][0] + ' · ' + fmtK(vw(i))) : d <= hoje() && vw(i) && pode('metricas') ? h('b', { style: 'font-size:11px;color:var(--mute)' }, 'Aguardando · ' + fmtK(vw(i))) : sem ? h('b', { style: 'font-size:11px;color:var(--mute)' }, 'Sem números') : null, h('span', null, (i.titulo || 'Sem título').slice(0, 46))); });
       const s = mapa[c.id + '|' + d];
       if (s) return h('div', { class: 'ag' + (s.prov ? ' prov' : ''), title: (s.prov ? 'Provável (confirma 7 dias antes, conforme os resultados). ' : '') + (s.porque || ''), onclick: () => abrirSlot(c.id, d, s) }, chipC(c.id), chipSlot(s.tipo), s.evento ? chip('#FDF2E9', '#A84300', s.evento.nome) : null, h('span', null, (s.ideia ? s.ideia.titulo : s.vazio ? 'Gerar 3 ideias de teste' : s.ref ? s.ref.titulo : s.tema ? s.tema.nome : s.nicho ? s.nicho.titulo : s.evento ? s.evento.nome + ' no formato do canal' : '').slice(0, 40)));
       return null;
