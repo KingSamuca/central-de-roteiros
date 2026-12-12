@@ -1078,6 +1078,36 @@ function melhorHorario(canal) {
   return lst.length ? { melhor: lst[0], lista: lst } : { falta: 0 };
 }
 const brl = (n) => 'R$ ' + fmtN(Math.round(n || 0));
+/* cenários do mês pelo canal inteiro (views e receita diárias do YouTube): baixa, média e alta */
+function cenariosMes(canal, mes) {
+  const fin = S.fin || {}; const pre = 'd:' + canal + ':';
+  const todos = Object.keys(fin).filter((k) => k.startsWith(pre)).map((k) => fin[k]).filter((x) => x && x.dia).sort((a, b) => (a.dia < b.dia ? -1 : 1));
+  const doMes = todos.filter((x) => x.dia.startsWith(mes));
+  if (!doMes.length) return null;
+  const [ano, m] = mes.split('-').map(Number); const diasMes = new Date(ano, m, 0).getDate();
+  const views = doMes.reduce((a, x) => a + (+x.views || 0), 0); const comRev = doMes.filter((x) => x.rev != null); const rev = comRev.reduce((a, x) => a + (+x.rev || 0), 0);
+  const ult7 = todos.slice(-7); const ritmo7 = ult7.reduce((a, x) => a + (+x.views || 0), 0) / Math.max(1, ult7.length); const ritmoMes = views / doMes.length;
+  const u28 = todos.slice(-28).filter((x) => x.rev != null && +x.views); const rpm28 = u28.length ? u28.reduce((a, x) => a + +x.rev, 0) / u28.reduce((a, x) => a + +x.views, 0) * 1000 : null;
+  const rpmMes = comRev.length ? rev / comRev.reduce((a, x) => a + (+x.views || 0), 0) * 1000 : rpm28;
+  const rpm = rpmMes || rpm28 || 0; const restam = Math.max(0, diasMes - doMes.length);
+  const lo = Math.min(ritmo7, ritmoMes), hi = Math.max(ritmo7, ritmoMes);
+  const cen = (diario, r) => { const v = views + diario * restam; return { views: v, rev: rev + diario * restam * r / 1000, diario }; };
+  const mesBom = +(((S.config || {})[canal]) || {}).mesBom || 1000000;
+  return { ultimo: doMes[doMes.length - 1].dia, dias: doMes.length, diasMes, restam, views, rev, rpm, rpm28,
+    baixa: cen(lo * 0.85, Math.min(rpm, rpm28 || rpm) * 0.95), media: cen((ritmo7 + ritmoMes) / 2, rpm), alta: cen(hi * 1.2, Math.max(rpm, rpm28 || rpm)),
+    mesBom, revBom: mesBom * rpm / 1000, faltaDia: restam ? Math.max(0, (mesBom - views) / restam) : 0 };
+}
+function blocoCenarios(canal, mes) {
+  const c = cenariosMes(canal, mes); const verRev = pode('receita');
+  if (!c) return h('span', { style: 'font-size:13px;color:var(--mute)' }, 'Projeção do mês: conecte este canal ao YouTube (Números → Métricas). Ela usa as views e a receita do canal inteiro dia a dia, e não só dos vídeos novos.');
+  const lin = (nome, x, cor) => h('tr', null, h('td', null, h('b', { style: 'color:' + cl(cor) }, nome)), h('td', null, fmtK(x.views) + ' views'), h('td', { class: 'sub' }, `~${fmtK(x.diario)}/dia daqui pra frente`), verRev ? h('td', null, h('b', null, brl(x.rev))) : null);
+  return h('div', { class: 'stack', style: 'gap:6px;font-size:13px' },
+    h('span', null, h('b', null, 'Projeção do mês'), ` · até agora (${c.dias} de ${c.diasMes} dias, dados até ${fmtDia(c.ultimo)}): ${fmtK(c.views)} views` + (verRev ? ` e ${brl(c.rev)} · RPM ${brl(c.rpm).replace('R$ ', 'R$ ')}` : '')),
+    h('table', { class: 'rel', style: 'font-size:13px' }, lin('Baixa', c.baixa, '#C92A2A'), lin('Média', c.media, '#B26A00'), lin('Alta', c.alta, '#2B8A3E')),
+    h('span', { class: 'sub', style: 'font-weight:400' }, `Mês bom = ${fmtK(c.mesBom)} views` + (verRev ? ` ≈ ${brl(c.revBom)} no RPM atual` : '') + (c.restam ? ` · para chegar lá faltam ~${fmtK(c.faltaDia)} views por dia nos ${c.restam} dias que restam.` : '.')),
+    h('span', { class: 'sub', style: 'font-weight:400' }, 'Baixa = ritmo mais fraco entre a última semana e o mês, com 15% de folga · Média = entre os dois · Alta = o ritmo mais forte +20% (um vídeo estourando). O YouTube atrasa ~2 dias, por isso os dias que faltam incluem esses.'));
+}
+
 function painelEstrategia(mesFixo) {
   const mes = mesFixo || hoje().slice(0, 7);
   const inp = (val, lbl, onv, w) => h('input', { type: 'number', min: '0', value: val, 'aria-label': lbl, style: `width:${w || 72}px;height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--field);color:var(--ink);font-size:14px`, disabled: !S.admin, title: S.admin ? '' : 'Só a administradora muda', onchange: (e) => onv(+e.target.value) });
@@ -1093,10 +1123,11 @@ function painelEstrategia(mesFixo) {
         : 'Nenhum tema com vídeo bom nas últimas 3 semanas (ou os que tinham saturaram). Período de testes: voltas de vídeos bons que descansaram e testes do nicho, até o próximo vídeo bom.'),
       saturados.length ? h('span', { style: 'font-size:12px;color:light-dark(#A12626,#DBACAC)' }, 'Descansando por saturação: ' + saturados.map((t) => `${t.nome} (volta ${fmtDia(t.volta)})`).join(' · ')) : null,
       h('div', { class: 'row', style: 'gap:14px;font-size:13px' }, h('span', null, h('b', null, r.Funciona), ' remodelagens'), h('span', null, h('b', null, r.Voltar), ' voltas'), h('span', null, h('b', null, r.Teste), ' testes'), h('span', { style: 'color:var(--mute)' }, `${r.feitos} já no mês`)),
-      temDados && pode('receita') ? h('span', { style: 'font-size:13px' }, h('b', null, 'Projeção do mês ≈ ' + brl(proj)), ` (${brl(r.realizado)} já postado${r.semNumero ? `, ${r.semNumero} sem números` : ''} + ${brl(r.esperado)} planejado). Cada vídeo a mais ≈ ${brl(r.porVideo * 0.9)}. Estimativa pela receita dos vídeos parecidos.`) : null,
+      pode('relatorio') || pode('receita') ? blocoCenarios(c.id, mes) : null,
       h('span', { style: 'font-size:13px' }, hr.melhor ? `Melhor horário de postar: ${String(hr.melhor.hh).padStart(2, '0')}h–${String(hr.melhor.hh + 2).padStart(2, '0')}h (${fmtX(hr.melhor.x)} a mediana, ${hr.melhor.n} vídeos).` : hr.falta ? `Melhor horário: faltam ${hr.falta} vídeos com horário de postagem (sincronize o YouTube ou preencha no vídeo).` : 'Melhor horário: ainda sem 3 vídeos por faixa de horário.'),
       h('div', { class: 'row', style: 'gap:10px;font-size:13px' },
         h('label', { class: 'row', style: 'gap:6px' }, 'Vídeos por mês', inp(metaMes(c.id), 'Vídeos por mês', (v) => salvaCfg(c.id, { videosMes: Math.max(1, Math.min(62, v || META_PADRAO)) }), 64)),
+        h('label', { class: 'row', style: 'gap:6px' }, 'Mês bom (views)', inp(+(((S.config || {})[c.id]) || {}).mesBom || 1000000, 'Views de um mês bom', (v) => salvaCfg(c.id, { mesBom: v || 1000000 }), 110)),
         h('label', { class: 'row', style: 'gap:6px' }, 'Bom a partir de', inp(f.bom, 'Views para vídeo bom', (v) => salvaCfg(c.id, { faixa: { ...f, bom: v || FAIXA_PADRAO.bom } }), 90)),
         h('label', { class: 'row', style: 'gap:6px' }, 'Ruim abaixo de', inp(f.ruim, 'Views para vídeo ruim', (v) => salvaCfg(c.id, { faixa: { ...f, ruim: v || FAIXA_PADRAO.ruim } }), 90))));
   }));

@@ -71,7 +71,7 @@ const addD = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x
 function dur(iso: string) { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso || "") || []; return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0); }
 function spLocal(iso: string) { const d = new Date(new Date(iso).getTime() - 3 * 3600e3).toISOString(); return { dia: d.slice(0, 10), hora: d.slice(11, 16) }; }
 async function report(at: string, p: Record<string, string>) {
-  const q = new URLSearchParams({ ids: "channel==MINE", ...p });
+  const q = new URLSearchParams({ ids: "channel==MINE", currency: "BRL", ...p }); // receita em reais (sem isso a API devolve em dólar)
   return g("https://youtubeanalytics.googleapis.com/v2/reports?" + q, at);
 }
 const linhas = (r: { columnHeaders?: { name: string }[]; rows?: unknown[][] }) => {
