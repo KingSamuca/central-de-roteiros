@@ -101,7 +101,6 @@ async function sincronizar(canal: string, refresh: string) {
   // métricas por vídeo (tenta com CTR e receita; se a conta não liberar, tenta sem)
   const fim = hojeSP();
   const tentativas = [
-    "views,estimatedRevenue,averageViewPercentage,videoThumbnailImpressions,videoThumbnailImpressionsClickRate",
     "views,estimatedRevenue,averageViewPercentage",
     "views,averageViewPercentage",
   ];
@@ -110,11 +109,15 @@ async function sincronizar(canal: string, refresh: string) {
     try {
       const r = await report(at, { startDate: "2015-01-01", endDate: fim, metrics: m, dimensions: "video", filters: "video==" + ids.join(","), sort: "-views", maxResults: "200" });
       met = Object.fromEntries(linhas(r).map((l) => [l.video as string, l as Record<string, number>]));
-      if (m !== tentativas[0]) avisos.push(m.includes("Revenue") ? "CTR não veio pela API" : "Receita e CTR não vieram pela API (falta permissão de receita?)");
-      else avisos = [];
+      avisos = m !== tentativas[0] ? ["Receita não veio pela API (falta permissão de receita?)"] : [];
       break;
     } catch (e) { avisos = [String((e as Error).message)]; }
   }
+  try {
+    const r = await report(at, { startDate: addD(fim, -120), endDate: fim, metrics: "videoThumbnailImpressions,videoThumbnailImpressionsClickRate", dimensions: "video", filters: "video==" + ids.slice(0, 200).join(","), sort: "-videoThumbnailImpressions", maxResults: "200" });
+    for (const l of linhas(r)) { const id = l.video as string; met[id] = { ...(met[id] || {}), ...(l as Record<string, number>) }; }
+  } catch (_) { /* a API não entrega CTR por vídeo nessa conta: fica o CTR do CSV do Studio */ }
+  const KEY = Deno.env.get("YOUTUBE_API_KEY") || "";
   // itens existentes do canal
   const { data: itens } = await admin.from("kgd_roteiros_itens").select("id,data").eq("data->>canal", canal);
   const porYt: Record<string, { id: string; data: Record<string, unknown> }> = {};
@@ -144,9 +147,10 @@ async function sincronizar(canal: string, refresh: string) {
     // comentários mais curtidos dos vídeos recentes (perguntas e pedidos do público)
     let comentarios: any[] | null = null;
     const comVelho = !ex?.data?.comentariosEm || Date.now() - Date.parse(ex.data.comentariosEm as string) > 24 * 3600e3;
-    if (idade <= 21 && comVelho) {
+    if (idade <= 21 && comVelho && KEY) {
       try {
-        const c = await g(`https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&order=relevance&maxResults=100&textFormat=plainText&videoId=${id}`, at);
+        if (!KEY) throw new Error("sem chave");
+        const rc = await fetch(`https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&order=relevance&maxResults=100&textFormat=plainText&videoId=${id}&key=${KEY}`); const c = await rc.json(); if (!rc.ok) throw new Error(c?.error?.message || "comentários");
         comentarios = (c.items || []).map((x: any) => ({ t: String(x.snippet.topLevelComment.snippet.textDisplay || '').slice(0, 400), l: +x.snippet.topLevelComment.snippet.likeCount || 0, r: +x.snippet.totalReplyCount || 0 }))
           .sort((a: any, b: any) => (b.l + b.r * 2) - (a.l + a.r * 2)).slice(0, 40);
       } catch (_) { /* comentários desativados */ }
@@ -177,12 +181,8 @@ async function sincronizar(canal: string, refresh: string) {
 // Usa YOUTUBE_API_KEY (chave simples do Google, só leitura de dados públicos) ou, se não houver, o acesso de um canal conectado.
 async function garimparComentarios() {
   const KEY = Deno.env.get("YOUTUBE_API_KEY") || "";
-  let at = "";
-  if (!KEY) {
-    const { data } = await admin.from("kgd_roteiros_youtube").select("refresh_token").limit(1);
-    if (!data || !data.length) throw new Error("Falta YOUTUBE_API_KEY nos segredos do Supabase (ou um canal conectado).");
-    at = await token(data[0].refresh_token);
-  }
+  const at = "";
+  if (!KEY) throw new Error("Falta a chave YOUTUBE_API_KEY nos segredos do Supabase (comentários públicos só vêm com ela).");
   const pegar = async (url: string) => {
     const r = await fetch(url + (KEY ? "&key=" + KEY : ""), { headers: at ? { Authorization: "Bearer " + at } : {} });
     const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || "Erro " + r.status); return j;
@@ -247,7 +247,7 @@ Deno.serve(async (req) => {
   }
   if (acao === "status") {
     const { data } = await admin.from("kgd_roteiros_youtube").select("canal,channel_title,ultimo_sync,erro,conectado_em");
-    return json({ configurado, comentarios: !!Deno.env.get("YOUTUBE_API_KEY") || (data || []).length > 0, canais: data || [] });
+    return json({ configurado, comentarios: !!Deno.env.get("YOUTUBE_API_KEY"), canais: data || [] });
   }
   if (!configurado) return json({ erro: "Falta configurar GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nos segredos do Supabase." }, 400);
   if (acao === "conectar") {
