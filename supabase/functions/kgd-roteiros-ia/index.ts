@@ -122,6 +122,18 @@ Deno.serve(async (req) => {
 
   let b: any; try { b = await req.json(); } catch { return json({ erro: 'Pedido inválido.' }, 400); }
   if (b?.acao === 'provedores') return json({ provedores: disponiveis().map((p) => ({ id: p, nome: PROV[p].nome })) });
+  if (b?.acao === 'doc') {
+    // Só Google Docs: baixa o texto pelo export público (o doc precisa estar como "qualquer pessoa com o link pode ver").
+    const m = String(b.url || '').match(/^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{20,})/);
+    if (!m) return json({ erro: 'Cole um link de Google Docs (docs.google.com/document/d/…).' }, 400);
+    try {
+      const r = await fetch(`https://docs.google.com/document/d/${m[1]}/export?format=txt`, { redirect: 'follow' });
+      const tipo = r.headers.get('content-type') || '';
+      if (!r.ok || !tipo.startsWith('text/plain')) return json({ erro: 'Não consegui abrir o doc. No Google Docs: Compartilhar → Acesso geral → "Qualquer pessoa com o link" (Leitor) e tente de novo.' }, 403);
+      const texto = (await r.text()).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 200000);
+      return json({ texto });
+    } catch { return json({ erro: 'O Google não respondeu agora. Tente de novo em instantes.' }, 502); }
+  }
 
   const lista = disponiveis();
   if (!lista.length) return json({ erro: 'Nenhuma chave de IA configurada no Supabase (ANTHROPIC_API_KEY, OPENAI_API_KEY ou GEMINI_API_KEY).' }, 503);

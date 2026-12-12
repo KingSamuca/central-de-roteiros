@@ -735,6 +735,13 @@ async function iaPedir(body) {
   if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) { /* mantém a mensagem */ } throw new Error(m); }
   return data;
 }
+async function lerDoc(url) {
+  const u = String(url || '').trim(); if (!/^https:\/\/docs\.google\.com\/document\//.test(u)) throw new Error('Cole o link do Google Docs (docs.google.com/document/…).');
+  const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'doc', url: u } });
+  if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) { /* mantém */ } throw new Error(m); }
+  if (!data || !data.texto) throw new Error('O doc está vazio.');
+  return data.texto;
+}
 /* ---------- Gerador da Central (grátis, sem API): monta títulos a partir dos títulos que validaram, das formas que mais rendem e das palavras que não estão cansadas ---------- */
 const L_AUTORIDADES = ['lady c', 'tom bower', 'piers morgan', 'dan wootton', 'neil sean', 'paula froelich', 'mark dolan', 'angela levin', 'richard eden', 'kinsey schofield', 'andrew lownie', 'valentine low', 'omid scobie', 'thomas markle', 'samantha markle'];
 const L_PROVAS = ['Secret Texts', 'Secret Photos', 'A Hidden Contract', 'Her Private Diary', 'A Secret Recording', 'Old Emails', 'The Missing Video', 'A Sealed Letter'];
@@ -932,7 +939,7 @@ function painelMeuTitulo(canal, dia, ctx) {
   const pinta = () => { const v = tit.value.trim(); cont.textContent = `${v.length}/100`; cont.style.color = v.length > 100 ? '#C92A2A' : ''; nota.replaceChildren(v ? painelNotaTitulo(v, canal, dia) : ''); };
   tit.addEventListener('input', () => { clearTimeout(tit._t); tit._t = setTimeout(pinta, 250); });
   const thumb = h('input', { type: 'text', placeholder: 'Texto da thumb (2 a 4 palavras, ex.: DIVORCE LEAKED!)', 'aria-label': 'Texto da thumb' });
-  const link = h('input', { type: 'url', placeholder: 'Link do doc (Google Docs), opcional', 'aria-label': 'Link do doc' });
+  const link = h('input', { type: 'url', placeholder: 'Link do Google Docs do roteiro (opcional)', 'aria-label': 'Link do doc' });
   let roteiro = ''; let arqNome = '';
   const info = h('span', { class: 'sub', style: 'font-size:13px;font-weight:400' }, 'Nenhum roteiro anexado.');
   const arq = h('input', { type: 'file', accept: '.docx,.txt,.md', style: 'display:none', onchange: async (e) => {
@@ -963,7 +970,7 @@ function painelMeuTitulo(canal, dia, ctx) {
     h('details', { open: true }, h('summary', { class: 'sub', style: 'cursor:pointer;font-size:12px' }, 'Nota do título'), nota), vars,
     h('div', { class: 'field' }, thumb),
     h('div', { class: 'row', style: 'gap:8px;align-items:center' }, h('button', { class: 'btn sm', onclick: () => arq.click() }, 'Anexar roteiro (.docx ou .txt)'), arq, info),
-    h('div', { class: 'field' }, link),
+    h('div', { class: 'row', style: 'gap:8px;align-items:center' }, h('div', { class: 'field', style: 'flex:1 1 260px' }, link), (() => { const bt = h('button', { class: 'btn sm', onclick: async () => { bt.disabled = true; bt.textContent = 'Puxando…'; try { roteiro = await lerDoc(link.value); arqNome = 'Google Docs'; const w = palavras(roteiro); info.replaceChildren(h('b', null, 'Google Docs'), ` · ${w} palavras · ≈ ${(w / 150).toFixed(1).replace('.', ',')} min · começa com: "${roteiro.slice(0, 90)}…"`); } catch (er) { toast(er.message); } bt.disabled = false; bt.textContent = 'Puxar roteiro do doc'; } }, 'Puxar roteiro do doc'); return bt; })()),
     h('div', null, colocar));
 }
 function abrirSlot(canal, dia, sug) {
@@ -2245,7 +2252,7 @@ function editor(it, ondeFica) {
         h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px' }, h('h2', null, 'Briefing'),
           campoTitulo(it), campo('Conceito da thumb', 'thumb', 'area'), campo('Gancho (primeiros 15 s)', 'gancho', 'area'),
           campo('Tema', 'subnicho', 'text', { list: 'subs-ed' }), campo('Ângulo (o que é novo neste vídeo)', 'angulo'), h('datalist', { id: 'subs-ed' }, [...new Set(S.itens.map((i) => (i.subnicho || '').trim()).filter(Boolean))].map((s) => h('option', { value: s }))),
-          campo('Vídeo de referência', 'referencia', 'url'), campo('Link do doc do roteiro', 'doc', 'url', { placeholder: 'https://docs.google.com/…' }), it.doc ? h('a', { href: it.doc, target: '_blank', rel: 'noopener', style: 'font-size:13px;color:light-dark(#1864AB,#A7C4DF)' }, 'Abrir o doc') : null, campo('Fontes', 'fontes', 'area'),
+          campo('Vídeo de referência', 'referencia', 'url'),  campo('Fontes', 'fontes', 'area'),
           h('div', { class: 'row', style: 'gap:10px' },
             h('label', { class: 'field', style: 'flex:1 1 120px' }, 'Canal', h('select', { value: it.canal, onchange: up('canal') }, CANAIS.map((c) => h('option', { value: c.id }, c.id)))),
             h('label', { class: 'field', style: 'flex:1 1 140px' }, 'Tipo', h('select', { value: it.tipo || 'Teste', onchange: up('tipo') }, Object.keys(TIPOS).map((t) => h('option', { value: t }, t))))),
@@ -2260,7 +2267,10 @@ function editor(it, ondeFica) {
       h('div', { class: 'c' },
         h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' },
           h('div', { class: 'row', style: 'justify-content:space-between' }, h('label', { for: 'roteiro-' + it.id, style: 'font-weight:700;font-family:Space Grotesk,sans-serif;font-size:17px' }, 'Roteiro'), h('div', { class: 'row', style: 'gap:8px' }, cont, (() => { const f = h('input', { type: 'file', accept: '.docx,.txt,.md', style: 'display:none', onchange: async (e) => { const a = e.target.files[0]; e.target.value = ''; if (!a) return; try { const t = await lerRoteiroArquivo(a); const antes = texto.value.trim(); texto.value = t; atualizaCont(t); const campos = { roteiro: t, roteiroArquivo: a.name, ...(antes ? { roteiroAnterior: antes } : {}) }; if ((it.etapa || 0) < 1 && it.fase === 'producao') campos.etapa = 1; salvar(it.id, campos); toast('Roteiro anexado: ' + a.name); } catch (er) { toast(er.message); } } }); return [f, h('button', { class: 'btn sm', onclick: () => f.click() }, 'Anexar .docx')]; })())),
-          it.roteiroArquivo ? h('span', { class: 'sub', style: 'font-size:12px;font-weight:400' }, 'Arquivo anexado: ' + it.roteiroArquivo) : null,
+          (() => { const inp = h('input', { type: 'url', value: it.doc || '', placeholder: 'Cole o link do Google Docs do roteiro', 'aria-label': 'Link do doc do roteiro', style: 'flex:1 1 260px', onchange: (e) => salvar(it.id, { doc: e.target.value.trim() }) });
+            const bt = h('button', { class: 'btn sm dark', onclick: async () => { const u = inp.value.trim(); bt.disabled = true; bt.textContent = 'Puxando…'; try { const t = await lerDoc(u); const antes = texto.value.trim(); texto.value = t; atualizaCont(t); const campos = { roteiro: t, doc: u, roteiroArquivo: 'Google Docs', ...(antes && antes !== t ? { roteiroAnterior: antes } : {}) }; if ((it.etapa || 0) < 1 && it.fase === 'producao') campos.etapa = 1; await salvar(it.id, campos); toast('Roteiro puxado do doc.'); } catch (er) { toast(er.message); } bt.disabled = false; bt.textContent = 'Puxar roteiro do doc'; } }, 'Puxar roteiro do doc');
+            return h('div', { class: 'row', style: 'gap:8px;align-items:center' }, inp, bt, it.doc ? h('a', { href: it.doc, target: '_blank', rel: 'noopener', style: 'font-size:13px;color:light-dark(#1864AB,#A7C4DF)' }, 'Abrir o doc') : null); })(),
+          h('span', { class: 'sub', style: 'font-size:12px;font-weight:400' }, 'O doc precisa estar em Compartilhar → "Qualquer pessoa com o link" (Leitor). Se mudar o doc depois, clique em Puxar de novo.' + (it.roteiroArquivo ? ' · Último anexo: ' + it.roteiroArquivo : '')),
           h('div', { class: 'field' }, texto),
           h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Salva sozinho enquanto você escreve.'))),
       h('div', { class: 'l' },
