@@ -884,6 +884,88 @@ async function gerarIA(p) {
   return data;
 }
 
+/* ---------- Já tenho o título: ajeitar no método (autoridade + segredo + reação) e anexar o roteiro ---------- */
+async function lerRoteiroArquivo(f) {
+  const nome = (f.name || '').toLowerCase();
+  if (nome.endsWith('.docx')) {
+    const zip = await JSZip.loadAsync(f); const xml = await zip.file('word/document.xml').async('string');
+    const d = new DOMParser().parseFromString(xml, 'application/xml'); const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    return [...d.getElementsByTagNameNS(W, 'p')].map((p) => [...p.getElementsByTagNameNS(W, '*')].map((n) => n.localName === 't' ? n.textContent : n.localName === 'tab' ? '\t' : n.localName === 'br' ? '\n' : '').join('')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  if (nome.endsWith('.txt') || nome.endsWith('.md') || (f.type || '').startsWith('text/')) return (await f.text()).trim();
+  throw new Error('Esse formato não dá para ler. Use .docx (Word ou Google Docs → Fazer download → .docx) ou .txt.');
+}
+const AUT_RE = /^(lady c|tom bower|piers morgan|dan wootton|neil sean|angela levin|richard eden|kinsey schofield|andrew lownie|thomas markle(?: jr\.?)?|samantha markle|palace insiders?)\b/i;
+const HEDGES = /\b(allegedly|reportedly|rumou?red|rumou?rs?|might|may have|could be|possibly|supposedly)\s*/gi;
+const CAIXA = ['bombshell', 'exposes', 'exposed', 'reveals', 'revealed', 'leaks', 'leaked', 'reopens', 'panics', 'trapped', 'divorce', 'stunned', 'devastated', 'humiliated', 'finally', 'cuts', 'over', 'banned', 'dna', 'meltdown', 'erupts', 'confirms', 'destroys'];
+function nucleoMeu(t) {
+  let s = String(t || '').replace(HEDGES, '').replace(/\s+/g, ' ').trim().replace(/[!?.]+$/, '');
+  s = s.replace(/\s+[—–-]\s+[^—–-]{3,40}$/, (m) => /harry|meghan|it'?s over|ties|divorce|walks|loses|bans/i.test(m) ? '' : m);
+  let aut = null; const am = s.match(/\bas\s+((?:lady c|tom bower|piers morgan|[a-z]+ [a-z]+))\s+(finally\s+)?(reveals|exposes|leaks|reopens|confirms|drops)\s+/i);
+  if (am && /^(meghan|harry)\s+[A-Z]{3,}/.test(s)) { aut = am[1]; s = s.slice(am.index + am[0].length); }
+  const m = s.match(AUT_RE);
+  if (m) { aut = m[1]; s = s.slice(m[0].length).replace(/^\s*(finally\s+)?(drops\s+(a\s+)?bombshell\s*:?|exposes|reveals|leaks|reopens|confirms|breaks\s+(her|his)\s+silence\s*:?|says|claims)\s*/i, ''); }
+  s = s.replace(/\s+exposed$/i, '').trim();
+  return { aut, nucleo: s.charAt(0).toUpperCase() + s.slice(1) };
+}
+function caixaAlta(t) { return t.replace(/\b[\w’']+\b/g, (w) => CAIXA.includes(w.toLowerCase()) && w.length > 2 ? w.toUpperCase() : w); }
+function ajeitarTitulo(t, canal) {
+  const { aut, nucleo } = nucleoMeu(t); if (!nucleo || nucleo.length < 8) return [];
+  const autores = [...new Set([aut ? aut.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/^Lady c$/i, 'Lady C') : null, 'Lady C', 'Tom Bower'].filter(Boolean))];
+  const temMeghan = /meghan/i.test(nucleo); const R = temMeghan ? ['Meghan PANICS', 'Meghan TRAPPED'] : ['Harry STUNNED', 'Meghan PANICS'];
+  const C = /divorc|billion|replace|split/i.test(nucleo) ? 'Harry FILES FOR DIVORCE' : /dna|birth|archie|lilibet|nurse|hospital/i.test(nucleo) ? 'The Palace PANICS' : 'Harry CUTS ALL TIES';
+  const n = nucleo; const A = autores[0]; const B = autores[1] || 'Tom Bower';
+  const cand = [
+    [`${A} Drops BOMBSHELL: ${n} EXPOSED!`, 'Autoridade na frente + BOMBSHELL'],
+    [`${A} FINALLY EXPOSES ${n}!`, 'Autoridade expõe (mais curto e direto)'],
+    [`${R[0]} As ${A} Reveals ${n}!`, 'Emoção na frente (par do teste A/B)'],
+    [`${A} FINALLY REVEALS ${n} — ${C}!`, 'Com consequência pesada no fim'],
+    [`${R[1]} As ${B} Exposes ${n}!`, 'Emoção + outra autoridade'],
+    [`${B} Drops BOMBSHELL: ${n} EXPOSED!`, 'Mesma forma com ' + B]
+  ].map(([x, why]) => [caixaAlta(x).replace(/\s+/g, ' '), why]).filter(([x]) => x.length <= 100 && normT(x) !== normT(t));
+  const vistos = new Set(); return cand.filter(([x]) => !vistos.has(x) && vistos.add(x)).map(([titulo, porque]) => ({ titulo, porque, nota: (notaTitulo(titulo, canal) || { nota: 0 }).nota }));
+}
+function painelMeuTitulo(canal, dia, ctx) {
+  const tit = h('input', { type: 'text', placeholder: 'Cole aqui o título que você escolheu', 'aria-label': 'Meu título', style: 'font-size:16px' });
+  const cont = h('span', { class: 'sub', style: 'font-size:12px' }, '0/100');
+  const nota = h('div'); const vars = h('div', { class: 'stack', style: 'gap:8px' });
+  const pinta = () => { const v = tit.value.trim(); cont.textContent = `${v.length}/100`; cont.style.color = v.length > 100 ? '#C92A2A' : ''; nota.replaceChildren(v ? painelNotaTitulo(v, canal, dia) : ''); };
+  tit.addEventListener('input', () => { clearTimeout(tit._t); tit._t = setTimeout(pinta, 250); });
+  const thumb = h('input', { type: 'text', placeholder: 'Texto da thumb (2 a 4 palavras, ex.: DIVORCE LEAKED!)', 'aria-label': 'Texto da thumb' });
+  const link = h('input', { type: 'url', placeholder: 'Link do doc (Google Docs), opcional', 'aria-label': 'Link do doc' });
+  let roteiro = ''; let arqNome = '';
+  const info = h('span', { class: 'sub', style: 'font-size:13px;font-weight:400' }, 'Nenhum roteiro anexado.');
+  const arq = h('input', { type: 'file', accept: '.docx,.txt,.md', style: 'display:none', onchange: async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { roteiro = await lerRoteiroArquivo(f); arqNome = f.name; const w = palavras(roteiro); info.replaceChildren(h('b', null, f.name), ` · ${w} palavras · ≈ ${(w / 150).toFixed(1).replace('.', ',')} min · começa com: "${roteiro.slice(0, 90)}…"`); }
+    catch (er) { toast(er.message || 'Não consegui ler o arquivo.'); }
+    e.target.value = '';
+  } });
+  const ajeitar = h('button', { class: 'btn sm', onclick: () => {
+    const v = tit.value.trim(); if (!v) return toast('Cole o título primeiro.');
+    const l = ajeitarTitulo(v, canal);
+    vars.replaceChildren(...(l.length ? [h('span', { class: 'sub', style: 'font-size:12px' }, 'Mesmo segredo do seu título, nas formas que validam. Clique para usar:')].concat(l.map((x) => h('div', { class: 'vrow', style: 'cursor:default;gap:6px' },
+      h('div', { class: 'row', style: 'gap:6px' }, chipNota(x.titulo, canal, dia), h('span', { style: 'font-size:12px;color:var(--mute)' }, x.porque)),
+      h('b', { style: 'font-size:15px;line-height:1.35' }, x.titulo),
+      h('div', null, h('button', { class: 'btn sm', onclick: () => { tit.value = x.titulo; pinta(); } }, 'Usar este'))))) : [h('span', { class: 'sub' }, 'Não achei o segredo do título para remontar. Ajuste à mão pela nota acima.')]));
+  } }, 'Ajeitar no formato que valida');
+  const colocar = h('button', { class: 'btn dark', onclick: async () => {
+    const v = tit.value.trim(); if (!v) return toast('Cole o título primeiro.');
+    if (v.length > 100) return toast('O YouTube aceita até 100 caracteres. Encurte o título.');
+    const { tipo, tema, ref, nicho } = ctx;
+    const id = await criar({ canal, tipo: tipoItem(tipo), subnicho: tema ? tema.nome : '', titulo: v, thumb: thumb.value.trim(), roteiro, doc: link.value.trim(), roteiroArquivo: arqNome || '', pessoa: CH[canal].rot,
+      referencia: nicho && nicho.url ? nicho.url : (ref && ref.ytId ? 'https://www.youtube.com/watch?v=' + ref.ytId : ''), ...(ref ? { origem: ref.id } : {}), fase: 'producao', etapa: roteiro ? 1 : 0, aprovacao: 'rascunho', dataPost: dia });
+    toast(roteiro ? 'Título e roteiro no Kanban, na etapa Roteiro.' : 'Título no Kanban em A fazer.'); fecharSlot(); abrir(id);
+  } }, 'Colocar neste dia');
+  return h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px;border-color:#B9A6F0' },
+    h('h2', null, 'Já tenho o título'),
+    h('div', { class: 'field' }, tit), h('div', { class: 'row', style: 'justify-content:space-between' }, cont, ajeitar),
+    h('details', { open: true }, h('summary', { class: 'sub', style: 'cursor:pointer;font-size:12px' }, 'Nota do título'), nota), vars,
+    h('div', { class: 'field' }, thumb),
+    h('div', { class: 'row', style: 'gap:8px;align-items:center' }, h('button', { class: 'btn sm', onclick: () => arq.click() }, 'Anexar roteiro (.docx ou .txt)'), arq, info),
+    h('div', { class: 'field' }, link),
+    h('div', null, colocar));
+}
 function abrirSlot(canal, dia, sug) {
   S.aberto = null; S.slotAberto = true;
   const temas = radar(canal);
@@ -967,6 +1049,7 @@ function abrirSlot(canal, dia, sug) {
       h('span', { class: 'sub', style: 'font-size:12px' }, 'Performando no nicho agora'),
       h('b', null, nicho.titulo), h('span', { style: 'font-size:13px;color:var(--mute)' }, `${nicho.canal} · ${fmtK(nicho.views)} views · ${fmtN(Math.round(nicho.vph))} views/h`, nicho.url ? [' · ', h('a', { href: nicho.url, target: '_blank', rel: 'noopener', style: 'color:light-dark(#1864AB,#A7C4DF)' }, 'abrir')] : null)) : null,
     sug.opcoes ? painelOpcoesTeste(canal, dia, sug) : null,
+    sug.alerta ? null : painelMeuTitulo(canal, dia, { tipo, tema, ref, nicho }),
     h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px' },
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Sugestões de título'), h('label', { class: 'row', style: 'gap:6px;font-size:13px' }, 'IA', selProv)),
       h('div', { class: 'field' }, instrucao),
@@ -2162,7 +2245,7 @@ function editor(it, ondeFica) {
         h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px' }, h('h2', null, 'Briefing'),
           campoTitulo(it), campo('Conceito da thumb', 'thumb', 'area'), campo('Gancho (primeiros 15 s)', 'gancho', 'area'),
           campo('Tema', 'subnicho', 'text', { list: 'subs-ed' }), campo('Ângulo (o que é novo neste vídeo)', 'angulo'), h('datalist', { id: 'subs-ed' }, [...new Set(S.itens.map((i) => (i.subnicho || '').trim()).filter(Boolean))].map((s) => h('option', { value: s }))),
-          campo('Vídeo de referência', 'referencia', 'url'), campo('Fontes', 'fontes', 'area'),
+          campo('Vídeo de referência', 'referencia', 'url'), campo('Link do doc do roteiro', 'doc', 'url', { placeholder: 'https://docs.google.com/…' }), it.doc ? h('a', { href: it.doc, target: '_blank', rel: 'noopener', style: 'font-size:13px;color:light-dark(#1864AB,#A7C4DF)' }, 'Abrir o doc') : null, campo('Fontes', 'fontes', 'area'),
           h('div', { class: 'row', style: 'gap:10px' },
             h('label', { class: 'field', style: 'flex:1 1 120px' }, 'Canal', h('select', { value: it.canal, onchange: up('canal') }, CANAIS.map((c) => h('option', { value: c.id }, c.id)))),
             h('label', { class: 'field', style: 'flex:1 1 140px' }, 'Tipo', h('select', { value: it.tipo || 'Teste', onchange: up('tipo') }, Object.keys(TIPOS).map((t) => h('option', { value: t }, t))))),
@@ -2176,7 +2259,8 @@ function editor(it, ondeFica) {
               h('textarea', { rows: 2, value: ficha[k] || '', onchange: (e) => { S.fichas[it.canal] = { ...(S.fichas[it.canal] || {}), [k]: e.target.value }; salvarDoc('fichas/' + it.canal, S.fichas[it.canal]); } })))))),
       h('div', { class: 'c' },
         h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' },
-          h('div', { class: 'row', style: 'justify-content:space-between' }, h('label', { for: 'roteiro-' + it.id, style: 'font-weight:700;font-family:Space Grotesk,sans-serif;font-size:17px' }, 'Roteiro'), cont),
+          h('div', { class: 'row', style: 'justify-content:space-between' }, h('label', { for: 'roteiro-' + it.id, style: 'font-weight:700;font-family:Space Grotesk,sans-serif;font-size:17px' }, 'Roteiro'), h('div', { class: 'row', style: 'gap:8px' }, cont, (() => { const f = h('input', { type: 'file', accept: '.docx,.txt,.md', style: 'display:none', onchange: async (e) => { const a = e.target.files[0]; e.target.value = ''; if (!a) return; try { const t = await lerRoteiroArquivo(a); const antes = texto.value.trim(); texto.value = t; atualizaCont(t); const campos = { roteiro: t, roteiroArquivo: a.name, ...(antes ? { roteiroAnterior: antes } : {}) }; if ((it.etapa || 0) < 1 && it.fase === 'producao') campos.etapa = 1; salvar(it.id, campos); toast('Roteiro anexado: ' + a.name); } catch (er) { toast(er.message); } } }); return [f, h('button', { class: 'btn sm', onclick: () => f.click() }, 'Anexar .docx')]; })())),
+          it.roteiroArquivo ? h('span', { class: 'sub', style: 'font-size:12px;font-weight:400' }, 'Arquivo anexado: ' + it.roteiroArquivo) : null,
           h('div', { class: 'field' }, texto),
           h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Salva sozinho enquanto você escreve.'))),
       h('div', { class: 'l' },
