@@ -1172,12 +1172,13 @@ function leituraSemana() {
   return out;
 }
 /* ---------- relatório da semana: views e faturamento contra a meta ---------- */
-function numerosSemana(canal, seg) {
-  const dias = [...Array(7)].map((_, i) => { const d = new Date(seg); d.setDate(d.getDate() + i); return iso(d); });
+function numerosSemana(canal, seg, nDias) {
+  const dias = [...Array(nDias || 7)].map((_, i) => { const d = new Date(seg); d.setDate(d.getDate() + i); return iso(d); });
   const diarios = dias.map((d) => (S.fin || {})[`d:${canal}:${d}`]).filter(Boolean);
   const passados = dias.filter((d) => d <= hoje()).length || 1;
   if (diarios.length) {
-    return { fonte: 'canal', views: diarios.reduce((s, x) => s + (+x.views || 0), 0), rev: diarios.some((x) => x.rev != null) ? diarios.reduce((s, x) => s + (+x.rev || 0), 0) : null, dias: diarios.length, passados };
+    const ultimo = diarios.map((x) => x.dia).sort().pop();
+    return { fonte: 'canal', views: diarios.reduce((s, x) => s + (+x.views || 0), 0), rev: diarios.some((x) => x.rev != null) ? diarios.reduce((s, x) => s + (+x.rev || 0), 0) : null, dias: diarios.length, passados: diarios.length, ultimo };
   }
   const vids = S.itens.filter((i) => i.canal === canal && dias.includes(i.dataPost) && i.fase === 'producao' && i.metricas);
   const revs = vids.map(receitaDe).filter((x) => x != null);
@@ -1189,14 +1190,16 @@ function painelRelatorio(seg) {
   const verRev = pode('receita');
   const meta = (c) => ({ views: +(((S.config || {})[c]) || {}).metaViewsSemana || 0, rev: verRev ? +((((S.fin || {})['meta:' + c] || {}).extra || {}).rev || 0) : 0 });
   const linhas = CANAIS.filter((c) => !c.novo).map((c) => {
-    const a = numerosSemana(c.id, seg); const b = numerosSemana(c.id, segAnt); const m = meta(c.id);
-    const ritmo = (v) => a.passados < 7 ? v / a.passados * 7 : v; // projeta a semana atual pelo ritmo
+    const a = numerosSemana(c.id, seg); const m = meta(c.id);
+    /* o YouTube entrega os números do canal com ~2 dias de atraso: compara os mesmos dias da semana anterior, sem projetar */
+    const mesmos = a.fonte === 'canal' && a.dias < 7; const b = mesmos ? numerosSemana(c.id, segAnt, a.dias) : numerosSemana(c.id, segAnt);
+    const ritmo = (v) => a.passados < 7 ? v / Math.max(1, a.passados) * 7 : v;
     const st = (v, alvo) => !alvo ? h('span', { style: 'color:var(--mute)' }, 'sem meta') : h('b', { style: 'color:' + cl(ritmo(v) >= alvo ? '#2B8A3E' : '#C92A2A') }, `${Math.round(ritmo(v) / alvo * 100)}% da meta${a.passados < 7 ? ' (no ritmo)' : ''}`);
-    const dif = (x0, y) => { const x = ritmo(x0); return y ? h('span', { style: 'color:' + cl(x >= y ? '#2B8A3E' : '#C92A2A') }, `${x >= y ? '+' : ''}${Math.round((x - y) / y * 100)}% vs semana anterior${a.passados < 7 ? ' (no ritmo)' : ''}`) : null; };
+    const dif = (x0, y) => { const x = mesmos ? x0 : ritmo(x0); return y ? h('span', { style: 'color:' + cl(x >= y ? '#2B8A3E' : '#C92A2A') }, `${x >= y ? '+' : ''}${Math.round((x - y) / y * 100)}% vs ${mesmos ? `os mesmos ${a.dias} dias da semana anterior` : 'semana anterior' + (a.passados < 7 ? ' (no ritmo)' : '')}`) : null; };
     const inp = (val, onv, lbl) => S.admin ? h('input', { type: 'number', min: '0', value: val || '', placeholder: 'meta', 'aria-label': lbl, class: 'mini', onchange: (e) => onv(+e.target.value || 0) }) : null;
     return h('tr', null,
       h('td', null, chipC(c.id)),
-      h('td', null, h('b', null, fmtN(a.views)), h('div', { class: 'sub' }, dif(a.views, b.views)), a.fonte === 'videos' ? h('div', { class: 'sub' }, `dos ${a.n} vídeos postados na semana`) : null),
+      h('td', null, h('b', null, fmtN(a.views)), h('div', { class: 'sub' }, dif(a.views, b.views)), a.fonte === 'videos' ? h('div', { class: 'sub' }, `só dos ${a.n} vídeos postados na semana (canal não conectado)`) : a.ultimo ? h('div', { class: 'sub' }, `dados até ${fmtDia(a.ultimo)} · o YouTube atrasa ~2 dias`) : null),
       h('td', null, st(a.views, m.views), h('div', null, inp(m.views, (v) => { S.config = { ...(S.config || {}), [c.id]: { ...((S.config || {})[c.id] || {}), metaViewsSemana: v } }; salvarDoc('config/' + c.id, S.config[c.id]); refresh(); }, 'Meta de views da semana'))),
       verRev ? h('td', null, a.rev != null ? h('b', null, brl(a.rev)) : h('span', { class: 'sub' }, 'sem dados'), a.rev != null && b.rev ? h('div', { class: 'sub' }, dif(a.rev, b.rev)) : null) : null,
       verRev ? h('td', null, a.rev != null ? st(a.rev, m.rev) : null, h('div', null, inp(m.rev, (v) => salvarFin({ chave: 'meta:' + c.id, tipo: 'meta', canal: c.id, extra: { rev: v } }), 'Meta de faturamento da semana'))) : null);
@@ -2426,21 +2429,24 @@ function pgMensal() {
   const doMes = S.itens.filter((i) => i.fase === 'producao' && (i.dataPost || '').startsWith(chave) && i.etapa >= 6);
   const comNota = doMes.map((i) => ({ i, n: nota(i) })).filter((v) => v.n);
   const tiles = h('section', { class: 'grid' }, CANAIS.map((c) => {
-    const vs = comNota.filter((v) => v.i.canal === c.id); const tot = doMes.filter((i) => i.canal === c.id).length;
-    const cnt = (k) => vs.filter((v) => v.n.classe === k).length; const b = cnt('bom'), m = cnt('medio'), r = cnt('ruim'); const cls = b + m + r;
-    const best = subnichos(c.id).filter((s) => s.media != null)[0];
+    /* mesma régua da agenda: bom 50k+, ruim abaixo de 15k (faixas do canal); vídeo com menos de 3 dias ainda aguarda */
+    const doCanal = doMes.filter((i) => i.canal === c.id); const tot = doCanal.length;
+    const cnt = (k) => doCanal.filter((i) => classeVideo(i) === k).length; const b = cnt('bom'), m = cnt('mediano'), r = cnt('ruim'); const cls = b + m + r; const esperando = tot - cls;
+    const temasMes = {}; doCanal.filter((i) => vw(i)).forEach((i) => { const k = i.subnicho || 'Sem tema'; (temasMes[k] = temasMes[k] || []).push(vw(i)); });
+    const bestM = Object.entries(temasMes).map(([nome, l]) => ({ nome, med: median(l), n: l.length })).sort((x, y) => y.med - x.med)[0];
+    const best = bestM ? { nome: `${bestM.nome}`, txt: `${fmtK(bestM.med)} de mediana em ${bestM.n} vídeo${bestM.n > 1 ? 's' : ''}` } : null;
     const pct = (x) => cls ? (x / cls * 100) + '%' : '0%';
     return h('div', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px' },
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, c.nome), chipC(c.id)),
       h('div', { class: 'row', style: 'gap:22px' }, h('div', null, h('div', { class: 'big', style: 'font-size:26px' }, tot), h('span', { class: 'sub' }, 'postados')), h('div', null, h('div', { class: 'big', style: 'font-size:26px;color:light-dark(#2B8A3E,#AED2B5)' }, cls ? Math.round(b / cls * 100) + '%' : '—'), h('span', { class: 'sub' }, 'bons'))),
       h('div', { class: 'stack3' }, h('i', { style: `width:${pct(b)};background:#2B8A3E` }), h('i', { style: `width:${pct(m)};background:#E8B04B` }), h('i', { style: `width:${pct(r)};background:#E03131` })),
-      h('span', { style: 'font-size:12px' }, `${b} bons · ${m} medianos · ${r} ruins`),
-      h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Melhor subnicho: ' + (best ? best.nome + ' (' + fmtX(best.media) + ')' : 'ainda sem histórico')));
+      h('span', { style: 'font-size:12px' }, `${b} bons · ${m} medianos · ${r} ruins` + (esperando ? ` · ${esperando} aguardando 3 dias` : '')),
+      h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Melhor tema do mês: ' + (best ? best.nome + ' (' + best.txt + ')' : 'ainda sem vídeos com números')));
   }));
-  const testes = comNota.filter((v) => v.i.tipo === 'Teste' && v.n.classe !== 'base');
-  const viraram = testes.filter((v) => v.n.classe === 'bom');
-  const top = comNota.filter((v) => v.n.x != null).sort((a, b) => b.n.x - a.n.x).slice(0, 5);
-  const rots = ['Livia', 'Vitória'].map((p) => { const its = doMes.filter((i) => i.pessoa === p); const aj = its.reduce((s, i) => s + (i.ajustes || 0), 0); return { p, qtd: its.length, bons: comNota.filter((v) => v.i.pessoa === p && v.n.classe === 'bom').length, aj: its.length ? (aj / its.length).toFixed(1).replace('.', ',') : '0' }; });
+  const testes = doMes.filter((i) => i.tipo === 'Teste' && classeVideo(i)).map((i) => ({ i }));
+  const viraram = testes.filter((v) => classeVideo(v.i) === 'bom');
+  const top = comNota.filter((v) => v.n.x != null).sort((a, b) => vw(b.i) - vw(a.i)).slice(0, 5);
+  const rots = ['Livia', 'Vitória'].map((p) => { const its = doMes.filter((i) => i.pessoa === p); const aj = its.reduce((s, i) => s + (i.ajustes || 0), 0); return { p, qtd: its.length, bons: doMes.filter((i) => i.pessoa === p && classeVideo(i) === 'bom').length, aj: its.length ? (aj / its.length).toFixed(1).replace('.', ',') : '0' }; });
   const dec = h('textarea', { id: 'decisoes', rows: 4, value: (S.mensal[chave] || {}).texto || '', placeholder: 'Ex.: manter Half Siblings 1× por semana no TDS; parar Reality; testar 2 subnichos novos no Royal Column.', onchange: (e) => { S.mensal[chave] = { texto: e.target.value }; salvarDoc('mensal/' + chave, { texto: e.target.value, por: eu(), em: Date.now() }); } });
   return [
     cabecalho('Visão geral do mês · o que deu certo e o que não deu', MESES[d.getMonth()][0].toUpperCase() + MESES[d.getMonth()].slice(1) + ' ' + d.getFullYear(),
