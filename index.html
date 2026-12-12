@@ -616,6 +616,7 @@ async function carregarNicho() {
     } catch (e) { /* sem acesso */ }
   }
   S.nicho = lista || []; S.nichoOk = !!lista; S.nichoCarregando = false; refresh();
+  if (lista && lista.length && !S._manteve) { S._manteve = true; setTimeout(() => manterBancoTestes(), 4000); }
 }
 
 /* ---------- IA (Claude, GPT, Gemini pela função do Supabase) ---------- */
@@ -1086,14 +1087,14 @@ function painelOpcoesTeste(canal, dia, sug) {
   const gerar = async (btn) => {
     btn.disabled = true; btn.textContent = 'Estudando o canal…';
     try {
-      const n = await reabastecerTestes(canal, 3);
+      let n = await garimparParaBanco(canal, 3); if (!n) n = await reabastecerTestes(canal, 3);
       toast(n ? `${n} ideias novas de teste no banco.` : 'A IA não trouxe ideias novas.');
       S._plano = null; fecharSlot();
     } catch (e) { toast(e.message); }
-    btn.disabled = false; btn.textContent = 'Gerar mais 3 com a IA';
+    btn.disabled = false; btn.textContent = 'Garimpar mais 3';
   };
   return h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px;border-color:#E8B04B' },
-    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, '3 ideias de teste para este dia'), h('button', { class: 'btn sm', onclick: (e) => gerar(e.currentTarget) }, 'Gerar mais 3 com a IA')),
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, '3 ideias de teste para este dia'), h('button', { class: 'btn sm', onclick: (e) => gerar(e.currentTarget) }, 'Garimpar mais 3')),
     h('span', { class: 'sub', style: 'font-weight:400' }, 'Escolha 1. As outras continuam no banco e voltam em outro dia de teste.'), lista);
 }
 /* repõe o banco de testes com a IA: temas que validaram (para achar polêmicas parecidas), temas saturados (evitar), comentários e nicho */
@@ -1125,14 +1126,99 @@ Muita polêmica: premissa chocante, quase absurda, que o leitor nunca imaginou. 
   salvarDoc('ia/testes_' + canal, { em: Date.now(), n });
   return n;
 }
+/* ---------- Garimpo grátis (sem API): modela o que está forte no nicho agora, no nosso formato de título, mesclado com um tema que validou no canal ---------- */
+const GANCHOS = [
+  [/passport/, 'The Passport LEAK', 'passaporte'], [/\bpaps?\b|paparazzi/, 'The Paparazzi SET-UP', 'paparazzi'],
+  [/\bradio\b|\bdj\b/, 'The Radio Show DISASTER', 'programa de rádio'], [/\bai voices?\b|\bai\b.*(archie|lilibet)/, 'The AI Voice SCANDAL', 'vozes de IA dos filhos'],
+  [/doria/, 'Doria’s Secret Confession', 'Doria'], [/facelift|surgery|botox|\bface\b/, 'The Secret Facelift Photo', 'rosto/cirurgia'],
+  [/christmas|sandringham/, 'The Royal Christmas SNUB', 'Natal'], [/\bbegs?\b|money|cash|broke\b/, 'Harry’s Secret Money BEGGING', 'dinheiro'],
+  [/megxit 2/, 'The “Megxit 2.0” Plan', 'Megxit 2.0'], [/security/, 'The UK Security DEMAND', 'segurança'],
+  [/divorce|split/, 'The Secret Divorce File', 'divórcio'], [/fake tears/, 'Meghan’s FAKE Crying Scene', 'lágrimas falsas'],
+  [/\bliar\b|lying|\blies\b/, 'Meghan’s Biggest LIE', 'mentiras'], [/reunion/, 'The Royal Reunion', 'reencontro da família'],
+  [/\bpr\b|stunt/, 'The PR STUNT', 'golpe de PR'], [/billionaire/, 'The Billionaire', 'bilionário'],
+  [/netflix|as ever|\bjam\b|brand/, 'The As Ever COLLAPSE', 'marca/Netflix'], [/montecito|mansion/, 'The Montecito Mansion', 'Montecito'],
+  [/lawbreak|\blaw\b/, 'The “Lawbreak” LEAK', 'lei/regra'], [/(kate|catherine).*(carol|concert|class|triumph)|(carol|concert).*(kate|catherine)/, 'Kate’s Christmas Carol TRIUMPH', 'Kate brilhando'],
+  [/william.*(rise|king|plan)/, 'William’s Secret Plan', 'William'], [/(uk|britain).*(return|visit|move)|(return|move).*(uk|britain)/, 'Harry’s UK Return', 'volta ao Reino Unido'],
+  [/thomas markle|\bfather\b|\bdad\b/, 'Thomas Markle’s Final Letter', 'Thomas Markle'],
+  [/custody/, 'The Custody Battle', 'custódia'], [/next husband|new man|new lover/, 'Meghan’s Next Husband', 'próximo marido'], [/cover.?up/, 'The Palace COVER-UP', 'acobertamento'],
+  [/staged|pictures|\bpics\b|photos/, 'The Staged Photo Shoot', 'fotos armadas'], [/night out|party/, 'Harry’s Secret Night Out', 'noitada do Harry'], [/rome/, 'The Secret Rome Trip', 'viagem a Roma'], [/archie|lilibet|\bkids\b|children/, 'The Kids’ Secret', 'filhos']
+];
+const NICHO_ROYAL = /meghan|harry|sussex|kate|catherine|william|king charles|royal|doria|archie|lilibet|markle/;
+const NICHO_BLOQ = /death|dead|died|dies|murder|kill|fbi|police|arrest|prison|jail|trial|cancer|stroke|suicide|\bsex|rape|abuse/;
+const SEGREDO_PILAR = { filhos: 'The “Half-Siblings” Truth', divorcio: 'The Billionaire Meghan Picked To Replace Harry', idade: 'Meghan’s REAL Age', aparencia: 'Meghan’s Plan To Copy Kate',
+  passado: 'Meghan’s Secret Past Before Harry', casamento: 'The Wedding Secret Harry Never Knew', markle: 'Doria’s Hidden 10 Years', realeza: 'The King’s Secret Plan' };
+const SEGREDO_TEMA = [[/filha secreta|daughter/, 'The Daughter Meghan Hid Before Harry'], [/half|dna/, 'The “Half-Siblings” Truth'], [/barriga|surrog|nascimento|filhos/, 'The Surrogate Secret Behind Archie & Lilibet'],
+  [/bilion|alvo/, 'The Billionaire Meghan Picked To Replace Harry'], [/vai embora|walk|sai de casa/, 'Harry’s Secret Exit Plan'], [/divorc/, 'The Secret Divorce Plan'], [/\bidade/, 'Meghan’s REAL Age'],
+  [/aparen|copiar/, 'Meghan’s Plan To Copy Kate'], [/rivalidade|kate/, 'Meghan’s Plot To Replace Kate'], [/soho/, 'Meghan’s Soho House Past'], [/yacht|iate|andrew/, 'The Prince Andrew Photos Meghan Hid'],
+  [/hollywood|suits|toronto/, 'Meghan’s Hollywood Secret'], [/casament|wedding/, 'The Wedding Secret Harry Never Knew'], [/markle|doria|thomas/, 'Doria’s Hidden 10 Years'], [/natal|christmas|realeza|familia real|rei/, 'The King’s Secret Plan']];
+const segredoDoTema = (nome, pk) => (SEGREDO_TEMA.find(([re]) => re.test(normT(nome))) || [])[1] || SEGREDO_PILAR[pk];
+const CONSEQ_PILAR = { filhos: 'Harry FILES FOR DIVORCE', divorcio: 'Harry CUTS MEGHAN OFF', idade: 'Meghan HUMILIATED', aparencia: 'Kate HUMILIATES Her', passado: 'Harry WALKS OUT', casamento: 'Harry WALKS OUT', markle: 'Meghan IN SHOCK', realeza: 'The Palace BANS Her' };
+function garimpoLocal(canal, qtd) {
+  const nicho = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal)) && v.titulo);
+  const coms = (typeof todosComentarios === 'function' ? todosComentarios() : []).filter((c) => c && c.t);
+  // nossos temas validados (com o melhor vídeo de cada), mais fortes primeiro
+  const val = radar(canal).filter((t) => (t.validados || []).length).map((t) => { const v = [...t.validados].sort((a, b) => vw(b) - vw(a))[0]; return { t, v, pk: pilarDe(t.nome + ' ' + v.titulo) }; })
+    .filter((x) => x.pk && segredoDoTema(x.t.nome, x.pk)).sort((a, b) => (a.t.st === 'Saturado') - (b.t.st === 'Saturado') || vw(b.v) - vw(a.v));
+  if (!val.length) return [];
+  const ganchos = [];
+  for (const v of nicho) {
+    const n = normT(v.titulo); if (!NICHO_ROYAL.test(n) || NICHO_BLOQ.test(n)) continue;
+    const g = GANCHOS.find(([re]) => re.test(n)); if (!g) continue;
+    const ex = ganchos.find((x) => x.hook === g[1]);
+    if (ex) { ex.videos.push(v); ex.vph += v.vph || 0; continue; }
+    ganchos.push({ hook: g[1], rot: g[2], re: g[0], videos: [v], vph: v.vph || 0 });
+  }
+  ganchos.forEach((g) => { g.coms = coms.filter((c) => g.re.test(normT(c.t))); g.curt = g.coms.reduce((s, c) => s + (+c.l || 0), 0); g.peso = g.vph + g.curt * 5; });
+  ganchos.sort((a, b) => b.peso - a.peso);
+  const jaTem = new Set(S.itens.filter((i) => i.canal === canal && i.titulo).map((i) => normT(i.titulo)));
+  const usados = new Set(S.itens.filter((i) => i.canal === canal && i.garimpo).map((i) => i.garimpo));
+  const out = []; let k = 0;
+  const passadoTCW = canal === 'TCW' ? val.filter((x) => x.pk === 'passado' || x.pk === 'casamento') : [];
+  for (let volta = 0; out.length < qtd && volta < 3; volta++) for (const g of ganchos) {
+    if (out.length >= qtd) break;
+    // no TCW, 1 em cada 3 ideias mescla com o passado dela
+    const pool = passadoTCW.length && out.length % 3 === 2 ? passadoTCW : val;
+    const x = pool[(volta + ganchos.indexOf(g)) % pool.length];
+    const chave = normT(g.hook) + '|' + x.pk; if (usados.has(chave)) continue;
+    const A = ['Lady C', 'Tom Bower'][k % 2]; const seg = segredoDoTema(x.t.nome, x.pk);
+    if (normT(g.hook).split(' ').some((w) => w.length > 4 && normT(seg).split(' ').includes(w))) continue; /* gancho e segredo falando da mesma coisa não é mescla */ const C = CONSEQ_PILAR[x.pk];
+    const formas = [
+      `${A} Drops BOMBSHELL: ${g.hook} Exposes ${seg}!`,
+      `Meghan PANICS As ${A} Reveals ${g.hook} Was Hiding ${seg}!`,
+      `${A} FINALLY EXPOSES What ${g.hook} Reveals About ${seg} — ${C}!`,
+      `${A} REVEALS What’s Really Behind ${g.hook} — ${seg}!`
+    ];
+    let t = formas[k % formas.length]; if (t.length > 100) t = formas.find((f) => f.length <= 100) || ''; if (!t || jaTem.has(normT(t))) continue;
+    usados.add(chave); jaTem.add(normT(t)); k++;
+    const top = [...g.videos].sort((a, b) => (b.vph || 0) - (a.vph || 0))[0];
+    const horas = top.publicado ? Math.max(1, Math.round((Date.now() - Date.parse(top.publicado)) / 36e5)) : null;
+    const comTxt = g.coms.length ? ` · ${g.coms.length} comentário(s) falando disso (${fmtN(g.curt)} curtidas), ex.: "${String(g.coms.sort((a, b) => (+b.l || 0) - (+a.l || 0))[0].t).slice(0, 90)}"` : '';
+    out.push({ titulo: t, subnicho: x.t.nome, garimpo: chave, passado: x.pk === 'passado' || x.pk === 'casamento',
+      angulo: `Gancho quente do nicho (${g.rot}) + nosso tema que validou (${x.t.nome}).`,
+      justificativa: `Modelado de ${top.canal}: "${top.titulo}" (${fmtK(top.views)} views, ${fmtN(Math.round(top.vph || 0))}/h${horas ? ', há ' + (horas < 48 ? horas + 'h' : Math.round(horas / 24) + ' dias') : ''})${g.videos.length > 1 ? ` e mais ${g.videos.length - 1} vídeo(s) do nicho no mesmo gancho` : ''} · mesclado com o nosso validado "${x.v.titulo}" (${fmtK(vw(x.v))} views)${comTxt}.`,
+      fontes: g.videos.slice(0, 4).map((v) => ({ canal: v.canal, dia: v.publicado ? fmtDia(String(v.publicado).slice(0, 10)) : '', views: v.views, titulo: v.titulo })),
+      thumb: ({ filhos: 'DNA BOMBSHELL!', divorcio: 'DIVORCE LEAKED!', idade: 'REAL AGE LEAKED', aparencia: 'KATE COPY!', passado: 'HER PAST LEAKED', casamento: 'WEDDING LIE!', markle: 'DORIA’S SECRET', realeza: 'BANNED!' })[x.pk] || 'IT’S OVER',
+      referencia: top.url || '' });
+  }
+  return out;
+}
+async function garimparParaBanco(canal, qtd) {
+  if (!(S.nicho || []).length) await carregarNicho();
+  const ideias = garimpoLocal(canal, qtd); let n = 0;
+  for (const s of ideias) { await criar({ fase: 'ideia', canal, tipo: 'Teste', pessoa: CH[canal].rot, bancoTeste: true, origemIA: 'garimpo', ...s, thumb: s.thumb }); n++; }
+  salvarDoc('ia/testes_' + canal, { em: Date.now(), n, via: 'garimpo' });
+  return n;
+}
 /* mantém pelo menos 9 ideias de teste por canal: repõe sozinho 1 vez por dia, se houver IA configurada */
 async function manterBancoTestes() {
-  if (!S.admin || !(S.provs || []).length) return;
+  if (!S.admin) return;
+  await provedores();
   for (const c of CANAIS.filter((c) => !c.novo)) {
     const ult = ((S.iaDocs || {})['testes_' + c.id] || {}).em || 0;
-    if (bancoTestes(c.id).length >= 9 || Date.now() - ult < 20 * 3600e3) continue;
-    try { await reabastecerTestes(c.id, 6); } catch (e) { /* tenta amanhã */ }
+    if (bancoTestes(c.id).length >= 15 || Date.now() - ult < 20 * 3600e3) continue;
+    try { const n = await garimparParaBanco(c.id, 8); if (!n && (S.provs || []).length) await reabastecerTestes(c.id, 6); } catch (e) { /* tenta amanhã */ }
   }
+  refresh();
 }
 function fecharSlot() { S.slotAberto = false; drawer.classList.remove('open'); render(); }
 
@@ -2207,7 +2293,11 @@ function pgIdeias() {
           h('button', { class: 'btn sm', style: 'align-self:flex-start;border:none;background:none;padding:0;color:var(--mute)', onclick: () => abrir(it.id) }, 'Abrir e editar'));
       }));
   }));
-  return [cabecalho('Ideia bruta → aprovada pela Livia → validada (título + thumb + gancho) → semana', 'Ideias'), form, sugest, filtros(), quadro];
+  const garimpo = h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px;border-color:#E8B04B' },
+    h('h2', { style: 'font-size:16px' }, 'Garimpar o nicho'),
+    h('span', { class: 'sub', style: 'font-weight:400' }, `Pega os vídeos mais fortes do nicho agora (views por hora, ${(S.nicho || []).length} vídeos dos últimos 7 dias${todosComentarios().length ? ' e ' + todosComentarios().length + ' comentários' : ''}), modela no nosso formato de título (autoridade + segredo + reação) e mescla com um tema que já validou no canal. Cada ideia mostra de onde veio. Vai para o banco de testes e entra nos dias de teste da agenda.`),
+    h('div', { class: 'row', style: 'gap:8px' }, CANAIS.filter((c) => !c.novo).map((c) => h('button', { class: 'btn sm dark', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; const t = b.textContent; b.textContent = 'Garimpando…'; try { const n = await garimparParaBanco(c.id, 10); toast(n ? `${n} ideias novas no banco do ${c.id}.` : 'Nada novo agora: os ganchos fortes do nicho já viraram ideia. Tente amanhã.'); S._plano = null; render(); } catch (er) { toast(er.message); } b.disabled = false; b.textContent = t; } }, `Garimpar 10 para o ${c.id} (banco: ${bancoTestes(c.id).length})`))));
+  return [cabecalho('Ideia bruta → aprovada pela Livia → validada (título + thumb + gancho) → semana', 'Ideias'), form, garimpo, sugest, filtros(), quadro];
 }
 
 /* ---------- Editor de roteiro (usado no Roteiro e na gaveta) ---------- */
