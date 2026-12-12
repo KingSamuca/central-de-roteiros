@@ -775,70 +775,94 @@ function rotuloDe(n) { const nomes = /^(meghan|harry|kate|william|charles|camill
 const objeto = (n) => L_ORACAO.test(n) ? 'That ' + n : n;
 const sobre = (n) => L_ORACAO.test(n) ? 'Proving ' + n : 'About ' + n;
 function caber(fn) { for (const max of [70, 60, 50, 40, 32, 26]) { const t = fn(max); if (t.length <= 100) return t; } return fn(20).slice(0, 100); }
+/* Gerador v2: segue o método da Livia (análise do Gemini): [Autoridade na frente] + [verbo de explosão] + [UM segredo concreto e tabu] + [reação/consequência].
+   Cada título conta UMA história clara. O segredo vem do banco de ângulos do pilar do tema (nada de colar pedaços de títulos). */
+const PILARES = {
+  divorcio: { nome: 'Divórcio, separação e novo parceiro', chave: /div[oó]r|separa|bilion|alvo|harry vai|outra mulher|amante|walk|namorad|trai/i, segredos: [
+    'Harry’s Secret Divorce Deal With King Charles', 'The Mystery Blonde Hiding In Harry’s London Hotel', 'The Billionaire Meghan Picked To Replace Harry',
+    'Meghan’s Secret Meeting With Hollywood’s Toughest Divorce Lawyer', 'The Night The Sussex Marriage Truly Died', 'The UK Cottage Harry Bought Without Telling Meghan',
+    'The Separate Bank Account Harry Opened Behind Meghan’s Back', 'Why Harry Stopped Wearing His Wedding Ring', 'William’s “Divorce Her First” Condition For Harry’s Return',
+    'The Ex Harry Has Been Calling Late At Night', 'Meghan’s Plan To Take Half Of Harry’s Inheritance', 'The Montecito Mansion Meghan Is Quietly Selling',
+    'The Date Harry & Meghan Will Announce The Split', 'The Fake Reconciliation Meghan Staged For The Cameras'] },
+  filhos: { nome: 'Archie e Lilibet (DNA, hospital, barriga)', chave: /dna|half|filh|archie|lili|barriga|surrog|nasc|hospital|certid|bab[eê]/i, segredos: [
+    'The Portland Hospital Nurse Who Finally Broke Her Silence', 'The “Mystery Woman” Paid To Stay Silent Over Lilibet', 'The Missing Doctors Behind Archie’s Birth',
+    'The Name Meghan Erased From Archie’s Birth Certificate', 'Harry’s “Two Weeks” Slip That Broke The Birth Timeline', 'The Moonbump Footage The Palace Tried To Bury',
+    'Why The Queen’s Doctors Were Banned From The Delivery', 'The “Half-Siblings” Truth About Archie & Lilibet', 'The DNA Proof King Charles Demanded Before Christmas',
+    'Why Nobody In Montecito Ever Sees The Children', 'The Surrogate Contract Meghan’s Lawyers Can’t Hide'] },
+  passado: { nome: 'Passado da Meghan (antes do Harry)', chave: /passad|soho|yacht|iate|andrew|toronto|suits|trevor|antes do harry|secret|filha/i, segredos: [
+    'What Really Happened At Soho House Before Meghan Met Harry', 'The Prince Andrew Connection Meghan Hid From Harry', 'The Wedding Guest List Meghan Deleted',
+    'Meghan’s First Marriage Files Trevor’s Friends Kept', 'The Yacht Years Meghan Tried To Bury', 'Meghan’s Secret Life In Toronto Before Harry',
+    'The Background Check Palace Advisors Buried', 'The Daughter Meghan Hid Before She Met Harry', 'The Suits Cast Secret Meghan Never Wanted Harry To Know'] },
+  casamento: { nome: 'Casamento Harry e Meghan', chave: /casament|wedding|noiv/i, segredos: [
+    'The WORST Secrets Of Meghan & Harry’s Royal Wedding', 'The Wedding Guest List Meghan Deleted', 'Why Doria Sat Alone At The Wedding',
+    'The Secret Wedding 3 Days Before The Real One', 'What The Archbishop Really Saw That Day', 'The Wedding Day Fight The Cameras Missed'] },
+  markle: { nome: 'Família Markle', chave: /markle|doria|thomas|samantha|fam[ií]lia markle|pai/i, segredos: [
+    'Doria’s “Missing 10 Years” Meghan Hid From Harry', 'The Letter Pages Meghan Begged Thomas To Destroy', 'Samantha’s Chilling Call Before The Engagement',
+    'Why Doria Sat Alone At The Wedding', 'The Markle Family Receipts Meghan Tried To Silence', 'Thomas Markle’s Final Interview About Harry'] },
+  aparencia: { nome: 'Aparência e a Kate', chave: /apar[eê]n|kate|rosto|pl[aá]st|ozempic|nariz|face|copiar/i, segredos: [
+    'Meghan’s Secret Plan To Copy Princess Kate', 'The Unfiltered Close-Up Meghan’s Team Tried To Delete', 'The Plastic Surgery Timeline Meghan Hid From Harry',
+    'Why Kate Refuses To Be In The Same Room As Meghan', 'The Ozempic Secret Behind Meghan’s New Face'] },
+  idade: { nome: 'Idade real', chave: /idade|age|anos/i, segredos: [
+    'The 1974 School Records That Prove Meghan’s Real Age', 'The Classmates Who Know Meghan’s Real Age', 'The Birth Record Detail That Changes Meghan’s Age',
+    'The Yearbook Photo That Exposes Meghan’s Real Age'] },
+  realeza: { nome: 'Família real agora', chave: /natal|christmas|realeza|fam[ií]lia real|rei|charles|william|t[ií]tul/i, segredos: [
+    'Why Meghan Is BANNED From Royal Christmas', 'The Titles King Charles Is About To Strip', 'William’s Secret Plan For The Sussexes',
+    'The Royal Christmas Seat Harry Was Denied', 'The Palace File That Ends The Sussex Brand'] }
+};
+const THUMBS = { divorcio: ['DIVORCE LEAKED!', 'HARRY IS OUT', 'IT’S OVER'], filhos: ['DNA BOMBSHELL!', 'BIRTH FILES LEAKED', 'NURSE TALKS'], passado: ['HER PAST LEAKED', 'SHE LIED TO HARRY!', 'HIDDEN FILES'], casamento: ['WEDDING LIE!', 'GUEST LIST LEAKED', 'FAKE WEDDING?'], markle: ['DORIA’S SECRET', 'FAMILY FILES', 'SHE LIED!'], aparencia: ['NEW FACE?', 'KATE COPY!', 'CAUGHT!'], idade: ['REAL AGE LEAKED', 'SHE LIED!', 'RECORDS FOUND'], realeza: ['BANNED!', 'TITLES GONE', 'KING SAYS NO'] };
+const REACOES = ['Meghan PANICS', 'Meghan TRAPPED', 'Harry CUTS MEGHAN OFF', 'Harry STUNNED', 'Meghan HUMILIATED', 'Harry DEVASTATED', 'Meghan IN SHOCK'];
+const CONSEQ_FIM = ['Harry FILES FOR DIVORCE', 'It’s OVER', 'Harry WALKS OUT', 'The Palace BANS Her', 'She LOSES Everything', 'Harry CUTS ALL TIES'];
+function pilarDe(texto) { const t = String(texto || ''); return Object.keys(PILARES).find((k) => PILARES[k].chave.test(t)) || null; }
+function pilaresDoCanal(canal) {
+  const st = {}; const tops = {}; tMedidos(canal).forEach((i) => { const k = pilarDe((i.subnicho || '') + ' ' + i.titulo); if (!k) return; (st[k] = st[k] || []).push(vw(i)); if (!tops[k] || vw(i) > vw(tops[k])) tops[k] = i; });
+  return Object.entries(st).map(([k, l]) => ({ k, med: median(l), n: l.length, top: Math.max(...l), video: tops[k] })).sort((a, b) => b.med - a.med);
+}
 function geradorLocal(p, qtd) {
-  const canal = p.canal; const usadas = new Set(); const fontes = embaralhar(fontesDoCanal(canal));
-  const tops = estruturasCanal(canal).filter((e) => e.top);
-  const base = p.ref || (p.tema && (p.tema.validados || []).slice().sort((a, b) => vw(b) - vw(a))[0]) || (p.tema && p.tema.last) || null;
-  const nicho = p.nicho || null;
-  let nuc = base ? (nucleoRuim(nucleoDe(base.titulo)) && p.tema ? melhorNucleo([base, ...(p.tema.validados || []).slice().sort((a, b) => vw(b) - vw(a)), ...(p.tema.list || [])]) : nucleoDe(base.titulo)) : nicho ? nucleoDe(nicho.titulo) : '';
-  const nucB = p.temaB ? nucleoDe(((p.temaB.validados || [])[0] || p.temaB.last || {}).titulo || p.temaB.nome) : '';
-  const pessoaDe = (n) => /\bmeghan\b/i.test(n) && !/\bharry\b/i.test(n) ? 'Harry' : 'Meghan';
-  const fonte = (k) => fontes[k % fontes.length];
-  const prova = () => sorteio(L_PROVAS);
-  const ev = base ? `Base: "${base.titulo}" (${fmtK(vw(base))} views${classeVideo(base) === 'bom' ? ', validado' : ''})` : nicho ? `Base: em alta no nicho, "${nicho.titulo}" (${nicho.canal}, ${fmtK(nicho.views)} views)` : 'Base: temas que mais validaram no canal';
-  const formaTxt = tops.length ? ` Forma que mais valida no ${canal}: ${tops[0].k} (mediana ${fmtK(tops[0].med)}).` : '';
-  const out = [];
-  const add = (tecnica, angulo, titulo, alternativa, gancho) => out.push({ tecnica, angulo, titulo, alternativa, thumb: sorteio(L_THUMB), cena: 'Rosto em choque de quem perde + foto da prova em destaque', gancho, porque: ev + '.' + formaTxt });
-  // sem base nenhuma (banco de testes): funde o que está quente no nicho com os temas que validaram
-  if (!nuc) {
-    const quentes = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal))).slice(0, 8);
-    const comBons = radar(canal).filter((t) => (t.validados || []).length); const vivos = comBons.filter((t) => t.st !== 'Saturado' && t.st !== 'Descansando'); const validos = (vivos.length ? vivos : comBons).slice(0, 5);
-    for (let k = 0; out.length < qtd + 3 && k < 18; k++) {
-      const q = quentes[k % Math.max(1, quentes.length)]; const t = validos[k % Math.max(1, validos.length)];
-      const t2 = validos.length > 1 ? validos[(k + 1) % validos.length] : null;
-      const nqBruto = q ? nucleoDe(q.titulo) : ''; const nq = q && !nucleoRuim(nqBruto) && !temTermo(nqBruto, L_AUTORIDADES) && nqBruto !== q.titulo.replace(/[!?.]+$/, '') ? nqBruto : t2 && k % 2 ? (melhorNucleo((t2.validados || []).slice().sort((a, b) => vw(b) - vw(a))) || t2.nome) : ''; const nt = t ? melhorNucleo((t.validados || []).slice().sort((a, b) => vw(b) - vw(a))) || t.nome : '';
-      const P = pessoaDe(nq + ' ' + nt); const E = emocaoBoa(canal, P, usadas); const C = sorteio(L_CONSEQ[P === 'Harry' ? 'Meghan' : 'Harry']);
-      if (canal === 'TCW' && k % 3 === 2) { const pas = sorteio(L_PASSADO); const t1 = `Meghan ${E} As ${fonte(k)} Exposes ${pas} — ${C}!`; const t1b = `${fonte(k + 1)} Drops BOMBSHELL: ${pas} — ${C}!`;
-        add('Passado da Meghan', `Passado dela (${pas}) misturado com ${t ? t.nome : 'o assunto quente'}`, t1.length <= 100 ? t1 : `Meghan ${E} As ${fonte(k)} Exposes ${pas}!`, t1b.length <= 100 ? t1b : `${fonte(k + 1)} Drops BOMBSHELL: ${pas}!`, `Abra com a revelação do passado (${pas}) e ligue ao que está em alta agora.`); continue; }
-      if ((!nq && !nt) || (nq && nt && similaridade(nq, nt).s >= 0.5)) continue;
-      const doNicho = !!(q && nq === nqBruto);
-      add('Fusão: nicho + validado', `Assunto quente${q ? ` (${q.canal})` : ''} + tema que validou${t ? ` (${t.nome})` : ''}`,
-        caber((m) => nq && nt ? `${P} ${E} As ${fonte(k)} Links ${encurtar(nq, Math.round(m / 2))} To ${encurtar(nt, Math.round(m / 2))}!` : `${P} ${E} As ${fonte(k)} Exposes ${objeto(encurtar(nq || nt, m))} — ${C}!`),
-        caber((m) => `${fonte(k + 1)} Drops BOMBSHELL: ${encurtar(nq || nt, m)} — ${C}!`), `Comece pelo assunto do momento${q ? ` (${encurtar(nq, 40)})` : ''} e vire para a revelação do tema que já validou no canal.`);
-      if (doNicho) out[out.length - 1].porque = `Em alta: "${q.titulo}" (${q.canal}, ${fmtK(q.views)} views)` + (t ? ` + tema validado ${t.nome} (${t.validados.length} bons).` : '.') + formaTxt;
-      else if (t2 && nq) out[out.length - 1].porque = `Fusão de dois temas que validaram: ${t.nome} (${t.validados.length} bons) + ${t2.nome} (${(t2.validados || []).length} bons).` + formaTxt;
-    }
-  } else {
-    const P = pessoaDe(nuc); const outro = P === 'Harry' ? 'Meghan' : 'Harry';
-    const tecs = {
-      voltar: ['Gancho novo: nova prova', 'Gancho novo: próximo capítulo', 'Gancho novo: quem descobre', 'Volta na forma que valida', 'Consequência agora'],
-      angulo: ['Escada (próxima consequência)', 'Nova prova', 'Troca de protagonista', 'Quem descobre', 'Linha do tempo'],
-      reformular: ['Rótulo novo', 'Nova prova', 'Escada (próxima consequência)', 'Troca de protagonista', 'Quem descobre'],
-      fusao: ['Fusão', 'Fusão pela prova', 'Fusão pela consequência', 'Fusão: quem descobre', 'Fusão: protagonista'],
-      teste: ['Teste do nicho na nossa forma', 'Nova prova', 'Consequência agora', 'Quem descobre', 'Troca de protagonista']
-    }[p.modo] || ['Nova prova', 'Escada (próxima consequência)', 'Troca de protagonista', 'Quem descobre', 'Consequência agora'];
-    tecs.concat(tecs).slice(0, qtd + 3).forEach((tec, k) => {
-      const E = emocaoBoa(canal, P, usadas); const E2 = emocaoBoa(canal, outro, usadas); const C = sorteio(L_CONSEQ[P === 'Harry' ? 'Meghan' : 'Harry']); const F = fonte(k); const pr = prova();
-      let t, alt, ang, gan;
-      if (/fus/i.test(tec) && nucB && /prova/i.test(tec)) { t = caber((m) => `${P} ${E} As ${F} Leaks ${pr} Tying ${encurtar(nuc, Math.round(m / 2))} To ${encurtar(nucB, Math.round(m / 2))}!`); alt = caber((m) => `${F} Drops BOMBSHELL: ${pr} Link ${encurtar(nuc, Math.round(m / 2))} To ${encurtar(nucB, Math.round(m / 2))}!`); ang = `A prova (${pr}) que liga ${p.tema ? p.tema.nome : 'o tema'} a ${p.temaB.nome}`; gan = `Abra com ${pr}.`; }
-      else if (/fus/i.test(tec) && nucB && /consequ/i.test(tec)) { t = caber((m) => `${C} After ${F} Links ${encurtar(nuc, Math.round(m / 2))} To ${encurtar(nucB, Math.round(m / 2))}!`); alt = caber((m) => `${P} ${E}: ${encurtar(nuc, Math.round(m / 2))} + ${encurtar(nucB, Math.round(m / 2))} — ${C}!`); ang = `As duas histórias levam à mesma consequência: ${C}`; gan = 'Comece pela consequência e mostre as duas pontas.'; }
-      else if (/fus/i.test(tec) && nucB && /descobre/i.test(tec)) { const F2 = fonte(k + 2); t = caber((m) => `${F2} FINALLY REVEALS ${objeto(encurtar(nuc, Math.round(m / 2)))} Was About ${encurtar(nucB, Math.round(m / 2))} All Along!`); alt = caber((m) => `${P} ${E} As ${F2} Connects ${encurtar(nuc, Math.round(m / 2))} And ${encurtar(nucB, Math.round(m / 2))}!`); ang = `${F2} revela que as duas histórias são uma só`; gan = `${F2} abre ligando as duas histórias.`; }
-      else if (/fus/i.test(tec) && nucB && /protagonista/i.test(tec)) { t = caber((m) => `${outro} ${E2} As ${F} Links ${encurtar(nuc, Math.round(m / 2))} To ${encurtar(nucB, Math.round(m / 2))}!`); alt = caber((m) => `${outro} ${E2} After Discovering ${encurtar(nuc, Math.round(m / 2))} Is Tied To ${encurtar(nucB, Math.round(m / 2))}!`); ang = `A fusão contada pela reação de ${outro}`; gan = `Abra na reação de ${outro}.`; }
-      else if (/fus/i.test(tec) && nucB) { t = caber((m) => `${P} ${E} As ${F} Links ${encurtar(nuc, Math.round(m / 2))} To ${encurtar(nucB, Math.round(m / 2))}!`); alt = caber((m) => `${F} Drops BOMBSHELL: ${encurtar(nuc, Math.round(m / 2))} Was About ${encurtar(nucB, Math.round(m / 2))} All Along!`); ang = `Junta ${p.tema ? p.tema.nome : 'o tema'} com ${p.temaB.nome}`; gan = 'Abra com a prova que liga as duas histórias.'; }
-      else if (/prova/i.test(tec)) { t = caber((m) => `${P} ${E} As ${F} Leaks ${pr} ${sobre(encurtar(nuc, m))}!`); alt = caber((m) => `${F} Drops BOMBSHELL: ${pr} Prove ${encurtar(nuc, m)} — ${C}!`); ang = `Mesma história, prova nova: ${pr}`; gan = `Mostre a prova (${pr}) nos primeiros segundos.`; }
-      else if (/escada|consequ|capítulo/i.test(tec)) { t = caber((m) => `${C} After ${F} Exposes ${objeto(encurtar(nuc, m))}!`); alt = caber((m) => `${P} ${E}: ${encurtar(nuc, m)} — ${C}!`); ang = `O próximo degrau depois do vídeo que validou: ${C}`; gan = 'Comece pela consequência e volte para explicar como chegou nela.'; }
-      else if (/protagonista/i.test(tec)) { t = caber((m) => `${outro} ${E2} As ${F} Reveals ${objeto(encurtar(nuc, m))}!`); alt = caber((m) => `${outro} ${E2} After Discovering ${objeto(encurtar(nuc, m))} — ${C}!`); ang = `A mesma história pela reação de ${outro}`; gan = `Abra na reação de ${outro} ao descobrir.`; }
-      else if (/quem descobre/i.test(tec)) { const F2 = fonte(k + 2); t = caber((m) => `${F2} FINALLY REVEALS ${objeto(encurtar(nuc, m))} — ${C}!`); alt = caber((m) => `${P} ${E} As ${F2} Confirms ${objeto(encurtar(nuc, m))}!`); ang = `Outra pessoa revela: ${F2}`; gan = `${F2} entra logo no começo com a revelação.`; }
-      else if (/rótulo/i.test(tec)) { t = caber((m) => `${P} ${E} As ${F} Exposes The “${rotuloDe(nuc)}” Scandal — ${C}!`); alt = caber((m) => `The “${rotuloDe(nuc)}” Files: ${F} Drops BOMBSHELL!`); ang = 'Mesma premissa com nome de escândalo novo'; gan = 'Apresente o escândalo pelo nome novo e prometa a prova.'; }
-      else if (/linha do tempo/i.test(tec)) { t = caber((m) => `${P} ${E} As ${F} Traces ${objeto(encurtar(nuc, m))} Back To The Wedding!`); alt = caber((m) => `${F} Exposes What Happened Before The Wedding: ${encurtar(nuc, m)}!`); ang = 'Liga a história a um momento passado conhecido (casamento)'; gan = 'Abra com uma imagem do casamento e a pergunta do que ninguém viu.'; }
-      else { t = caber((m) => `${P} ${E} As ${F} Exposes ${objeto(encurtar(nuc, m))} — ${C}!`); alt = caber((m) => `${F} Drops BOMBSHELL: ${encurtar(nuc, m)} — ${C}!`); ang = 'Mesma premissa que validou, na forma que mais rende, com consequência nova'; gan = `Abra com ${F} e a frase mais forte da revelação.`; }
-      add(tec, ang, t, alt, gan);
-    });
+  const canal = p.canal; const out = []; const usados = new Set();
+  const recentes = S.itens.filter((i) => i.titulo && i.canal === canal && i.dataPost && idadeDe(i.dataPost) <= 45).map((i) => i.titulo);
+  const novo = (s) => !recentes.some((t) => similaridade(s, t).s >= 0.5) && !usados.has(s);
+  const doCanal = pilaresDoCanal(canal); const statDe = (k) => doCanal.find((x) => x.k === k);
+  const autoridades = embaralhar(['Lady C', 'Tom Bower', 'Lady C', 'Tom Bower', 'Piers Morgan']);
+  const temaPilar = p.tema ? pilarDe(p.tema.nome + ' ' + ((p.tema.validados || [])[0] || p.tema.last || {}).titulo) : null;
+  const pilarB = p.temaB ? pilarDe(p.temaB.nome + ' ' + ((p.temaB.validados || [])[0] || p.temaB.last || {}).titulo) : null;
+  // ordem dos pilares: o do tema primeiro; sem tema (testes), os pilares que mais renderam no canal + passado no TCW
+  let ordem = temaPilar ? [temaPilar] : doCanal.map((x) => x.k);
+  if (!temaPilar && canal === 'TCW' && !ordem.includes('passado')) ordem.push('passado');
+  if (!ordem.length) ordem = ['divorcio', 'filhos', 'passado'];
+  const forma = (k, A, S2, R, C) => {
+    const f = [
+      `${A} Drops BOMBSHELL: ${S2} EXPOSED!`,
+      `${A} FINALLY EXPOSES ${S2}!`,
+      `${R} As ${A} Reveals ${S2}!`,
+      `${R} As ${A} Exposes ${S2} — ${C}!`,
+      `${A} FINALLY REVEALS ${S2} — ${C}!`
+    ];
+    return f[k % f.length];
+  };
+  const tecnicaDe = (k) => ['Autoridade + BOMBSHELL (forma do maior viral do canal)', 'Autoridade expõe o segredo', 'Reação + autoridade revela', 'Reação + segredo + consequência', 'Autoridade revela + consequência'][k % 5];
+  const base = p.ref || (p.tema && (p.tema.validados || []).slice().sort((a, b) => vw(b) - vw(a))[0]) || null;
+  let k = 0;
+  for (let volta = 0; out.length < qtd + 2 && volta < 40; volta++) {
+    const pk = (p.modo === 'fusao' && pilarB && volta % 2) ? pilarB : ordem[volta % ordem.length]; const pil = PILARES[pk]; if (!pil) continue;
+    const s = embaralhar(pil.segredos).find(novo); if (!s) continue;
+    const segredo = s; const C = sorteio(CONSEQ_FIM);
+    const A = autoridades[k % autoridades.length]; const R = sorteio(REACOES);
+    let t = forma(k, A, segredo, R, C); if (t.length > 100) t = forma(k + 1, A, segredo, R, C); if (t.length > 100) t = `${A} FINALLY EXPOSES ${segredo}!`;
+    if (t.length > 100) continue;
+    const alt = (k % 2 ? `${A} Drops BOMBSHELL: ${segredo} EXPOSED!` : `${R} As ${A} Reveals ${segredo}!`);
+    usados.add(s);
+    const st = statDe(pk);
+    const porque = [
+      `Pilar: ${pil.nome}` + (st ? ` (no ${canal}, mediana ${fmtK(st.med)} em ${st.n} vídeos, melhor ${fmtK(st.top)})` : ''),
+      base ? `base: "${base.titulo}" (${fmtK(vw(base))} views)` : (st && st.video ? `o que validou nesse pilar: "${st.video.titulo}" (${fmtK(vw(st.video))})` : null),
+      p.modo === 'fusao' && pilarB ? `fusão com ${PILARES[pilarB].nome}` : null,
+      'forma: autoridade (Lady C / Tom Bower) nas primeiras palavras + segredo concreto + reação/consequência'
+    ].filter(Boolean).join(' · ');
+    out.push({ tecnica: tecnicaDe(k), angulo: `Um segredo concreto do pilar ${pil.nome}: ${segredo}`, titulo: t, alternativa: alt.length <= 100 ? alt : '', thumb: sorteio(THUMBS[pk] || ['IT’S OVER', 'CAUGHT!']),
+      cena: 'Lady C ou Tom Bower sério de um lado, Meghan desesperada no centro, Harry derrotado ou a prova com círculo vermelho', gancho: 'Abra com cortes secos dos comentaristas cravando a tese; no minuto 1, a pergunta que segura até o fim.', porque });
+    k++;
   }
-  // nota de cada título, sem repetidos, melhores primeiro
-  const vistos = new Set();
-  return out.filter((i) => { const k = normT(i.titulo); if (vistos.has(k) || S.itens.some((x) => normT(x.titulo || '') === k)) return false; vistos.add(k); return true; })
-    .map((i) => ({ ...i, _n: (notaTitulo(i.titulo, canal) || { nota: 0 }).nota })).sort((a, b) => b._n - a._n).slice(0, qtd).map(({ _n, ...i }) => i);
+  return out.slice(0, qtd);
 }
 
 async function gerarIA(p) {
