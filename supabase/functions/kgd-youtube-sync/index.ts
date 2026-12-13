@@ -122,11 +122,19 @@ async function sincronizar(canal: string, refresh: string) {
   const { data: itens } = await admin.from("kgd_roteiros_itens").select("id,data").eq("data->>canal", canal);
   const porYt: Record<string, { id: string; data: Record<string, unknown> }> = {};
   for (const r of itens || []) { const y = (r.data as Record<string, unknown>).ytId as string; if (y) porYt[y] = r as never; }
+  // vídeo planejado na Central (sem ytId) com o mesmo título: o vídeo do YouTube se junta a ele em vez de virar um item repetido
+  const nt = (t: unknown) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  const planejados = (itens || []).filter((r: any) => !r.data.ytId && r.data.fase === "producao" && r.data.titulo) as { id: string; data: Record<string, unknown> }[];
+  const acharPlanejado = (titulo: string, dia: string) => { const a = nt(titulo); if (a.length < 12) return null;
+    return planejados.find((r) => { const b = nt(r.data.titulo); const perto = !r.data.dataPost || Math.abs(Date.parse(r.data.dataPost as string) - Date.parse(dia)) <= 3 * 864e5; return perto && (a === b || (a.length >= 40 && b.length >= 40 && a.slice(0, 40) === b.slice(0, 40))); }) || null; };
   let novos = 0, atual = 0; const finLinhas: Record<string, unknown>[] = [];
   for (const id of ids) {
     const v = vids[id]; const m = met[id] || {}; const { dia, hora } = spLocal(v.pub);
+    // postado de madrugada (antes das 6h) conta para o dia anterior: é a postagem daquele dia que atrasou
+    const diaPost = hora < "06:00" ? addD(dia, -1) : dia;
     const idade = Math.round((Date.parse(fim) - Date.parse(dia)) / 864e5);
-    const ex = porYt[id]; const antes = ((ex?.data?.metricas) || {}) as Record<string, unknown>;
+    let ex = porYt[id]; if (!ex) { const pl = acharPlanejado(v.titulo, diaPost); if (pl) { ex = pl; ex.data.ytId = id; planejados.splice(planejados.indexOf(pl), 1); } }
+    const antes = ((ex?.data?.metricas) || {}) as Record<string, unknown>;
     const nm: Record<string, unknown> = { ...antes, viewsTotal: v.views, duracao: v.dur, sincronizadoEm: new Date().toISOString() };
     if (m.averageViewPercentage != null) nm.ret = Math.round(m.averageViewPercentage * 100) / 100;
     if (m.videoThumbnailImpressionsClickRate != null) nm.ctr = Math.round(m.videoThumbnailImpressionsClickRate * 100) / 100;
@@ -156,14 +164,14 @@ async function sincronizar(canal: string, refresh: string) {
       } catch (_) { /* comentários desativados */ }
     }
     const itemId = ex ? ex.id : "yt" + id;
-    if (fin) finLinhas.push({ chave: "v:" + itemId, tipo: "video", canal, ref: itemId, dia, rev: fin.rev, rpm: fin.rpm, atualizado: new Date().toISOString() });
+    if (fin) finLinhas.push({ chave: "v:" + itemId, tipo: "video", canal, ref: itemId, dia: diaPost, rev: fin.rev, rpm: fin.rpm, atualizado: new Date().toISOString() });
     if (ex) {
-      const d = { ...ex.data, metricas: nm, horaPost: hora, dataPost: dia /* a data do YouTube (já no horário de Brasília) é a verdade: corrige o dia que o CSV do Studio adianta */ } as Record<string, unknown>;
+      const d = { ...ex.data, ytId: id, publicadoEm: v.pub, metricas: nm, horaPost: hora, dataPost: ex.data.dataPostFixa ? ex.data.dataPost : diaPost /* a data do YouTube (horário de Brasília) é a verdade; madrugada conta para o dia anterior */ } as Record<string, unknown>;
       if (d.fase === "producao" && ((d.etapa as number) || 0) < 6) d.etapa = 6;
       if (comentarios) { d.comentarios = comentarios; d.comentariosEm = new Date().toISOString(); }
       await admin.from("kgd_roteiros_itens").update({ data: d }).eq("id", ex.id); atual++;
     } else if (idade <= 120) {
-      await admin.from("kgd_roteiros_itens").upsert({ id: "yt" + id, data: { fase: "producao", etapa: 6, canal, titulo: v.titulo, dataPost: dia, horaPost: hora, ytId: id, metricas: nm, aprovacao: "aprovado", criado: Date.now(), criadoPor: "YouTube", ...(comentarios ? { comentarios, comentariosEm: new Date().toISOString() } : {}) } }); novos++;
+      await admin.from("kgd_roteiros_itens").upsert({ id: "yt" + id, data: { fase: "producao", etapa: 6, canal, titulo: v.titulo, dataPost: diaPost, horaPost: hora, publicadoEm: v.pub, ytId: id, metricas: nm, aprovacao: "aprovado", criado: Date.now(), criadoPor: "YouTube", ...(comentarios ? { comentarios, comentariosEm: new Date().toISOString() } : {}) } }); novos++;
     }
   }
   // views e receita do canal por dia (últimos 90 dias) para o relatório da semana

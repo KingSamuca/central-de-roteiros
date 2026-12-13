@@ -286,8 +286,11 @@ function curvaCanal(canal) {
   return (C['c' + canal] = { r48, r24: r48 * 0.65, n: rs.length }); /* 24h ≈ 65% das primeiras 48h (estimativa, até termos o dado de 24h) */
 }
 function horasDe(i) {
+  if (i.publicadoEm && !isNaN(Date.parse(i.publicadoEm))) return (Date.now() - Date.parse(i.publicadoEm)) / 36e5;
   if (!i.dataPost) return null;
-  const t = Date.parse(i.dataPost + 'T' + (/^\d\d:\d\d$/.test(i.horaPost || '') ? i.horaPost : '21:00') + ':00-03:00');
+  const hp = /^\d\d:\d\d$/.test(i.horaPost || '') ? i.horaPost : '21:00';
+  /* postado de madrugada conta no quadrado do dia anterior, mas o relógio do vídeo começa no dia seguinte */
+  const t = Date.parse(i.dataPost + 'T' + hp + ':00-03:00') + (hp < '06:00' ? 864e5 : 0);
   return (Date.now() - t) / 36e5;
 }
 function fracNoMomento(canal, horas) {
