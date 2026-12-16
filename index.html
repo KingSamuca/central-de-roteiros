@@ -1329,7 +1329,8 @@ function cenariosMes(canal, mes) {
   const lo = Math.min(ritmo7, ritmoMes), hi = Math.max(ritmo7, ritmoMes);
   const cen = (diario, r) => { const v = views + diario * restam; return { views: v, rev: rev + diario * restam * r / 1000, diario }; };
   const mesBom = +(((S.config || {})[canal]) || {}).mesBom || 1000000;
-  return { ultimo: doMes[doMes.length - 1].dia, dias: doMes.length, diasMes, restam, views, rev, rpm, rpm28,
+  const est = doMes.filter((x) => x.extra && x.extra.estimado).map((x) => x.dia);
+  return { est, ultimo: doMes[doMes.length - 1].dia, dias: doMes.length, diasMes, restam, views, rev, rpm, rpm28,
     baixa: cen(lo * 0.85, Math.min(rpm, rpm28 || rpm) * 0.95), media: cen((ritmo7 + ritmoMes) / 2, rpm), alta: cen(hi * 1.2, Math.max(rpm, rpm28 || rpm)),
     mesBom, revBom: mesBom * rpm / 1000, faltaDia: restam ? Math.max(0, (mesBom - views) / restam) : 0 };
 }
@@ -1338,7 +1339,7 @@ function blocoCenarios(canal, mes) {
   if (!c) return h('span', { style: 'font-size:13px;color:var(--mute)' }, 'Projeção do mês: conecte este canal ao YouTube (Números → Métricas). Ela usa as views e a receita do canal inteiro dia a dia, e não só dos vídeos novos.');
   const lin = (nome, x, cor) => h('tr', null, h('td', null, h('b', { style: 'color:' + cl(cor) }, nome)), h('td', null, fmtK(x.views) + ' views'), h('td', { class: 'sub' }, `~${fmtK(x.diario)}/dia daqui pra frente`), verRev ? h('td', null, h('b', null, brl(x.rev))) : null);
   return h('div', { class: 'stack', style: 'gap:6px;font-size:13px' },
-    h('span', null, h('b', null, 'Projeção do mês'), ` · até agora (${c.dias} de ${c.diasMes} dias, dados até ${fmtDia(c.ultimo)}): ${fmtK(c.views)} views` + (verRev ? ` e ${brl(c.rev)} · RPM ${brl(c.rpm).replace('R$ ', 'R$ ')}` : '')),
+    h('span', null, h('b', null, 'Projeção do mês'), ` · até agora (${c.dias} de ${c.diasMes} dias, dados até ${fmtDia(c.ultimo)}${c.est.length ? ', ' + c.est.map((d) => d.slice(8, 10) + '/' + d.slice(5, 7)).join(' e ') + ' estimado' + (c.est.length > 1 ? 's' : '') + ' pelo contador do canal' : ''}): ${fmtK(c.views)} views` + (verRev ? ` e ${brl(c.rev)} · RPM ${brl(c.rpm).replace('R$ ', 'R$ ')}` : '')),
     h('table', { class: 'rel', style: 'font-size:13px' }, lin('Baixa', c.baixa, '#C92A2A'), lin('Média', c.media, '#B26A00'), lin('Alta', c.alta, '#2B8A3E')),
     h('span', { class: 'sub', style: 'font-weight:400' }, `Mês bom = ${fmtK(c.mesBom)} views` + (verRev ? ` ≈ ${brl(c.revBom)} no RPM atual` : '') + (c.restam ? ` · para chegar lá faltam ~${fmtK(c.faltaDia)} views por dia nos ${c.restam} dias que restam.` : '.')),
     h('span', { class: 'sub', style: 'font-weight:400' }, 'Baixa = ritmo mais fraco entre a última semana e o mês, com 15% de folga · Média = entre os dois · Alta = o ritmo mais forte +20% (um vídeo estourando). O YouTube atrasa ~2 dias, por isso os dias que faltam incluem esses.'));
@@ -1446,7 +1447,12 @@ function numerosSemana(canal, seg, nDias) {
   const passados = dias.filter((d) => d <= hoje()).length || 1;
   if (diarios.length) {
     const ultimo = diarios.map((x) => x.dia).sort().pop();
-    return { fonte: 'canal', views: diarios.reduce((s, x) => s + (+x.views || 0), 0), rev: diarios.some((x) => x.rev != null) ? diarios.reduce((s, x) => s + (+x.rev || 0), 0) : null, dias: diarios.length, passados: diarios.length, ultimo };
+    /* dias que o YouTube ainda não fechou vêm estimados pelo contador do canal; a receita deles usa o RPM dos últimos 28 dias */
+    const reais = Object.keys(S.fin || {}).filter((k) => k.startsWith(`d:${canal}:`)).map((k) => S.fin[k]).filter((x) => x.rev != null && +x.views && !(x.extra && x.extra.estimado)).sort((a, b) => (a.dia < b.dia ? -1 : 1)).slice(-28);
+    const rpm = reais.length ? reais.reduce((a, x) => a + +x.rev, 0) / reais.reduce((a, x) => a + +x.views, 0) * 1000 : null;
+    const revDe = (x) => x.rev != null ? +x.rev : (x.extra && x.extra.estimado && rpm ? (+x.views || 0) * rpm / 1000 : 0);
+    const est = diarios.filter((x) => x.extra && x.extra.estimado).map((x) => x.dia);
+    return { fonte: 'canal', views: diarios.reduce((s, x) => s + (+x.views || 0), 0), rev: diarios.some((x) => x.rev != null || (x.extra && x.extra.estimado)) ? diarios.reduce((s, x) => s + revDe(x), 0) : null, dias: diarios.length, passados: diarios.length, ultimo, est };
   }
   const vids = S.itens.filter((i) => i.canal === canal && dias.includes(i.dataPost) && i.fase === 'producao' && i.metricas);
   const revs = vids.map(receitaDe).filter((x) => x != null);
@@ -1467,7 +1473,7 @@ function painelRelatorio(seg) {
     const inp = (val, onv, lbl) => S.admin ? h('input', { type: 'number', min: '0', value: val || '', placeholder: 'meta', 'aria-label': lbl, class: 'mini', onchange: (e) => onv(+e.target.value || 0) }) : null;
     return h('tr', null,
       h('td', null, chipC(c.id)),
-      h('td', null, h('b', null, fmtN(a.views)), h('div', { class: 'sub' }, dif(a.views, b.views)), a.fonte === 'videos' ? h('div', { class: 'sub' }, `só dos ${a.n} vídeos postados na semana (canal não conectado)`) : a.ultimo ? h('div', { class: 'sub' }, `dados até ${fmtDia(a.ultimo)} · o YouTube atrasa ~2 dias`) : null),
+      h('td', null, h('b', null, fmtN(a.views)), h('div', { class: 'sub' }, dif(a.views, b.views)), a.fonte === 'videos' ? h('div', { class: 'sub' }, `só dos ${a.n} vídeos postados na semana (canal não conectado)`) : a.ultimo ? h('div', { class: 'sub' }, `dados até ${fmtDia(a.ultimo)}` + ((a.est || []).length ? ` · ${a.est.map((d) => d.slice(8, 10) + '/' + d.slice(5, 7)).join(' e ')} estimado${a.est.length > 1 ? 's' : ''} pelo contador do canal (o YouTube fecha o número em ~2 dias)` : ' · o YouTube atrasa ~2 dias')) : null),
       h('td', null, st(a.views, m.views), h('div', null, inp(m.views, (v) => { S.config = { ...(S.config || {}), [c.id]: { ...((S.config || {})[c.id] || {}), metaViewsSemana: v } }; salvarDoc('config/' + c.id, S.config[c.id]); refresh(); }, 'Meta de views da semana'))),
       verRev ? h('td', null, a.rev != null ? h('b', null, brl(a.rev)) : h('span', { class: 'sub' }, 'sem dados'), a.rev != null && b.rev ? h('div', { class: 'sub' }, dif(a.rev, b.rev)) : null) : null,
       verRev ? h('td', null, a.rev != null ? st(a.rev, m.rev) : null, h('div', null, inp(m.rev, (v) => salvarFin({ chave: 'meta:' + c.id, tipo: 'meta', canal: c.id, extra: { rev: v } }), 'Meta de faturamento da semana'))) : null);

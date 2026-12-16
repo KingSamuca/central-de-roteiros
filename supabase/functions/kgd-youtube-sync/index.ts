@@ -185,7 +185,23 @@ async function sincronizar(canal: string, refresh: string) {
     let r: Record<string, unknown>[] = [];
     try { r = linhas(await report(at, { startDate: addD(fim, -90), endDate: fim, metrics: "views,estimatedRevenue", dimensions: "day" })); }
     catch (_) { r = linhas(await report(at, { startDate: addD(fim, -90), endDate: fim, metrics: "views", dimensions: "day" })); }
-    for (const l of r) finLinhas.push({ chave: `d:${canal}:${l.day}`, tipo: "dia", canal, dia: l.day, views: +(l.views as number) || 0, rev: l.estimatedRevenue != null ? Math.round(+(l.estimatedRevenue as number) * 100) / 100 : null, atualizado: new Date().toISOString() });
+    for (const l of r) finLinhas.push({ chave: `d:${canal}:${l.day}`, tipo: "dia", canal, dia: l.day, views: +(l.views as number) || 0, rev: l.estimatedRevenue != null ? Math.round(+(l.estimatedRevenue as number) * 100) / 100 : null, extra: null, atualizado: new Date().toISOString() });
+    // dias que o Analytics ainda não fechou (atrasa ~2-3 dias): estima pelo contador de views do canal, que é em tempo real
+    const fechado = r.length ? String(r[r.length - 1].day) : "";
+    if (fechado && fechado < addD(fim, -1)) {
+      const st = await g("https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true", at);
+      const agora = +(st.items?.[0]?.statistics?.viewCount || 0);
+      const vida = linhas(await report(at, { startDate: "2015-01-01", endDate: fechado, metrics: "views" }));
+      const ate = vida[0] ? +(vida[0].views as number) : 0;
+      const fimFechado = Date.parse(addD(fechado, 1) + "T00:00:00-03:00"); const horas = (Date.now() - fimFechado) / 3600e3;
+      const gap = agora - ate;
+      const media7 = r.slice(-7).reduce((a, l) => a + (+(l.views as number) || 0), 0) / Math.max(1, Math.min(7, r.length));
+      const porHora = gap / Math.max(1, horas);
+      // só usa se fizer sentido perto da média real da última semana (o contador público e o Analytics às vezes não batem)
+      if (agora && ate && gap > 0 && horas > 24 && porHora * 24 > media7 * 0.25 && porHora * 24 < media7 * 4) {
+        for (let d = addD(fechado, 1); d < fim; d = addD(d, 1)) finLinhas.push({ chave: `d:${canal}:${d}`, tipo: "dia", canal, dia: d, views: Math.round(porHora * 24), rev: null, extra: { estimado: true, base: "contador do canal", em: new Date().toISOString() }, atualizado: new Date().toISOString() });
+      }
+    }
   } catch (_) { avisos.push("Views diárias do canal não vieram"); }
   for (let k = 0; k < finLinhas.length; k += 200) await admin.from("kgd_roteiros_financeiro").upsert(finLinhas.slice(k, k + 200));
   return { canal, videos: ids.length, atualizados: atual, novos, avisos };
