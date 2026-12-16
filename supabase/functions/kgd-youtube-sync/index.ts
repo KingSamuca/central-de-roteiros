@@ -133,7 +133,13 @@ async function sincronizar(canal: string, refresh: string) {
     // postado de madrugada (antes das 6h) conta para o dia anterior: é a postagem daquele dia que atrasou
     const diaPost = hora < "06:00" ? addD(dia, -1) : dia;
     const idade = Math.round((Date.parse(fim) - Date.parse(dia)) / 864e5);
-    let ex = porYt[id]; if (!ex) { const pl = acharPlanejado(v.titulo, diaPost); if (pl) { ex = pl; ex.data.ytId = id; planejados.splice(planejados.indexOf(pl), 1); } }
+    let ex = porYt[id];
+    if (!ex) {
+      let pl = acharPlanejado(v.titulo, diaPost);
+      // título diferente (ex.: subiu com nome provisório): se só existe um vídeo planejado para esse canal nesse dia, é ele
+      if (!pl) { const doDia = planejados.filter((r) => r.data.dataPost === diaPost && ((r.data.etapa as number) || 0) >= 2); if (doDia.length === 1) pl = doDia[0]; }
+      if (pl) { ex = pl; ex.data.ytId = id; planejados.splice(planejados.indexOf(pl), 1); }
+    }
     const antes = ((ex?.data?.metricas) || {}) as Record<string, unknown>;
     const nm: Record<string, unknown> = { ...antes, viewsTotal: v.views, duracao: v.dur, sincronizadoEm: new Date().toISOString() };
     if (m.averageViewPercentage != null) nm.ret = Math.round(m.averageViewPercentage * 100) / 100;
@@ -166,7 +172,7 @@ async function sincronizar(canal: string, refresh: string) {
     const itemId = ex ? ex.id : "yt" + id;
     if (fin) finLinhas.push({ chave: "v:" + itemId, tipo: "video", canal, ref: itemId, dia: diaPost, rev: fin.rev, rpm: fin.rpm, atualizado: new Date().toISOString() });
     if (ex) {
-      const d = { ...ex.data, ytId: id, publicadoEm: v.pub, metricas: nm, horaPost: hora, dataPost: ex.data.dataPostFixa ? ex.data.dataPost : diaPost /* a data do YouTube (horário de Brasília) é a verdade; madrugada conta para o dia anterior */ } as Record<string, unknown>;
+      const d = { ...ex.data, ytId: id, tituloYT: v.titulo, publicadoEm: v.pub, metricas: nm, horaPost: hora, dataPost: ex.data.dataPostFixa ? ex.data.dataPost : diaPost /* a data do YouTube (horário de Brasília) é a verdade; madrugada conta para o dia anterior */ } as Record<string, unknown>;
       if (d.fase === "producao" && ((d.etapa as number) || 0) < 6) d.etapa = 6;
       if (comentarios) { d.comentarios = comentarios; d.comentariosEm = new Date().toISOString(); }
       await admin.from("kgd_roteiros_itens").update({ data: d }).eq("id", ex.id); atual++;

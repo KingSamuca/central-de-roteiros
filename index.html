@@ -96,7 +96,9 @@ main{flex:999 1 560px;padding:32px clamp(16px,3vw,40px) 56px;display:flex;flex-d
 .cal{display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:6px;min-width:960px}
 .calh{font-size:12px;font-weight:600;color:var(--mute);padding:0 6px}
 .agd{min-height:110px;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--panel);display:flex;flex-direction:column;gap:4px}
-.agd.fora{opacity:.35}.agd.hj{border-color:var(--ink);border-width:2px}
+.agd.fora{opacity:.35}.agd.hj{border:2px solid #4C8DFF;background:light-dark(#EAF1FF,#15223A);box-shadow:0 0 0 3px light-dark(rgba(76,141,255,.18),rgba(76,141,255,.25))}
+.hjtag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#4C8DFF;color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em}
+.plan .cell.hjc{border-color:#4C8DFF;background:light-dark(#EAF1FF,#15223A)}.plan .hjh{color:#4C8DFF!important}
 .agn{font-size:12px;font-weight:700;color:var(--mute)}
 .ag{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px;line-height:1.3;cursor:pointer;padding:4px;border-radius:6px;background:light-dark(#FAFAFB,#1F2227)}
 .ag:hover{outline:1px solid #9DA1AB}
@@ -1398,7 +1400,7 @@ function pgAgenda() {
       if (s) return h('div', { class: 'ag' + (s.prov ? ' prov' : ''), title: (s.prov ? 'Provável (confirma 7 dias antes, conforme os resultados). ' : '') + (s.porque || ''), onclick: () => abrirSlot(c.id, d, s) }, chipC(c.id), chipSlot(s.tipo), s.evento ? chip('#FDF2E9', '#A84300', s.evento.nome) : null, h('span', null, (s.ideia ? s.ideia.titulo : s.vazio ? 'Gerar 3 ideias de teste' : s.ref ? s.ref.titulo : s.tema ? s.tema.nome + (s.temaB ? ' + ' + s.temaB : '') : s.nicho ? s.nicho.titulo : s.evento ? s.evento.nome + ' no formato do canal' : '').slice(0, 40)));
       return null;
     });
-    cel.push(h('div', { class: 'agd' + (fora ? ' fora' : '') + (dom ? ' dom' : '') + (d === hoje() ? ' hj' : '') }, h('span', { class: 'agn' }, String(x.getDate()) + (dom ? ' · editores de folga (editar no sábado)' : '')), linhas));
+    cel.push(h('div', { class: 'agd' + (fora ? ' fora' : '') + (dom ? ' dom' : '') + (d === hoje() ? ' hj' : '') }, h('span', { class: 'agn' }, String(x.getDate()) + (dom ? ' · editores de folga (editar no sábado)' : ''), d === hoje() ? h('span', { class: 'hjtag' }, 'HOJE') : null), linhas));
     if (x > fimMes && x.getDay() === 0) break;
   }
   return [
@@ -2049,20 +2051,20 @@ function pgSemana() {
   }));
   const leitura = leituraSemana();
 
-  const plan = h('div', { class: 'plan' }, h('span'), dias.map((d) => h('span', { style: 'font-size:12px;font-weight:600;color:var(--mute);padding:0 4px' + (d === hoje() ? ';color:var(--ink)' : '') }, fmtDia(d) + (d === hoje() ? ' · hoje' : '') + (parse(d).getDay() === 0 ? ' · edição de folga' : ''))),
+  const plan = h('div', { class: 'plan' }, h('span'), dias.map((d) => h('span', { class: d === hoje() ? 'hjh' : '', style: 'font-size:12px;font-weight:600;color:var(--mute);padding:0 4px' }, fmtDia(d) + (d === hoje() ? ' · hoje' : '') + (parse(d).getDay() === 0 ? ' · edição de folga' : ''))),
     CANAIS.map((c) => [
       h('div', { class: 'row', style: 'font-size:13px;font-weight:600;flex-wrap:nowrap' }, chipC(c.id), c.nome.replace('The ', '')),
       dias.map((d, i) => {
         const its = S.itens.filter((x) => x.canal === c.id && x.dataPost === d && (x.fase === 'producao' || x.fase === 'validada'));
-        if (its.length) return h('div', { class: 'cell has' }, its.map((x) => h('div', { style: 'display:flex;flex-direction:column;gap:4px', onclick: () => abrir(x.id) }, h('div', { class: 'row', style: 'gap:4px' }, chipT(x.tipo), x.fase === 'validada' ? chip('#F1F2F4', '#3B3F48', 'não iniciado') : null), h('span', { class: 'x' }, x.titulo || 'Sem título'), (x.dataPost || '') <= hoje() && x.etapa >= 6 ? notaVideo(x) : null)));
+        if (its.length) return h('div', { class: 'cell has' + (d === hoje() ? ' hjc' : '') }, its.map((x) => h('div', { style: 'display:flex;flex-direction:column;gap:4px', onclick: () => abrir(x.id) }, h('div', { class: 'row', style: 'gap:4px' }, chipT(x.tipo), x.fase === 'validada' ? chip('#F1F2F4', '#3B3F48', 'não iniciado') : null), h('span', { class: 'x' }, x.titulo || 'Sem título'), (x.dataPost || '') <= hoje() && x.etapa >= 6 ? notaVideo(x) : null)));
         const s = sugs[c.id + '|' + d];
-        if (s) return h('div', { class: 'cell sug' + (s.prov ? ' prov' : ''), title: s.porque || '', onclick: () => abrirSlot(c.id, d, s) },
+        if (s) return h('div', { class: 'cell sug' + (s.prov ? ' prov' : '') + (d === hoje() ? ' hjc' : ''), title: s.porque || '', onclick: () => abrirSlot(c.id, d, s) },
           h('div', { class: 'row', style: 'gap:4px' }, chipSlot(s.tipo), s.evento ? chip('#FDF2E9', '#A84300', s.evento.nome) : null, s.manual ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'fixado') : s.prov ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'provável') : null),
           h('span', { class: 'x', style: 'font-weight:600' }, s.ideia ? s.ideia.titulo.slice(0, 70) + (s.ideia.titulo.length > 70 ? '…' : '') : s.vazio ? 'Gerar 3 ideias de teste' : s.ref ? s.ref.titulo.slice(0, 70) + (s.ref.titulo.length > 70 ? '…' : '') : s.tema ? s.tema.nome : (s.nicho ? s.nicho.titulo.slice(0, 70) + (s.nicho.titulo.length > 70 ? '…' : '') : s.evento ? s.evento.nome + ' no formato do canal' : 'Escolher')),
           s.ref ? h('span', { style: 'font-size:11px;color:light-dark(#1D4F91,#A9BCD5)' }, 'Validado · ' + fmtK(vw(s.ref)) + ' views') : s.tema ? h('span', { style: 'font-size:11px;color:' + (ST[s.tema.st] || ST['Em teste'])[1] }, s.tema.st) : (s.nicho ? h('span', { style: 'font-size:11px;color:var(--mute)' }, 'Nicho · ' + fmtN(Math.round(s.nicho.vph)) + ' views/h') : null));
-        if (c.novo) return h('div', { class: 'cell vago', onclick: () => irPara('ideias'), title: 'Canal novo: só ideias validadas até ter histórico.' }, h('span', null, '+ ideia validada'));
-        if (d < hoje()) return h('div', { class: 'cell vago' }, h('span', null, 'Sem vídeo'));
-        return h('div', { class: 'cell vago sug', title: 'Sem vídeo pela meta de vídeos do mês', onclick: () => abrirSlot(c.id, d, { tipo: 'Teste', tema: null }) }, h('span', null, '+ colocar vídeo'));
+        if (c.novo) return h('div', { class: 'cell vago' + (d === hoje() ? ' hjc' : ''), onclick: () => irPara('ideias'), title: 'Canal novo: só ideias validadas até ter histórico.' }, h('span', null, '+ ideia validada'));
+        if (d < hoje()) return h('div', { class: 'cell vago' + (d === hoje() ? ' hjc' : '') }, h('span', null, 'Sem vídeo'));
+        return h('div', { class: 'cell vago sug' + (d === hoje() ? ' hjc' : ''), title: 'Sem vídeo pela meta de vídeos do mês', onclick: () => abrirSlot(c.id, d, { tipo: 'Teste', tema: null }) }, h('span', null, '+ colocar vídeo'));
       })
     ]));
 
