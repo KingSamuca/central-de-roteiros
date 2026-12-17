@@ -87,7 +87,7 @@ async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000): Pro
     return d.choices?.[0]?.message?.content || '';
   }
   // plano gratuito: tenta o modelo escolhido e, se ele não estiver liberado ou estourar a cota, cai para os Flash gratuitos
-  const fila = [...new Set([modelo, 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'])];
+  const fila = [...new Set([modelo, 'gemini-flash-latest', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite'])];
   let ultimo = '';
   for (const m of fila) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': k, 'content-type': 'application/json' },
@@ -95,7 +95,7 @@ async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000): Pro
     const d = await r.json();
     if (r.ok) return (d.candidates?.[0]?.content?.parts || []).map((x: any) => x.text || '').join('');
     ultimo = d?.error?.message || `Gemini ${r.status}`;
-    if (![400, 403, 404, 429].includes(r.status)) break;
+    if (![400, 403, 404, 429, 500, 503].includes(r.status)) break; // 503 = modelo sobrecarregado: tenta o próximo
   }
   throw new Error(/quota|exhausted|rate/i.test(ultimo) ? 'A cota gratuita do Gemini acabou por hoje. Ela volta amanhã.' : ultimo);
 }

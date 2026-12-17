@@ -1383,16 +1383,17 @@ ${FORMATO_TIT}`;
 /* chama o Gemini pela função do Supabase; sem chave (ou se a pessoa preferir), abre o modo "no meu Gemini" (copiar e colar) */
 async function gemini(prompt, op) {
   op = op || {};
-  const manual = ((S.config || {}).gemini || {}).modo === 'manual' || S.geminiSemChave;
-  if (!manual) {
-    try {
-      const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'gemini', prompt, json: op.json !== false, max: op.max || 8192 } });
-      if (error) { let j = null; try { j = await error.context.json(); } catch (e) { /* segue */ } if (j && j.semChave) { S.geminiSemChave = true; return geminiManual(prompt, op); } throw new Error((j && j.erro) || error.message); }
-      if (data && data.texto) return data.texto;
-      throw new Error((data && data.erro) || 'O Gemini não respondeu.');
-    } catch (e) { if (/semChave|chave/i.test(e.message || '')) { S.geminiSemChave = true; return geminiManual(prompt, op); } throw e; }
+  if (((S.config || {}).gemini || {}).modo === 'manual') return geminiManual(prompt, op);
+  /* direto no Gemini pela função do Supabase: a pessoa só clica e vê a resposta */
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'gemini', prompt, json: op.json !== false, max: op.max || 8192 } });
+    if (!error && data && data.texto) return data.texto;
+    let j = data; if (error) { try { j = await error.context.json(); } catch (e) { j = null; } }
+    const msg = (j && j.erro) || (error && error.message) || 'O Gemini não respondeu.';
+    if (j && j.semChave) throw new Error('O Gemini ainda não está ligado (falta a chave no Supabase).');
+    if (tentativa === 1 || /cota/i.test(msg)) throw new Error(msg);
+    await new Promise((r) => setTimeout(r, 2500));
   }
-  return geminiManual(prompt, op);
 }
 function geminiManual(prompt, op) {
   return new Promise((ok, falha) => {
@@ -1732,8 +1733,7 @@ function painelConfigGemini() {
     return h('label', { class: 'field' }, nome, h('span', { class: 'sub', style: 'font-weight:400' }, ajuda), t, h('div', { class: 'row' }, h('button', { class: 'btn sm dark', onclick: () => { salvarDoc('config/' + k, { texto: t.value, em: Date.now(), por: eu() }); toast('Salvo.'); } }, 'Salvar'), h('button', { class: 'btn sm', onclick: () => { t.value = padrao; } }, 'Voltar ao padrão'))); };
   const modo = ((S.config || {}).gemini || {}).modo || 'auto';
   return h('section', { class: 'panel stack', style: 'gap:14px' }, h('h2', null, '✨ Gemini: skill de títulos e prompts'),
-    h('div', { class: 'row' }, h('span', { class: 'sub' }, 'Como rodar:'), [['auto', 'Automático (chave do Gemini no Supabase)'], ['manual', 'No meu Gemini (copiar e colar)']].map(([k, n]) => h('button', { class: 'pill' + (modo === k ? ' on' : ''), onclick: () => { salvarDoc('config/gemini', { modo: k }); S.geminiSemChave = false; } }, n))),
-    S.geminiSemChave ? h('div', { class: 'banner' }, 'A chave GEMINI_API_KEY ainda não está no Supabase: por enquanto tudo roda no modo copiar e colar.') : null,
+    h('div', { class: 'row' }, h('span', { class: 'sub' }, 'Como rodar:'), [['auto', 'Automático (ligado direto)'], ['manual', 'Copiar e colar (só se o automático falhar)']].map(([k, n]) => h('button', { class: 'pill' + (modo === k ? ' on' : ''), onclick: () => { salvarDoc('config/gemini', { modo: k }); S.geminiSemChave = false; } }, n))),
     area('skill_titulos', SKILL_PADRAO, 'Skill de títulos', 'Cole aqui as instruções do seu Gem de títulos. Vai em todo pedido de título, junto com os títulos que mais validaram no canal.'),
     area('prompt_roteiro', PROMPT_ROTEIRO_PADRAO, 'Prompt de roteiro', 'Usado no botão "Gerar o roteiro".'),
     area('prompt_recursos', PROMPT_RECURSOS_PADRAO, 'Prompt de recursos', 'Usado no botão "Buscar recursos".'));
