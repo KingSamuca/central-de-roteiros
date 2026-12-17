@@ -72,7 +72,7 @@ ${REGRAS}
 ${FORMATO}`;
 }
 
-async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000): Promise<string> {
+async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000, busca = false): Promise<string> {
   const k = Deno.env.get(PROV[p].chave)!; const modelo = PROV[p].modelo;
   if (p === 'claude') {
     const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': k, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -91,7 +91,8 @@ async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000): Pro
   let ultimo = '';
   for (const m of fila) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': k, 'content-type': 'application/json' },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: comoJson ? 'application/json' : 'text/plain', maxOutputTokens: max } }) });
+      // com busca no Google (recursos reais do YouTube) o Gemini não aceita resposta em JSON forçado: pede texto e a Central lê o JSON
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], ...(busca ? { tools: [{ google_search: {} }] } : {}), generationConfig: { ...(busca ? {} : { responseMimeType: comoJson ? 'application/json' : 'text/plain' }), maxOutputTokens: max } }) });
     const d = await r.json();
     if (r.ok) return (d.candidates?.[0]?.content?.parts || []).map((x: any) => x.text || '').join('');
     ultimo = d?.error?.message || `Gemini ${r.status}`;
@@ -142,7 +143,7 @@ Deno.serve(async (req) => {
     const ls = disponiveis();
     if (!ls.length) return json({ erro: 'Falta a chave GEMINI_API_KEY nos segredos do Supabase.', semChave: true }, 503);
     const pv: Prov = ls.includes('gemini') ? 'gemini' : ls[0];
-    try { return json({ provedor: pv, texto: await chamar(pv, prompt, b.json !== false, Math.min(Math.max(+b.max || 8192, 512), 32768)) }); }
+    try { return json({ provedor: pv, texto: await chamar(pv, prompt, b.json !== false, Math.min(Math.max(+b.max || 8192, 512), 32768), !!b.busca && pv === 'gemini') }); }
     catch (e) { return json({ erro: `${PROV[pv].nome}: ${(e as Error).message}`.slice(0, 300) }, 502); }
   }
 

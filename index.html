@@ -1353,7 +1353,9 @@ const SKILL_PADRAO = `MÉTODO DE TÍTULOS DA LIVIA (canais de comentário sobre 
 const skillTitulos = () => (((S.config || {}).skill_titulos || {}).texto || '').trim() || SKILL_PADRAO;
 const REGRAS_TIT = `REGRAS FIXAS
 - 10 opções, todas diferentes entre si (ângulo, objeto e consequência diferentes). Títulos em inglês; o resto em português.
-- Sempre na estrutura validada do canal (veja os títulos que mais deram views acima). Até 100 caracteres.
+- Sempre numa das 3 estruturas validadas da skill e no estilo dos títulos que mais deram views acima. Entre 70 e 95 caracteres (nunca 100 ou mais).
+- "thumb" é o LOWER THIRD: 2 a 4 palavras em inglês que completam o título sem repetir as palavras dele.
+- Siga as palavras proibidas da skill (row, teen, Epstein, Allegedly, The Truth Behind etc.) e use as substituições dela (Soho House Circle, VIP Yacht Past, Sealed 1995 Record…).
 - A consequência é obrigatória, polêmica e pesada, e precisa despertar curiosidade ou um gatilho (raiva, humilhação, traição, medo de perder, "o que ela escondeu").
 - Afirmação direta e sensacionalista: nunca "allegedly", "reportedly", "rumors", "might", "could", "claims", nem "?" para amaciar (no máximo um "?!" de impacto).
 - Limites mesmo no rascunho: nada de crime, polícia, prisão, tribunal ou exame de laboratório apresentado como fato; nada sexual; nada de doença ou morte.`;
@@ -1364,7 +1366,7 @@ function promptTitulos(canal, pedido) {
   const lst = (a) => a.map((i) => `- ${i.titulo} (${fmtK(vw(i))} views)`).join('\n') || '- (sem dados ainda)';
   return `Você é o roteirista-chefe de títulos do canal ${c.nome} no YouTube (comentário sobre a família real britânica, foco em Harry e Meghan; público de 45 a 75+ anos, maioria mulheres do Reino Unido, EUA, Canadá e Austrália).
 
-SKILL DE TÍTULOS (siga à risca):
+SKILL royal-youtube-strategist DA LIVIA (siga à risca; aqui use o passo 2, títulos e lower thirds):
 ${skillTitulos()}
 
 ESTRUTURA VALIDADA — títulos que mais deram views${c.novo ? ' nos canais irmãos TDS e TCW' : ' neste canal'} (copie a estrutura, não o assunto):
@@ -1386,7 +1388,7 @@ async function gemini(prompt, op) {
   if (((S.config || {}).gemini || {}).modo === 'manual') return geminiManual(prompt, op);
   /* direto no Gemini pela função do Supabase: a pessoa só clica e vê a resposta */
   for (let tentativa = 0; tentativa < 2; tentativa++) {
-    const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'gemini', prompt, json: op.json !== false, max: op.max || 8192 } });
+    const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'gemini', prompt, json: op.json !== false, max: op.max || 8192, busca: !!op.busca } });
     if (!error && data && data.texto) return data.texto;
     let j = data; if (error) { try { j = await error.context.json(); } catch (e) { j = null; } }
     const msg = (j && j.erro) || (error && error.message) || 'O Gemini não respondeu.';
@@ -1551,6 +1553,7 @@ function painelResultados(canal, st) {
         h('div', { class: 'row', style: 'gap:6px' }, h('b', { class: 'num' }, k + 1), it.gatilho ? h('span', { class: 'chip', style: 'background:#FDE8E8;color:#A12626' }, it.gatilho) : null, chipNota(it.titulo, canal, null), cont),
         tit,
         h('div', { class: 'sub', style: 'font-weight:400' }, it.ideia ? h('span', null, h('b', null, '💡 '), it.ideia, ' ') : null, it.consequencia ? h('span', null, h('b', null, ' 💥 '), it.consequencia) : null),
+        it.thumb ? h('div', { class: 'sub', style: 'font-weight:400;font-size:12px' }, h('b', null, 'Lower third: '), it.thumb) : null,
         it.por_que ? h('div', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'De onde veio: ' + it.por_que) : null,
         h('div', { class: 'row' },
           h('button', { class: 'btn sm dark', onclick: () => enviarTitulo(canal, it) }, S.dono ? '✓ Aprovar e agendar' : '📤 Enviar para a Livia aprovar'),
@@ -1561,12 +1564,12 @@ function enviarTitulo(canal, it) {
   const st = cria(); const dias = proximosDias(canal, 12);
   const livre = st.dia || (dias.find((d) => !d.ocupado) || dias[0]).dia;
   const sel = h('select', { 'aria-label': 'Dia de postar' }, dias.map((d) => h('option', { value: d.dia, selected: d.dia === livre ? true : null }, `${fmtDia(d.dia)}${d.ocupado ? ' (já tem vídeo)' : d.sug ? ' · agenda: ' + rotuloSug(d.sug) : ''}`)));
-  const thumb = h('input', { value: it.thumb || '', placeholder: 'Texto da thumb (opcional)' });
+  const thumb = h('input', { value: it.thumb || '', placeholder: 'Lower third (2 a 4 palavras)' });
   const fundo = h('div', { class: 'modalfundo', onclick: (e) => { if (e.target === fundo) fundo.remove(); } });
   fundo.append(h('div', { class: 'modal panel', role: 'dialog', 'aria-label': 'Enviar título' },
     h('h2', null, S.dono ? 'Aprovar e agendar' : 'Enviar para a Livia aprovar'),
     h('b', { style: 'font-size:16px' }, it.titulo),
-    h('label', { class: 'field' }, 'Dia de postar', sel), h('label', { class: 'field' }, 'Thumb', thumb),
+    h('label', { class: 'field' }, 'Dia de postar', sel), h('label', { class: 'field' }, 'Lower third', thumb),
     h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn', onclick: () => fundo.remove() }, 'Cancelar'),
       h('button', { class: 'btn ok', onclick: async () => {
         if (it.titulo.length > 100) return toast('Encurte o título: o YouTube aceita até 100 caracteres.');
@@ -1667,7 +1670,7 @@ function painelTitulo(it) {
       : h('div', { class: 'row' }, h('button', { class: 'btn dark', onclick: () => { salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'pendente', tituloEnviadoEm: Date.now() }); toast('Reenviado para a Livia.'); } }, pend ? 'Salvar título' : '📤 Reenviar para a Livia'),
         h('button', { class: 'btn', onclick: () => { const st = cria(); st.ideia = it.ideia || ''; st.conseq = it.consequencia || ''; irPara('criar'); } }, 'Gerar outros títulos com essa ideia')));
 }
-const PROMPT_ROTEIRO_PADRAO = `Escreva o roteiro de narração (em inglês) de um vídeo de 24 a 30 minutos para um canal faceless de comentário sobre a família real britânica, com cortes reais de entrevistas (soundbites) a cada 30-45 segundos.
+const PROMPT_ROTEIRO_PADRAO_ANTIGO = `Escreva o roteiro de narração (em inglês) de um vídeo de 24 a 30 minutos para um canal faceless de comentário sobre a família real britânica, com cortes reais de entrevistas (soundbites) a cada 30-45 segundos.
 Estrutura que segura o público:
 - Cold open de choque (sem "olá, bem-vindos"): comece com a tese mais forte e marque [SOUNDBITE: quem fala e o que diz] logo nos primeiros 20 segundos.
 - No minuto 1, a virada: desmonte a versão oficial e plante a pergunta que segura até o fim.
@@ -1676,12 +1679,14 @@ Estrutura que segura o público:
 - Promessas fortes do título, mas sem afirmar crime, laudo ou decisão judicial como fato: use "according to", "insiders claim", documentos e contradições.
 - Final em formato de júri: deixe a pergunta para os comentários ("Was Harry fooled, or was he complicit? Give me the brutal truth in the comments").
 Marque os cortes assim: [SOUNDBITE: pessoa — o que diz]. Sem marcações de câmera, só narração e cortes.`;
-const PROMPT_RECURSOS_PADRAO = `Liste os recursos que a editora precisa buscar para montar este vídeo: falas reais (soundbites) de autoridades e entrevistas, imagens, vídeos de apoio (b-roll) e documentos/manchetes. Para cada um, diga o que é, de onde provavelmente vem e o termo exato para buscar no YouTube ou no Google.`;
+const PROMPT_ROTEIRO_PADRAO = `Use o passo 4 da skill (esqueleto longo sem minutagem: Modelo A ou B, Opening + 6 a 7 capítulos + Closing com pergunta provocativa, tripé visual dos primeiros 60 segundos e todas as travas do roteiro) e escreva a NARRAÇÃO COMPLETA em inglês para um vídeo de 24 a 30 minutos, com cortes reais marcados assim: [SOUNDBITE: pessoa — o que diz]. Atribua tudo às autoridades ou insiders citados.`;
+const PROMPT_RECURSOS_PADRAO = `Use o passo 3 da skill: pesquise no YouTube 8 vídeos REAIS de autoridades que aparecem em câmera (nada de canal faceless ou narrado por IA), priorizando os canais da lista da skill. Não invente link: só traga vídeos que você encontrou de verdade na busca.`;
+const PROMPT_RECURSOS_PADRAO_ANTIGO2 = `Liste os recursos que a editora precisa buscar para montar este vídeo: falas reais (soundbites) de autoridades e entrevistas, imagens, vídeos de apoio (b-roll) e documentos/manchetes. Para cada um, diga o que é, de onde provavelmente vem e o termo exato para buscar no YouTube ou no Google.`;
 const cfgTxt = (k, padrao) => (((S.config || {})[k] || {}).texto || '').trim() || padrao;
 function painelGemini(it) {
   S.gem = S.gem || {}; const g = S.gem[it.id] || {};
   const c = CH[it.canal];
-  const ctx = `Canal: ${c.nome}\nTítulo aprovado: ${it.titulo}\n${it.ideia ? 'Ideia: ' + it.ideia + '\n' : ''}${it.consequencia ? 'Consequência: ' + it.consequencia + '\n' : ''}${it.subnicho ? 'Tema: ' + it.subnicho + '\n' : ''}`;
+  const ctx = `SKILL royal-youtube-strategist DA LIVIA:\n${skillTitulos()}\n\nCanal: ${c.nome}\nTítulo aprovado: ${it.titulo}\n${it.thumb ? 'Lower third: ' + it.thumb + '\n' : ''}${it.ideia ? 'Ideia: ' + it.ideia + '\n' : ''}${it.consequencia ? 'Consequência: ' + it.consequencia + '\n' : ''}${it.subnicho ? 'Tema: ' + it.subnicho + '\n' : ''}`;
   const gerarRoteiro = async () => {
     if (it.roteiro && it.roteiro.trim().length > 200 && !g.confirma) { S.gem[it.id] = { ...g, confirma: true }; render(); return; }
     S.gem[it.id] = { rodando: 'Montando a estrutura do roteiro…' }; render();
@@ -1691,7 +1696,8 @@ function painelGemini(it) {
       if (manual) {
         texto = await gemini(`${cfgTxt('prompt_roteiro', PROMPT_ROTEIRO_PADRAO)}\n\n${ctx}\nEscreva o roteiro completo (cerca de 4.000 palavras).`, { json: false, explica: 'Copie o pedido, cole no seu Gemini e cole aqui o roteiro que ele devolver.' });
       } else {
-        const est = lerJSON(await gemini(`${cfgTxt('prompt_roteiro', PROMPT_ROTEIRO_PADRAO)}\n\n${ctx}\nPrimeiro, só a ESTRUTURA: divida o vídeo em 7 blocos. Responda só JSON: {"blocos":[{"titulo":"nome curto","resumo":"o que acontece e qual mistério abre ou fecha"}]}`, { json: true }));
+        const est = lerJSON(await gemini(`${cfgTxt('prompt_roteiro', PROMPT_ROTEIRO_PADRAO)}\n\n${ctx}\nPrimeiro, só o ESQUELETO: escolha o modelo (A ou B), o tripé visual dos primeiros 60 segundos e divida em Opening + 6 ou 7 capítulos + Closing. Responda só JSON: {"modelo":"Modelo A ou B e por quê, em português","tripe":["visual 1","visual 2","visual 3"],"thumb":"direção da thumb em 3 partes, em português","blocos":[{"titulo":"nome curto","resumo":"o que acontece e qual mistério abre ou fecha"}]}`, { json: true }));
+        salvar(it.id, { esqueleto: { modelo: String(est.modelo || ''), tripe: (est.tripe || []).map(String).slice(0, 3), thumb: String(est.thumb || ''), blocos: (est.blocos || []).slice(0, 9) } });
         const blocos = (est.blocos || []).slice(0, 9);
         for (let k = 0; k < blocos.length; k++) {
           S.gem[it.id] = { rodando: `Escrevendo o bloco ${k + 1} de ${blocos.length}: ${blocos[k].titulo}` }; render();
@@ -1708,8 +1714,11 @@ function painelGemini(it) {
   const buscarRecursos = async () => {
     S.gem[it.id] = { rodando: 'Buscando recursos…' }; render();
     try {
-      const r = lerJSON(await gemini(`${cfgTxt('prompt_recursos', PROMPT_RECURSOS_PADRAO)}\n\n${ctx}${it.roteiro ? '\nRoteiro:\n' + it.roteiro.slice(0, 24000) : ''}\n\nResponda só JSON: {"recursos":[{"tipo":"fala | imagem | video | documento","o_que":"o que é, em português","fonte":"de onde vem","busca":"termo exato para buscar (em inglês)"}]}`, { json: true }));
-      const rec = (r.recursos || []).slice(0, 40).map((x) => ({ tipo: String(x.tipo || ''), o_que: String(x.o_que || ''), fonte: String(x.fonte || ''), busca: String(x.busca || '') }));
+      const r = lerJSON(await gemini(`${cfgTxt('prompt_recursos', PROMPT_RECURSOS_PADRAO)}\n\n${ctx}${it.roteiro ? '\nRoteiro:\n' + it.roteiro.slice(0, 20000) : ''}\n\nResponda SÓ com um JSON (sem texto fora dele): {"videos":[{"canal":"","titulo":"","url":"https://www.youtube.com/watch?v=...","info":"duração/views se souber","capitulo":"qual capítulo do roteiro ele apoia"}],"outros":[{"tipo":"imagem | documento | video","o_que":"o que é, em português","busca":"termo para buscar, em inglês"}]}`, { json: false, busca: true, max: 8192 }));
+      const ok = (u) => /^https:\/\/(www\.|m\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{6,}/.test(String(u || ''));
+      const rec = [
+        ...(r.videos || []).slice(0, 12).map((x) => ({ tipo: 'fala', o_que: `${x.canal ? x.canal + ' — ' : ''}${x.titulo || ''}${x.info ? ' (' + x.info + ')' : ''}`, fonte: x.capitulo ? 'Apoia: ' + x.capitulo : '', url: ok(x.url) ? String(x.url) : '', busca: ok(x.url) ? '' : `${x.canal || ''} ${x.titulo || ''}`.trim() })),
+        ...(r.outros || r.recursos || []).slice(0, 20).map((x) => ({ tipo: String(x.tipo || ''), o_que: String(x.o_que || ''), fonte: String(x.fonte || ''), busca: String(x.busca || '') }))];
       salvar(it.id, { recursos: rec }); S.gem[it.id] = { ok: rec.length + ' recursos para buscar.' };
     } catch (e) { S.gem[it.id] = { erro: e.message === 'Cancelado.' ? '' : e.message }; }
     render();
@@ -1719,11 +1728,17 @@ function painelGemini(it) {
     h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, '✨ Gemini'), h('span', { class: 'sub' }, it.dataPost ? 'Postar ' + fmtDia(it.dataPost) : '')),
     h('div', { class: 'row' },
       h('button', { class: 'btn dark', disabled: !!g.rodando, onclick: gerarRoteiro }, g.confirma ? 'Sim, gerar de novo (o atual fica guardado)' : it.roteiro ? '↻ Gerar o roteiro de novo' : '📝 Gerar o roteiro'),
-      h('button', { class: 'btn', disabled: !!g.rodando, onclick: buscarRecursos }, '🔎 Buscar recursos (falas, imagens, vídeos)')),
+      h('button', { class: 'btn', disabled: !!g.rodando, onclick: buscarRecursos }, '🔎 Buscar 8 vídeos de autoridades (recursos)')),
     g.rodando ? h('span', { class: 'sub' }, '⏳ ' + g.rodando) : null, g.ok ? h('span', { class: 'sub', style: 'color:#2B8A3E' }, '✓ ' + g.ok) : null, g.erro ? h('span', { class: 'sub', style: 'color:#C92A2A' }, g.erro) : null,
+    it.esqueleto ? h('details', null, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Esqueleto, tripé dos 60 segundos e thumb'),
+      h('div', { class: 'stack', style: 'gap:6px;margin-top:8px;font-size:14px' }, it.esqueleto.modelo ? h('div', null, h('b', null, 'Modelo: '), it.esqueleto.modelo) : null,
+        (it.esqueleto.tripe || []).length ? h('div', null, h('b', null, 'Primeiros 60 segundos: '), it.esqueleto.tripe.join(' · ')) : null,
+        it.esqueleto.thumb ? h('div', null, h('b', null, 'Thumb: '), it.esqueleto.thumb) : null,
+        h('ol', { style: 'margin:0;padding-left:20px' }, (it.esqueleto.blocos || []).map((b) => h('li', null, h('b', null, b.titulo), ' — ', b.resumo))))) : null,
     (it.recursos || []).length ? h('details', { open: true }, h('summary', { style: 'cursor:pointer;font-weight:600' }, `Recursos para buscar (${it.recursos.length})`),
       h('div', { class: 'stack', style: 'gap:6px;margin-top:8px' }, it.recursos.map((x) => h('div', { class: 'row', style: 'gap:8px;align-items:flex-start;flex-wrap:nowrap' }, h('span', null, ic[normT(x.tipo).split(' ')[0]] || '•'),
         h('div', { class: 'stack', style: 'gap:2px;flex:1' }, h('span', { style: 'font-size:14px' }, x.o_que), h('span', { class: 'sub', style: 'font-weight:400' }, x.fonte),
+          x.url ? h('div', null, h('a', { class: 'btn sm dark', href: x.url, target: '_blank', rel: 'noopener', style: 'display:inline-flex;align-items:center;text-decoration:none' }, '▶ Abrir o vídeo')) : null,
           x.busca ? h('div', { class: 'row', style: 'gap:6px' }, h('a', { class: 'btn sm', href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(x.busca), target: '_blank', rel: 'noopener', style: 'display:inline-flex;align-items:center;text-decoration:none' }, 'YouTube: ' + x.busca.slice(0, 50)), h('a', { class: 'btn sm', href: 'https://www.google.com/search?q=' + encodeURIComponent(x.busca), target: '_blank', rel: 'noopener', style: 'display:inline-flex;align-items:center;text-decoration:none' }, 'Google')) : null))))) : null);
 }
 /* configurações do Gemini (só a admin) */
@@ -1734,7 +1749,7 @@ function painelConfigGemini() {
   const modo = ((S.config || {}).gemini || {}).modo || 'auto';
   return h('section', { class: 'panel stack', style: 'gap:14px' }, h('h2', null, '✨ Gemini: skill de títulos e prompts'),
     h('div', { class: 'row' }, h('span', { class: 'sub' }, 'Como rodar:'), [['auto', 'Automático (ligado direto)'], ['manual', 'Copiar e colar (só se o automático falhar)']].map(([k, n]) => h('button', { class: 'pill' + (modo === k ? ' on' : ''), onclick: () => { salvarDoc('config/gemini', { modo: k }); S.geminiSemChave = false; } }, n))),
-    area('skill_titulos', SKILL_PADRAO, 'Skill de títulos', 'Cole aqui as instruções do seu Gem de títulos. Vai em todo pedido de título, junto com os títulos que mais validaram no canal.'),
+    area('skill_titulos', SKILL_PADRAO, 'Skill royal-youtube-strategist', 'É a sua habilidade do Gemini. Vai em todo pedido: títulos, roteiro, recursos e thumb. Se mudar a habilidade lá, cole a nova versão aqui.'),
     area('prompt_roteiro', PROMPT_ROTEIRO_PADRAO, 'Prompt de roteiro', 'Usado no botão "Gerar o roteiro".'),
     area('prompt_recursos', PROMPT_RECURSOS_PADRAO, 'Prompt de recursos', 'Usado no botão "Buscar recursos".'));
 }
