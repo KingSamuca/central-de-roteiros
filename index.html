@@ -56,15 +56,44 @@ main{flex:999 1 560px;padding:32px clamp(16px,3vw,40px) 56px;display:flex;flex-d
 .field textarea{height:auto;padding:12px;line-height:1.55;resize:vertical}
 .empty{font-size:13px;color:var(--mute);padding:8px 4px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14161A;color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;z-index:50;max-width:90vw}
+.passo{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.cpick{height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--line);background:var(--panel);font-weight:600;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;gap:10px}
+.cpick .dot{width:10px;height:10px;border-radius:5px}
+.cpick.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--panel))}
+.duas{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.caixa>span{display:flex;flex-direction:column;gap:2px;font-size:16px;color:var(--ink);font-weight:700}
+.caixa small{font-size:12px;font-weight:500;color:var(--mute)}
+.caixa textarea{min-height:110px;font-size:16px}
+.cats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.cat{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.tchip{min-height:34px;padding:6px 12px;border-radius:17px;border:1px solid var(--line);background:var(--panel);font-size:13px;font-weight:500;cursor:pointer}
+.tchip.ok{border-color:#8CC79A}
+.tchip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.res{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--line);border-radius:12px}
+.res .num{width:24px;height:24px;border-radius:12px;background:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+.titin{width:100%;height:auto;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:600 17px/1.35 'Space Grotesk',Inter,sans-serif;background:var(--field);color:var(--ink)}
+.vgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.vcard{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.vcard .thumbw img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;display:block;background:var(--soft)}
+.vcard.mini{flex-direction:row}.vcard.mini .thumbw{flex:0 0 120px}
+.avatar{width:24px;height:24px;border-radius:12px;color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none}
+nav a .badge{margin-left:8px;background:#E8590C;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700}
+.modalfundo{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{width:min(640px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.modal select,.modal input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--field);font-size:15px}
+.avisos{border-color:#E8590C}
+.aviso-titulo,.aviso-roteiro,.aviso-fazer{font-size:12px;font-weight:700;color:#E8590C}.aviso-ajuste{font-size:12px;font-weight:700;color:#C92A2A}
+.vrow.on{outline:2px solid var(--ink)}
 .banner{padding:12px 16px;border-radius:10px;background:#FFF1DB;color:light-dark(#6B3A00,#C6B49E);font-size:13px}
 </style>
 <div id="app">
 <nav id="nav">
 <div class="brand"><b>Central de Roteiros</b><span>4 canais · Livia + Vitória</span></div>
-<a data-g="hoje">Hoje</a>
-<a data-g="agenda">Agenda</a>
-<a data-g="ideias">Ideias</a>
-<a data-g="numeros">Números</a>
+<a data-g="criar">✨ Títulos</a>
+<a data-g="agenda">📅 Agenda</a>
+<a data-g="roteiro">📝 Roteiros</a>
+<a data-g="estudos">🔎 Estudos</a>
+<a data-g="numeros">📊 Números</a>
 <div class="sec">Canais</div>
 <div class="ch"><span class="dot" style="background:#E64980"></span>The Daily Spill</div>
 <div class="ch"><span class="dot" style="background:#4DABF7"></span>The Crown Wire</div>
@@ -417,8 +446,8 @@ function rpmCanal(canal) { const r = S.itens.filter((i) => i.canal === canal).ma
 const PERMS = [
   ['receita', 'Receita, RPM, projeção e faturamento', 'Protegido pelo banco: sem essa permissão os valores nem chegam ao computador da pessoa.', false],
   ['relatorio', 'Relatório da semana (views e meta)', 'O faturamento dentro do relatório também exige a permissão de receita.', false],
-  ['metricas', 'Métricas dos vídeos (views, CTR, % assistido)', 'Tela Métricas, notas nos dias e alertas de clique.', true],
-  ['estrategia', 'Radar de temas, Agenda do mês e estratégia', 'Por que cada dia foi escolhido, temas saturados, faixas e meta de vídeos.', true],
+  ['metricas', 'Métricas dos vídeos (views, CTR, % assistido)', 'Tela Números, views nos dias da agenda e alertas de clique. Sem isso a pessoa vê só se o vídeo deu certo ou não.', false],
+  ['estrategia', 'Radar de temas e estratégia', 'Por que cada dia foi escolhido, temas saturados, faixas e meta de vídeos.', false],
   ['comentarios', 'O que o público pede (comentários)', 'Perguntas e pedidos tirados dos comentários.', true]
 ];
 function pode(p) { if (S.admin) return true; const v = (S.perms || {})[p]; if (v === true || v === false) return v; const d = PERMS.find((x) => x[0] === p); return d ? d[3] : false; }
@@ -433,7 +462,7 @@ async function carregarFin() {
 async function salvarFin(linha) { if (!pode('receita')) return; S.fin = { ...(S.fin || {}), [linha.chave]: linha }; const { error } = await sb.from('kgd_roteiros_financeiro').upsert({ ...linha, atualizado: new Date().toISOString() }); if (error) toast('Não salvou: ' + error.message); refresh(); }
 function aplicarPermissoesNav() {
   document.querySelectorAll('nav a[data-g]').forEach((a) => { a.hidden = !GRUPOS[a.dataset.g].some(([k]) => paginaPermitida(k)); });
-  if (!paginaPermitida(S.page)) irPara('hoje');
+  if (!paginaPermitida(S.page)) irPara('criar');
 }
 /* valor de um vídeo para o plano: views (igual para toda a equipe). Vídeo novo é corrigido pela idade. */
 function valor(i) {
@@ -620,6 +649,8 @@ async function carregarNicho() {
       }
     } catch (e) { /* sem acesso */ }
   }
+  /* só vídeos sobre a família real (tira política, esporte e polêmicas dos apresentadores) */
+  if (lista) lista = lista.filter((v) => v && v.titulo && NICHO_ROYAL.test(normT(v.titulo)));
   S.nicho = lista || []; S.nichoOk = !!lista; S.nichoCarregando = false; refresh();
   if (lista && lista.length && !S._manteve) { S._manteve = true; setTimeout(() => manterBancoTestes(), 4000); }
 }
@@ -981,6 +1012,16 @@ function painelMeuTitulo(canal, dia, ctx) {
     h('div', null, colocar));
 }
 function abrirSlot(canal, dia, sug) {
+  if (!S.dono && !S.admin && !pode('estrategia') && !sug.alerta) {
+    const ttl = sug.tema ? sug.tema.nome + (sug.temaB ? ' + ' + sug.temaB : '') : sug.ref ? sug.ref.titulo : sug.nicho ? sug.nicho.titulo : 'Teste';
+    sheet.replaceChildren(
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row', style: 'gap:6px' }, chipC(canal), chipSlot(sug.tipo), h('span', { class: 'sub' }, fmtDia(dia))), h('button', { class: 'btn sm', onclick: fecharSlot }, 'Fechar')),
+      h('h1', { style: 'font-size:clamp(22px,2.4vw,30px)' }, ttl),
+      h('span', { class: 'sub', style: 'font-weight:400;font-size:14px' }, ({ Funciona: 'Tema que está dando certo: mantenha o tema e traga um ângulo novo.', Voltar: 'Vídeo que já deu certo e descansou: volte com uma consequência nova.', Teste: 'Dia de testar algo novo.' })[sug.tipo] || ''),
+      sug.nota ? h('div', { class: 'banner' }, sug.nota) : null,
+      h('div', null, h('button', { class: 'btn dark', onclick: () => { fecharSlot(); S.canalAtivo = canal; S.cria = null; usarAgenda(canal, { dia, sug }); irPara('criar'); } }, '✨ Criar o título deste dia')));
+    drawer.classList.add('open'); return;
+  }
   S.aberto = null; S.slotAberto = true;
   const temas = radar(canal);
   const tipo = sug.tipo; const tema = sug.tema; const nicho = sug.nicho;
@@ -1050,6 +1091,7 @@ function abrirSlot(canal, dia, sug) {
   sheet.replaceChildren(...[
     h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row', style: 'gap:6px' }, chipC(canal), chipSlot(tipo), sug.manual ? chip('#F1F2F4', '#3B3F48', 'fixado pela equipe') : null, h('span', { class: 'sub' }, fmtDia(dia))), h('button', { class: 'btn', onclick: fecharSlot }, 'Fechar')),
     h('h1', { style: 'font-size:clamp(24px,2.6vw,32px)' }, titulo),
+    sug.alerta ? null : h('div', null, h('button', { class: 'btn dark', onclick: () => { fecharSlot(); S.canalAtivo = canal; S.cria = null; usarAgenda(canal, { dia, sug }); irPara('criar'); } }, '✨ Criar o título deste dia na tela Títulos')),
     h('span', { class: 'sub', style: 'font-weight:400' }, sug.alerta ? 'Trocar título e thumb do vídeo já publicado.' : SLOT[tipo].dica + (sug.porque ? ' ' + sug.porque : '') + (sug.prov ? ' (Provável: confirma 7 dias antes, conforme os resultados.)' : '')),
     ref ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:6px;border-color:#9FD8AE' },
       h('span', { class: 'sub', style: 'font-size:12px' }, 'Vídeo validado que volta (a base da remodelagem)'),
@@ -1269,21 +1311,450 @@ async function gerarRemodelagem(it) {
   toast('Tema bom! Remodelagem criada para daqui 2 dias em Ideias › Validadas.');
 }
 
+/* ======================= V3: tela Títulos (início), fluxo simples e Estudos ======================= */
+/* Categorias de temas, montadas a partir dos subnichos e títulos que já rodaram no TDS e no TCW. */
+const CATEGORIAS = [
+  { id: 'filhos', nome: 'Filhos e DNA', icone: '🧬', temas: [
+    ['Half Siblings', /half.?sibling|meio.?irm/], ['DNA', /\bdna\b|paternity|paternidade/], ['Barriga de aluguel', /surrog|barriga|aluguel|moonbump|\bbump\b/],
+    ['Verdadeira mãe / verdadeiro pai', /mystery woman|real mother|real father|biological|verdadeir|mother of|father of/], ['Nascimento e hospital', /birth|portland|hospital|nascimento|certificate|certidao/],
+    ['Custódia e passaportes', /custody|passport|custodia|passaporte/]] },
+  { id: 'aparencia', nome: 'Aparência e a Kate', icone: '💄', temas: [
+    ['Cirurgias', /surgery|facelift|nose job|plastic|cirurg|botox|\bface\b/], ['Ozempic', /ozempic/], ['Comparação com a Kate', /kate|catherine|copykate|copiar|rivalidade/],
+    ['Obsessão por William', /william/], ['Idade real', /real age|idade|1974|older than/]] },
+  { id: 'passado', nome: 'Passado antes do Harry', icone: '🕵️', temas: [
+    ['Yacht girl', /yacht|iate/], ['Soho House', /soho/], ['Epstein', /epstein/], ['Prince Andrew', /andrew/], ['Hollywood e Suits', /hollywood|suits|toronto|actress/],
+    ['Filha secreta', /daughter|filha/], ['Primeiro casamento (Trevor)', /trevor|first marriage|primeiro casamento/]] },
+  { id: 'divorcio', nome: 'Casamento e divórcio', icone: '💔', temas: [
+    ['Harry vai embora', /walks out|walked out|leaves|vai embora|flees|moves out|\bdump/], ['Divórcio', /divorc|split|separa/], ['Bilionário / próximo marido', /billionaire|bilion|next husband|replace harry|proximo alvo/],
+    ['Casamento real (2018)', /royal wedding|wedding|casamento/], ['Outra mulher do Harry', /girlfriend|mystery blonde|other woman|chelsy|cressida/]] },
+  { id: 'familias', nome: 'Famílias', icone: '👑', temas: [
+    ['Família Markle (Doria, Thomas)', /markle|doria|thomas|samantha/], ['Rei e família real', /king|charles|royal family|familia real|natal|christmas|titles|titulos/], ['Volta ao Reino Unido', /\buk\b|britain|reino unido|return/]] }
+];
+const TEMA_RE = Object.fromEntries(CATEGORIAS.flatMap((c) => c.temas.map(([n, re]) => [n, re])));
+const fonteCanais = (canal) => (CH[canal] && CH[canal].novo ? ['TDS', 'TCW'] : [canal]);
+const videosDe = (canal) => S.itens.filter((i) => fonteCanais(canal).includes(i.canal) && i.fase === 'producao' && vw(i) > 0);
+const ehBom = (i) => classeVideo(i) === 'bom' || vw(i) >= 50000;
+function statsTema(canal, nome) {
+  const re = TEMA_RE[nome]; const vs = videosDe(canal).filter((i) => re.test(normT((i.subnicho || '') + ' ' + i.titulo)));
+  const bons = vs.filter(ehBom); const melhor = [...vs].sort((a, b) => vw(b) - vw(a))[0] || null;
+  return { n: vs.length, bons: bons.length, melhor, validados: [...bons].sort((a, b) => vw(b) - vw(a)).slice(0, 4) };
+}
+function estruturaCanal(canal) {
+  const vs = videosDe(canal); const top = [...vs].sort((a, b) => vw(b) - vw(a)).slice(0, 15);
+  const ruins = vs.filter((i) => classeVideo(i) === 'ruim').sort((a, b) => (b.dataPost || '').localeCompare(a.dataPost || '')).slice(0, 6);
+  return { top, ruins };
+}
+const SKILL_PADRAO = `MÉTODO DE TÍTULOS DA LIVIA (canais de comentário sobre Harry e Meghan)
+1. O público clica quando o título junta 3 coisas: (a) uma autoridade "detetive" na frente — Lady C (Lady Colin Campbell) ou Tom Bower; Palace insiders, Piers Morgan, a babá, o segurança ou a enfermeira também servem; (b) um pilar tabu: divórcio e novo parceiro (a nova mulher do Harry, o bilionário da Meghan), os filhos (DNA, barriga de aluguel, hospital Portland, certidão alterada, "half-siblings"), o passado escondido antes do casamento (Soho House, Yacht, Prince Andrew, lista de convidados), o dossiê da família Markle (os "10 anos sumidos" da Doria, as cartas do Thomas), aparência e a Kate (cirurgias, Ozempic, copiar a Kate, idade real); (c) uma consequência de pânico ou ruptura: Meghan PANICS / TRAPPED / HUMILIATED, Harry CUTS MEGHAN OFF / FILES FOR DIVORCE / WALKS OUT.
+2. Fórmula: [Autoridade] + [verbo de explosão: Drops BOMBSHELL / FINALLY EXPOSES / FINALLY REVEALS / REOPENS / LEAKS] + [um segredo concreto e tabu] + [reação de desespero ou consequência pesada]. Também funciona com a emoção na frente: "Meghan PANICS As Lady C Reveals …".
+3. Um segredo por título, concreto e com objeto: hospital Portland, certidão de nascimento, lista de convidados, chantagem de US$100M, câmeras escondidas, mansão de Montecito, aniversário de 40 anos. Nada de título que pareça notícia reciclada ou drama familiar passivo sem autoridade.
+4. "Tom Bower", "Lady C", "Harry" ou "Meghan" nas 3 primeiras palavras. 2 a 4 palavras em CAPS. Até 100 caracteres.
+5. Texto de thumb: 2 a 4 palavras de carimbo ("DNA BOMBSHELL!", "DIVORCE LEAKED!", "SHE LIED TO HARRY!").`;
+const skillTitulos = () => (((S.config || {}).skill_titulos || {}).texto || '').trim() || SKILL_PADRAO;
+const REGRAS_TIT = `REGRAS FIXAS
+- 10 opções, todas diferentes entre si (ângulo, objeto e consequência diferentes). Títulos em inglês; o resto em português.
+- Sempre na estrutura validada do canal (veja os títulos que mais deram views acima). Até 100 caracteres.
+- A consequência é obrigatória, polêmica e pesada, e precisa despertar curiosidade ou um gatilho (raiva, humilhação, traição, medo de perder, "o que ela escondeu").
+- Afirmação direta e sensacionalista: nunca "allegedly", "reportedly", "rumors", "might", "could", "claims", nem "?" para amaciar (no máximo um "?!" de impacto).
+- Limites mesmo no rascunho: nada de crime, polícia, prisão, tribunal ou exame de laboratório apresentado como fato; nada sexual; nada de doença ou morte.`;
+const FORMATO_TIT = `Responda SÓ com JSON, sem nada fora dele:
+{"analise":"(só quando pedido) em português","itens":[{"titulo":"...","ideia":"a ideia em português, 1 frase","consequencia":"a consequência em português, 1 frase","gatilho":"o gatilho em 1-3 palavras","thumb":"2 a 4 palavras","por_que":"1 frase: em qual título validado ou tema isso se apoia"}]}`;
+function promptTitulos(canal, pedido) {
+  const e = estruturaCanal(canal); const c = CH[canal];
+  const lst = (a) => a.map((i) => `- ${i.titulo} (${fmtK(vw(i))} views)`).join('\n') || '- (sem dados ainda)';
+  return `Você é o roteirista-chefe de títulos do canal ${c.nome} no YouTube (comentário sobre a família real britânica, foco em Harry e Meghan; público de 45 a 75+ anos, maioria mulheres do Reino Unido, EUA, Canadá e Austrália).
+
+SKILL DE TÍTULOS (siga à risca):
+${skillTitulos()}
+
+ESTRUTURA VALIDADA — títulos que mais deram views${c.novo ? ' nos canais irmãos TDS e TCW' : ' neste canal'} (copie a estrutura, não o assunto):
+${lst(e.top)}
+
+O QUE NÃO FUNCIONOU (não repita o formato nem o ângulo):
+${lst(e.ruins)}
+
+PEDIDO:
+${pedido}
+
+${REGRAS_TIT}
+
+${FORMATO_TIT}`;
+}
+/* chama o Gemini pela função do Supabase; sem chave (ou se a pessoa preferir), abre o modo "no meu Gemini" (copiar e colar) */
+async function gemini(prompt, op) {
+  op = op || {};
+  const manual = ((S.config || {}).gemini || {}).modo === 'manual' || S.geminiSemChave;
+  if (!manual) {
+    try {
+      const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'gemini', prompt, json: op.json !== false, max: op.max || 8192 } });
+      if (error) { let j = null; try { j = await error.context.json(); } catch (e) { /* segue */ } if (j && j.semChave) { S.geminiSemChave = true; return geminiManual(prompt, op); } throw new Error((j && j.erro) || error.message); }
+      if (data && data.texto) return data.texto;
+      throw new Error((data && data.erro) || 'O Gemini não respondeu.');
+    } catch (e) { if (/semChave|chave/i.test(e.message || '')) { S.geminiSemChave = true; return geminiManual(prompt, op); } throw e; }
+  }
+  return geminiManual(prompt, op);
+}
+function geminiManual(prompt, op) {
+  return new Promise((ok, falha) => {
+    const fundo = h('div', { class: 'modalfundo', onclick: (e) => { if (e.target === fundo) { fundo.remove(); falha(new Error('Cancelado.')); } } });
+    const resp = h('textarea', { rows: 8, placeholder: 'Cole aqui a resposta inteira do Gemini', style: 'width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--field)' });
+    const copiar = h('button', { class: 'btn dark', onclick: async () => { try { await navigator.clipboard.writeText(prompt); copiar.textContent = 'Copiado ✓'; } catch (e) { toast('Não consegui copiar. Selecione o texto abaixo e copie.'); } } }, '1. Copiar o pedido');
+    fundo.append(h('div', { class: 'modal panel', role: 'dialog', 'aria-label': 'Usar no meu Gemini' },
+      h('h2', null, 'Usar no seu Gemini'),
+      h('span', { class: 'sub', style: 'font-weight:400' }, op.explica || 'Copie o pedido, cole no seu Gemini (no Gem da sua skill de títulos, se quiser) e cole a resposta aqui embaixo.'),
+      h('div', { class: 'row' }, copiar, h('a', { class: 'btn', href: 'https://gemini.google.com/app', target: '_blank', rel: 'noopener', style: 'display:inline-flex;align-items:center;text-decoration:none' }, '2. Abrir o Gemini')),
+      h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer' }, 'Ver o pedido'), h('pre', { style: 'white-space:pre-wrap;font-size:12px;max-height:200px;overflow:auto' }, prompt)),
+      h('label', { class: 'field' }, '3. Resposta do Gemini', resp),
+      h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn', onclick: () => { fundo.remove(); falha(new Error('Cancelado.')); } }, 'Cancelar'), h('button', { class: 'btn ok', onclick: () => { if (!resp.value.trim()) return toast('Cole a resposta do Gemini.'); fundo.remove(); ok(resp.value); } }, 'Pronto'))));
+    document.body.append(fundo); copiar.focus();
+  });
+}
+function lerJSON(txt) {
+  const t = String(txt || '').replace(/```json|```/g, ''); const ini = t.indexOf('{'), fim = t.lastIndexOf('}');
+  if (ini < 0 || fim < ini) throw new Error('A resposta não veio no formato esperado. Tente de novo.');
+  return JSON.parse(t.slice(ini, fim + 1));
+}
+async function pedirTitulos(canal, pedido) {
+  const r = lerJSON(await gemini(promptTitulos(canal, pedido), { json: true }));
+  const itens = (Array.isArray(r.itens) ? r.itens : []).filter((i) => i && i.titulo).slice(0, 12).map((i) => ({ titulo: String(i.titulo).trim().slice(0, 140), ideia: String(i.ideia || ''), consequencia: String(i.consequencia || ''), gatilho: String(i.gatilho || ''), thumb: String(i.thumb || ''), por_que: String(i.por_que || '') }));
+  if (!itens.length) throw new Error('O Gemini não trouxe títulos. Tente de novo.');
+  return { analise: r.analise ? String(r.analise) : '', itens };
+}
+
+/* ---------- estado da tela Títulos ---------- */
+function canalAtivo() { if (!S.canalAtivo) { try { S.canalAtivo = localStorage.getItem('central-canal') || ''; } catch (e) { /* sem storage */ } } return CH[S.canalAtivo] ? S.canalAtivo : 'TDS'; }
+function escolherCanal(c) { S.canalAtivo = c; try { localStorage.setItem('central-canal', c); } catch (e) { /* sem storage */ } S.cria = { ...(S.cria || {}), temas: [], res: null, dia: null, origem: null }; render(); }
+const cria = () => (S.cria = S.cria || { ideia: '', conseq: '', temas: [], res: null, carregando: false });
+function proximosDias(canal, n) {
+  const plano = planoCompleto(); const out = []; const d0 = parse(hoje());
+  for (let k = 0; out.length < n && k < 40; k++) { const d = new Date(d0); d.setDate(d.getDate() + k); const dia = iso(d);
+    const ocupado = S.itens.some((i) => i.canal === canal && i.dataPost === dia && i.fase === 'producao');
+    out.push({ dia, ocupado, sug: plano[canal + '|' + dia] || null }); }
+  return out;
+}
+function primeiroNome() { return String(S.nome || '').split(/\s+/)[0] || 'equipe'; }
+
+/* avisos: o que cada pessoa precisa fazer agora */
+const tituloSt = (i) => i.tituloStatus || 'aprovado';
+const meu = (i) => [i.pessoa, i.criadoPor].includes(eu());
+function avisos() {
+  const its = S.itens.filter((i) => i.fase === 'producao' && (i.etapa || 0) < 3);
+  if (S.dono) return [
+    ...its.filter((i) => tituloSt(i) === 'pendente').map((i) => ({ i, tipo: 'titulo', txt: 'Título para aprovar' })),
+    ...its.filter((i) => i.aprovacao === 'enviado').map((i) => ({ i, tipo: 'roteiro', txt: 'Roteiro para aprovar' }))];
+  return [
+    ...its.filter((i) => meu(i) && tituloSt(i) === 'ajustes').map((i) => ({ i, tipo: 'ajuste', txt: 'A Livia pediu ajuste no título' })),
+    ...its.filter((i) => meu(i) && tituloSt(i) === 'aprovado' && i.tituloAprovadoEm && !i.roteiro && i.aprovacao !== 'enviado').map((i) => ({ i, tipo: 'fazer', txt: 'Título aprovado: faça o roteiro' })),
+    ...its.filter((i) => meu(i) && i.aprovacao === 'ajustes').map((i) => ({ i, tipo: 'ajuste', txt: 'A Livia pediu ajustes no roteiro' }))];
+}
+function marcarNav() {
+  const a = document.querySelector('nav a[data-g="roteiro"]'); if (!a) return;
+  const n = S.carregado ? avisos().length : 0; let b = a.querySelector('.badge');
+  if (!n) { if (b) b.remove(); return; }
+  if (!b) { b = h('span', { class: 'badge' }); a.append(b); } b.textContent = n;
+}
+/* aviso na hora quando o status de um item meu muda */
+function vigiarMudancas() {
+  const atual = Object.fromEntries(S.itens.map((i) => [i.id, tituloSt(i) + '|' + (i.aprovacao || '')]));
+  if (S._ultSt) S.itens.forEach((i) => {
+    const antes = S._ultSt[i.id]; if (!antes || antes === atual[i.id]) return;
+    if (!S.dono && meu(i)) {
+      if (tituloSt(i) === 'aprovado' && antes.startsWith('pendente')) toast('✅ Título aprovado: ' + i.titulo.slice(0, 60) + '… Agora é o roteiro.');
+      else if (tituloSt(i) === 'ajustes') toast('✏️ A Livia pediu ajuste no título: ' + (i.tituloNota || ''));
+      else if (i.aprovacao === 'aprovado' && !antes.endsWith('aprovado')) toast('✅ Roteiro aprovado: ' + i.titulo.slice(0, 60));
+      else if (i.aprovacao === 'ajustes') toast('✏️ A Livia pediu ajustes no roteiro.');
+    } else if (S.dono && (tituloSt(i) === 'pendente' || i.aprovacao === 'enviado') && antes !== atual[i.id]) toast('📬 Novo para aprovar: ' + i.titulo.slice(0, 70));
+  });
+  S._ultSt = atual; marcarNav();
+}
+
+/* ---------- tela Títulos ---------- */
+function pgCriar() {
+  const canal = canalAtivo(); const c = CH[canal]; const st = cria();
+  const ideia = h('textarea', { rows: 3, value: st.ideia, placeholder: 'Ex.: Meghan escondeu da família real quem é a verdadeira mãe da Lilibet', oninput: (e) => { st.ideia = e.target.value; } });
+  const conseq = h('textarea', { rows: 3, value: st.conseq, placeholder: 'Ex.: Harry descobre e corta a Meghan de vez / pede o divórcio', oninput: (e) => { st.conseq = e.target.value; } });
+  const rodar = async (btn, pedido, rotulo) => {
+    if (st.carregando) return; st.carregando = rotulo; st.res = null; render();
+    try { const r = await pedirTitulos(canal, pedido); st.res = { ...r, rotulo }; }
+    catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
+    st.carregando = false; render();
+    setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+  };
+  const temasTxt = () => st.temas.map((n) => { const s = statsTema(canal, n); return `${n}${s.validados.length ? ' — validou com: ' + s.validados.slice(0, 2).map((v) => `"${v.titulo}" (${fmtK(vw(v))})`).join('; ') : ''}`; }).join('\n');
+  const base = () => [st.ideia.trim() ? 'Ideia: ' + st.ideia.trim() : '', st.conseq.trim() ? 'Consequência: ' + st.conseq.trim() : '', st.temas.length ? 'Temas escolhidos (já validados):\n' + temasTxt() : '', st.origem ? 'Inspiração do nicho: ' + st.origem : ''].filter(Boolean).join('\n');
+  const acoes = {
+    titulos: () => { if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia (ou escolha um tema abaixo).'); rodar(null, `Gere 10 títulos a partir disto, mantendo a ideia e explorando a consequência (se a consequência estiver vazia, crie consequências fortes):\n${base()}`, 'títulos'); },
+    consequencias: () => { if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia (ou escolha um tema) para eu criar consequências.'); rodar(null, `Mantenha a ideia/tema e crie 10 CONSEQUÊNCIAS NOVAS, cada uma bem polêmica e diferente (ruptura, humilhação, perda, descoberta, ultimato…). Cada item traz a consequência e um título com ela:\n${base()}`, 'consequências'); },
+    angulo: () => { if (!st.temas.length && !st.ideia.trim()) return toast('Escolha um tema que deu certo.'); rodar(null, `Mantenha o tema e traga 10 ÂNGULOS NOVOS (outra prova, outra pessoa que descobre, outro momento, outro objeto concreto), cada um com consequência pesada:\n${base()}`, 'ângulos novos'); },
+    misturar: () => { if (st.temas.length < 2) return toast('Escolha 2 ou 3 temas para misturar.'); rodar(null, `MISTURE estes temas validados numa história só (a fusão precisa criar uma pergunta nova que só existe juntando os dois). 10 opções:\n${base()}`, 'mistura de temas'); },
+    sugerir: () => rodar(null, `A pessoa ainda não tem ideia. Sugira 10 pares de IDEIA + CONSEQUÊNCIA para hoje, apoiados nos temas que mais validaram no canal${proximoSug(canal) ? ' e na sugestão da agenda (' + proximoSug(canal) + ')' : ''}${ganchosQuentes().length ? ' e nos ganchos quentes do nicho agora: ' + ganchosQuentes().join('; ') : ''}. Cada item com um título pronto.\n${base()}`, 'sugestões da IA')
+  };
+  const blocoCanal = h('div', { class: 'row', role: 'radiogroup', 'aria-label': 'Canal' }, CANAIS.map((x) => h('button', { class: 'cpick' + (x.id === canal ? ' on' : ''), role: 'radio', 'aria-checked': x.id === canal ? 'true' : 'false', style: '--c:' + x.cor, onclick: () => escolherCanal(x.id) }, h('span', { class: 'dot', style: 'background:' + x.cor }), x.nome)));
+  const avs = avisos();
+  const caixaAvisos = avs.length ? h('section', { class: 'panel avisos' }, h('h2', null, S.dono ? `Esperando você (${avs.length})` : 'Seus avisos'),
+    avs.slice(0, 6).map((a) => h('button', { class: 'vrow', style: 'text-align:left;flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap', onclick: () => { S.sel = a.i.id; irPara('roteiro'); } },
+      chipC(a.i.canal), h('span', { class: 'aviso-' + a.tipo }, a.txt), h('b', { style: 'flex:1 1 260px;font-size:14px' }, a.i.titulo), h('span', { class: 'sub' }, a.i.dataPost ? fmtDia(a.i.dataPost) : '')))) : null;
+  const agendaHoje = proximosDias(canal, 5).filter((x) => !x.ocupado && x.sug).slice(0, 3);
+  return [
+    h('header', { class: 'head' }, h('div', { class: 'stack', style: 'gap:6px' }, h('h1', null, `Bem-vinda, ${primeiroNome()}!`), h('span', { class: 'sub', style: 'font-size:15px' }, 'Escolha o canal e comece pela ideia e pela consequência.'))),
+    caixaAvisos,
+    h('section', { class: 'panel stack', style: 'gap:14px' }, h('span', { class: 'passo' }, '1 · Canal de hoje'), blocoCanal),
+    h('section', { class: 'panel stack', style: 'gap:14px;border-color:' + c.cor },
+      h('span', { class: 'passo' }, '2 · Sua ideia e a consequência'),
+      h('div', { class: 'duas' }, h('label', { class: 'field caixa' }, h('span', null, '💡 Ideia', h('small', null, 'O que aconteceu / o segredo')), ideia), h('label', { class: 'field caixa' }, h('span', null, '💥 Consequência', h('small', null, 'O que isso causa: ruptura, pânico, humilhação')), conseq)),
+      st.temas.length ? h('div', { class: 'row' }, h('span', { class: 'sub' }, 'Temas escolhidos:'), st.temas.map((n) => h('button', { class: 'pill on', title: 'Tirar', onclick: () => { st.temas = st.temas.filter((x) => x !== n); render(); } }, n + ' ×'))) : null,
+      st.origem ? h('div', { class: 'row' }, h('span', { class: 'sub' }, 'Inspirado em: ' + st.origem.slice(0, 120)), h('button', { class: 'btn sm', onclick: () => { st.origem = null; render(); } }, 'Tirar')) : null,
+      h('div', { class: 'row' },
+        h('button', { class: 'btn dark', disabled: !!st.carregando, onclick: acoes.titulos }, '✨ Gerar 10 títulos'),
+        h('button', { class: 'btn', disabled: !!st.carregando, onclick: acoes.consequencias }, '💥 10 consequências novas'),
+        h('button', { class: 'btn', disabled: !!st.carregando, onclick: acoes.sugerir }, '🤔 Não tenho ideia: a IA sugere'),
+        st.ideia || st.conseq || st.temas.length ? h('button', { class: 'btn sm', onclick: () => { S.cria = null; render(); } }, 'Limpar') : null)),
+    h('section', { class: 'panel stack', style: 'gap:14px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'passo' }, '3 · Ou comece por um tema que já deu certo'), h('span', { class: 'sub' }, c.novo ? 'Canal novo: usando o que validou no TDS e no TCW' : '✓ = já validou no ' + canal + ' (50 mil+)')),
+      h('div', { class: 'cats' }, CATEGORIAS.map((cat) => h('div', { class: 'cat' }, h('b', null, cat.icone + ' ' + cat.nome),
+        h('div', { class: 'row', style: 'gap:6px' }, cat.temas.map(([n]) => { const s = statsTema(canal, n); const on = st.temas.includes(n);
+          return h('button', { class: 'tchip' + (on ? ' on' : '') + (s.bons ? ' ok' : ''), title: s.melhor ? `Melhor: ${s.melhor.titulo} (${fmtK(vw(s.melhor))})` : 'Ainda não testado neste canal', onclick: () => { st.temas = on ? st.temas.filter((x) => x !== n) : [...st.temas, n].slice(-3); render(); } }, (s.bons ? '✓ ' : '') + n); }))))),
+      st.temas.length ? h('div', { class: 'row' },
+        h('button', { class: 'btn dark', disabled: !!st.carregando, onclick: acoes.titulos }, '✨ 10 títulos com ' + (st.temas.length > 1 ? 'esses temas' : 'esse tema')),
+        h('button', { class: 'btn', disabled: !!st.carregando, onclick: acoes.consequencias }, '💥 Nova consequência'),
+        h('button', { class: 'btn', disabled: !!st.carregando, onclick: acoes.angulo }, '🔁 Novo ângulo'),
+        st.temas.length > 1 ? h('button', { class: 'btn', disabled: !!st.carregando, onclick: acoes.misturar }, '🧪 Misturar os temas') : null) : h('span', { class: 'sub', style: 'font-weight:400' }, 'Clique em 1 tema (ou até 3 para misturar).'),
+      agendaHoje.length ? h('div', { class: 'stack', style: 'gap:6px' }, h('span', { class: 'sub' }, '📅 Ou siga a agenda da IA:'),
+        h('div', { class: 'row' }, agendaHoje.map((x) => h('button', { class: 'btn sm', onclick: () => usarAgenda(canal, x) }, `${fmtDia(x.dia)}: ${rotuloSug(x.sug)}`)))) : null),
+    st.carregando ? h('section', { class: 'panel', id: 'resultados' }, h('span', { class: 'sub' }, `Gerando ${st.carregando} no Gemini…`)) : null,
+    st.res ? painelResultados(canal, st) : null,
+    painelGarimpoRapido(canal)
+  ];
+}
+function rotuloSug(s) { if (!s) return ''; const t = s.tema ? s.tema.nome + (s.temaB ? ' + ' + s.temaB : '') : s.ref ? 'voltar: ' + s.ref.titulo.slice(0, 40) : s.nicho ? 'teste do nicho' : 'teste'; return ({ Funciona: '✓ ', Voltar: '↩ ', Teste: '🧪 ' })[s.tipo] + t; }
+function proximoSug(canal) { const x = proximosDias(canal, 4).find((d) => !d.ocupado && d.sug); return x ? rotuloSug(x.sug) : ''; }
+function ganchosQuentes() { try { return nichoReal().slice(0, 6).map((v) => `"${v.titulo}" (${v.canal}, ${fmtK(v.views)} views)`); } catch (e) { return []; } }
+function usarAgenda(canal, x) {
+  const st = cria(); const s = x.sug; st.dia = x.dia;
+  const nome = s.tema ? s.tema.nome : ''; const achado = CATEGORIAS.flatMap((c) => c.temas.map(([n]) => n)).filter((n) => TEMA_RE[n].test(normT(nome + ' ' + (s.ref ? s.ref.titulo : ''))));
+  st.temas = achado.slice(0, 2);
+  st.ideia = s.ref ? `Voltar com o vídeo validado "${s.ref.titulo}" com um gancho novo` : nome ? `Tema da agenda: ${nome}${s.temaB ? ' + ' + s.temaB : ''}` : st.ideia;
+  if (s.nota) st.ideia += '\n' + s.nota;
+  if (s.nicho) st.origem = `${s.nicho.canal}: "${s.nicho.titulo}"`;
+  render(); toast('Tema da agenda carregado. Agora gere os títulos.');
+}
+function painelResultados(canal, st) {
+  const r = st.res;
+  return h('section', { class: 'panel stack', id: 'resultados', style: 'gap:12px' },
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, `10 ${r.rotulo}`), h('button', { class: 'btn sm', onclick: () => { st.res = null; render(); } }, 'Fechar')),
+    r.analise ? h('div', { class: 'banner', style: 'background:var(--soft);color:var(--ink)' }, h('b', null, 'Por que o vídeo clicou: '), r.analise) : null,
+    r.itens.map((it, k) => {
+      const tit = h('input', { value: it.titulo, 'aria-label': 'Título ' + (k + 1), class: 'titin', oninput: (e) => { it.titulo = e.target.value; cont.textContent = e.target.value.length + '/100'; } });
+      const cont = h('span', { class: 'sub' }, it.titulo.length + '/100');
+      return h('div', { class: 'res' },
+        h('div', { class: 'row', style: 'gap:6px' }, h('b', { class: 'num' }, k + 1), it.gatilho ? h('span', { class: 'chip', style: 'background:#FDE8E8;color:#A12626' }, it.gatilho) : null, chipNota(it.titulo, canal, null), cont),
+        tit,
+        h('div', { class: 'sub', style: 'font-weight:400' }, it.ideia ? h('span', null, h('b', null, '💡 '), it.ideia, ' ') : null, it.consequencia ? h('span', null, h('b', null, ' 💥 '), it.consequencia) : null),
+        it.por_que ? h('div', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'De onde veio: ' + it.por_que) : null,
+        h('div', { class: 'row' },
+          h('button', { class: 'btn sm dark', onclick: () => enviarTitulo(canal, it) }, S.dono ? '✓ Aprovar e agendar' : '📤 Enviar para a Livia aprovar'),
+          h('button', { class: 'btn sm', onclick: () => { st.ideia = it.ideia || st.ideia; st.conseq = it.consequencia || st.conseq; st.res = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Usar esta ideia e consequência')));
+    }));
+}
+function enviarTitulo(canal, it) {
+  const st = cria(); const dias = proximosDias(canal, 12);
+  const livre = st.dia || (dias.find((d) => !d.ocupado) || dias[0]).dia;
+  const sel = h('select', { 'aria-label': 'Dia de postar' }, dias.map((d) => h('option', { value: d.dia, selected: d.dia === livre ? true : null }, `${fmtDia(d.dia)}${d.ocupado ? ' (já tem vídeo)' : d.sug ? ' · agenda: ' + rotuloSug(d.sug) : ''}`)));
+  const thumb = h('input', { value: it.thumb || '', placeholder: 'Texto da thumb (opcional)' });
+  const fundo = h('div', { class: 'modalfundo', onclick: (e) => { if (e.target === fundo) fundo.remove(); } });
+  fundo.append(h('div', { class: 'modal panel', role: 'dialog', 'aria-label': 'Enviar título' },
+    h('h2', null, S.dono ? 'Aprovar e agendar' : 'Enviar para a Livia aprovar'),
+    h('b', { style: 'font-size:16px' }, it.titulo),
+    h('label', { class: 'field' }, 'Dia de postar', sel), h('label', { class: 'field' }, 'Thumb', thumb),
+    h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn', onclick: () => fundo.remove() }, 'Cancelar'),
+      h('button', { class: 'btn ok', onclick: async () => {
+        if (it.titulo.length > 100) return toast('Encurte o título: o YouTube aceita até 100 caracteres.');
+        const t0 = (st.temas || [])[0] || ''; const tr = t0 && TEMA_RE[t0] ? radar(canal).find((t) => TEMA_RE[t0].test(normT(t.nome))) : null; const temaNome = tr ? tr.nome : t0;
+        const id = await criar({ fase: 'producao', etapa: 0, canal, titulo: it.titulo.trim(), thumb: thumb.value.trim(), ideia: it.ideia || st.ideia, consequencia: it.consequencia || st.conseq, angulo: it.consequencia || '', subnicho: temaNome, temas: st.temas || [], origemTitulo: it.por_que || '', pessoa: eu(), criadoPor: eu(), dataPost: sel.value,
+          tituloStatus: S.dono ? 'aprovado' : 'pendente', ...(S.dono ? { tituloAprovadoEm: Date.now() } : {}), tituloEnviadoEm: Date.now(), aprovacao: 'rascunho', tipo: 'Teste' });
+        fundo.remove(); toast(S.dono ? 'Aprovado e agendado. Já pode fazer o roteiro.' : 'Enviado! Você recebe um aviso quando a Livia aprovar.');
+        S.cria = { ...st, res: null }; S.sel = id; render();
+      } }, S.dono ? 'Aprovar' : 'Enviar'))));
+  document.body.append(fundo); sel.focus();
+}
+
+/* ---------- garimpo: só realeza, separado em autoridades e faceless ---------- */
+const NOSSOS_RE = /daily spill|crown wire|royal column|palace gazette/i;
+function nichoReal() {
+  return (S.nicho || []).filter((v) => v && v.titulo && !NOSSOS_RE.test(v.canal || '') && NICHO_ROYAL.test(normT(v.titulo)) && !/[\u0400-\u04FF\u3040-\u30ff]/.test(v.titulo));
+}
+const tipoNicho = (v) => (v.tipo_canal === 'authority' ? 'autoridade' : 'faceless');
+function corDe(nome) { let s = 0; for (const ch of String(nome)) s = (s * 31 + ch.charCodeAt(0)) % 360; return `hsl(${s} 55% 42%)`; }
+function cardVideo(v, canal, compacto) {
+  const id = String(v.video_id || '').replace(/[^\w-]/g, '');
+  return h('div', { class: 'vcard' + (compacto ? ' mini' : '') },
+    id ? h('a', { href: v.url || 'https://www.youtube.com/watch?v=' + id, target: '_blank', rel: 'noopener', class: 'thumbw' }, h('img', { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: '', loading: 'lazy' })) : null,
+    h('div', { class: 'stack', style: 'gap:6px;flex:1' },
+      h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, h('span', { class: 'avatar', style: 'background:' + corDe(v.canal) }, String(v.canal || '?').trim().charAt(0).toUpperCase()), h('span', { class: 'sub', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, v.canal), h('span', { class: 'chip', style: tipoNicho(v) === 'autoridade' ? 'background:#E7F0FF;color:#1C4E9E' : 'background:#F1EAFE;color:#5F3DC4' }, tipoNicho(v) === 'autoridade' ? 'Autoridade' : 'Faceless')),
+      h('b', { style: 'font-size:14px;line-height:1.35' }, v.titulo),
+      h('span', { class: 'sub' }, `${fmtK(v.views)} views · ${fmtN(Math.round(v.vph || 0))}/hora`),
+      h('div', null, h('button', { class: 'btn sm dark', onclick: () => modelarVideo(canal, v) }, '↪ Trazer pro nosso canal'))));
+}
+async function modelarVideo(canal, v) {
+  const st = cria(); st.origem = `${v.canal}: "${v.titulo}" (${fmtK(v.views)} views)`; st.carregando = 'títulos modelados'; st.res = null;
+  if (S.page !== 'criar') irPara('criar'); else render();
+  try {
+    const coms = (typeof todosComentarios === 'function' ? todosComentarios() : []).filter((c) => c.titulo === v.titulo).slice(0, 15).map((c) => `- (${c.l} curtidas) ${c.t}`).join('\n');
+    const r = await pedirTitulos(canal, `MODELAR um vídeo que está forte no nicho agora: ${v.canal} — "${v.titulo}" (${fmtK(v.views)} views, ${fmtN(Math.round(v.vph || 0))} por hora).
+${coms ? 'Comentários do público nesse vídeo:\n' + coms + '\n' : ''}Primeiro, no campo "analise", explique em português, em 2 ou 3 frases simples, o que fez as pessoas clicarem (qual a ideia, qual a consequência e qual o gatilho).
+Depois traga 10 títulos para o NOSSO canal, no nosso formato validado: mantenha o que fez clicar, mas troque a consequência ou a ideia para combinar com um tema que já validou no nosso canal. Diga em "por_que" com qual tema nosso você misturou.`);
+    st.res = { ...r, rotulo: 'títulos modelados' };
+  } catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
+  st.carregando = false; render();
+  setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+}
+function painelGarimpoRapido(canal) {
+  const lst = nichoReal(); if (!lst.length) return null;
+  S.garTipo = S.garTipo || 'faceless';
+  const vs = lst.filter((v) => tipoNicho(v) === S.garTipo).slice(0, 6);
+  return h('section', { class: 'panel stack', style: 'gap:12px' },
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'passo' }, '🔎 O que está bombando no nicho agora'),
+      h('div', { class: 'row' }, [['faceless', 'Faceless'], ['autoridade', 'Autoridades']].map(([k, n]) => h('button', { class: 'pill' + (S.garTipo === k ? ' on' : ''), onclick: () => { S.garTipo = k; render(); } }, n)), h('button', { class: 'btn sm', onclick: () => irPara('garimpo') }, 'Ver tudo'))),
+    vs.length ? h('div', { class: 'vgrid' }, vs.map((v) => cardVideo(v, canal, true))) : h('span', { class: 'empty' }, 'Nada forte nesse grupo agora.'));
+}
+function pgGarimpo2() {
+  const canal = canalAtivo(); const lst = nichoReal(); S.garTipo = S.garTipo || 'faceless';
+  const vs = lst.filter((v) => S.garTipo === 'todos' || tipoNicho(v) === S.garTipo).slice(0, 40);
+  return [cabecalho('Só vídeos sobre a família real, dos últimos 7 dias, do mais rápido para o mais lento (views por hora)', 'Garimpo do nicho',
+    h('div', { class: 'row' }, [['faceless', 'Faceless'], ['autoridade', 'Autoridades'], ['todos', 'Todos']].map(([k, n]) => h('button', { class: 'pill' + (S.garTipo === k ? ' on' : ''), onclick: () => { S.garTipo = k; render(); } }, n)))),
+    h('span', { class: 'sub', style: 'font-weight:400' }, `Clique em "Trazer pro nosso canal": a IA explica por que o vídeo clicou e devolve 10 títulos no nosso formato, para o ${CH[canal].nome}.`),
+    vs.length ? h('div', { class: 'vgrid' }, vs.map((v) => cardVideo(v, canal))) : h('div', { class: 'panel empty' }, S.nichoOk ? 'Nada nesse grupo nos últimos 7 dias.' : 'Carregando o nicho…')];
+}
+
+/* ---------- Roteiros: título → aprovação → roteiro e recursos no Gemini → aprovação ---------- */
+function pgFluxo() {
+  const its = S.itens.filter((i) => i.fase === 'producao' && ((i.etapa || 0) <= 2 || i.aprovacao === 'enviado') && (S.dono || S.admin || meu(i) || ['Vitória', S.nome].includes(CH[i.canal].rot)));
+  const ord = (a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9');
+  const grupos = [
+    ['Títulos esperando a Livia', (i) => tituloSt(i) === 'pendente'],
+    ['Ajuste no título', (i) => tituloSt(i) === 'ajustes'],
+    ['Roteiros esperando a Livia', (i) => tituloSt(i) === 'aprovado' && i.aprovacao === 'enviado'],
+    ['Ajustes no roteiro', (i) => tituloSt(i) === 'aprovado' && i.aprovacao === 'ajustes'],
+    ['Fazer o roteiro', (i) => tituloSt(i) === 'aprovado' && !['enviado', 'ajustes', 'aprovado'].includes(i.aprovacao) && (i.etapa || 0) <= 1],
+    ['Roteiro aprovado', (i) => i.aprovacao === 'aprovado' && (i.etapa || 0) <= 2]
+  ];
+  if (!S.sel || !its.find((i) => i.id === S.sel)) S.sel = (its.find((i) => (S.dono ? tituloSt(i) === 'pendente' || i.aprovacao === 'enviado' : tituloSt(i) === 'aprovado' && !i.roteiro)) || its[0] || {}).id || null;
+  const sel = S.itens.find((i) => i.id === S.sel);
+  return [
+    cabecalho('Título aprovado → roteiro e recursos com o Gemini → a Livia aprova', 'Roteiros'),
+    h('div', { style: 'display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start' },
+      h('aside', { class: 'panel', style: 'flex:1 1 260px;max-width:100%;display:flex;flex-direction:column;gap:12px' },
+        its.length ? grupos.map(([nome, fn]) => { const g = its.filter(fn).sort(ord); return g.length ? [h('span', { class: 'sub', style: 'font-size:12px' }, nome + ' · ' + g.length), g.map((it) => h('button', { class: 'vrow' + (it.id === S.sel ? ' on' : ''), style: 'text-align:left', onclick: () => { S.sel = it.id; render(); } }, h('div', { class: 'row', style: 'gap:6px' }, chipC(it.canal), h('span', { class: 'sub' }, it.dataPost ? fmtDia(it.dataPost) : '')), h('b', { style: 'font-size:13px;line-height:1.35' }, it.titulo)))] : null; })
+          : h('span', { class: 'empty' }, 'Nada aqui ainda. Crie um título na tela Títulos.')),
+      h('div', { style: 'flex:999 1 600px;display:flex;flex-direction:column;gap:16px' }, sel ? (tituloSt(sel) === 'aprovado' ? [painelGemini(sel), editor(sel, 'pagina')] : painelTitulo(sel)) : h('div', { class: 'panel empty' }, 'Escolha um item na lista.')))
+  ];
+}
+function painelTitulo(it) {
+  const tit = h('input', { value: it.titulo, class: 'titin', 'aria-label': 'Título' });
+  const nota = h('textarea', { rows: 2, placeholder: 'O que ajustar (aparece para quem enviou)', value: '' });
+  const pend = tituloSt(it) === 'pendente';
+  return h('section', { class: 'panel stack', style: 'gap:12px' },
+    h('div', { class: 'row', style: 'gap:6px' }, chipC(it.canal), h('span', { class: 'chip', style: pend ? 'background:#FFF1DB;color:#8A4B00' : 'background:#FDE8E8;color:#A12626' }, pend ? 'Esperando a Livia' : 'Ajuste pedido'), h('span', { class: 'sub' }, `Postar ${it.dataPost ? fmtDia(it.dataPost) : '—'} · enviado por ${it.criadoPor || it.pessoa || '—'}`)),
+    h('label', { class: 'field' }, 'Título', tit), chipNota(it.titulo, it.canal, it.dataPost),
+    it.ideia ? h('div', null, h('b', null, '💡 Ideia: '), it.ideia) : null, it.consequencia ? h('div', null, h('b', null, '💥 Consequência: '), it.consequencia) : null,
+    it.tituloNota && !pend ? h('div', { class: 'banner' }, h('b', null, 'Ajuste pedido: '), it.tituloNota) : null,
+    S.dono ? h('div', { class: 'stack', style: 'gap:8px' }, h('label', { class: 'field' }, 'Pedir ajuste (opcional)', nota),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn ok', onclick: () => { salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'aprovado', tituloAprovadoEm: Date.now(), tituloNota: '' }); toast('Título aprovado. A pessoa já recebeu o aviso.'); } }, '✓ Aprovar título'),
+        h('button', { class: 'btn warn', onclick: () => { if (!nota.value.trim()) return toast('Escreva o que ajustar.'); salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'ajustes', tituloNota: nota.value.trim() }); toast('Ajuste pedido.'); } }, 'Pedir ajuste'),
+        h('button', { class: 'btn danger', onclick: () => { salvar(it.id, { fase: 'ideia', tituloStatus: 'recusado', dataPost: null }); toast('Título recusado (foi para o banco de ideias).'); } }, 'Recusar')))
+      : h('div', { class: 'row' }, h('button', { class: 'btn dark', onclick: () => { salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'pendente', tituloEnviadoEm: Date.now() }); toast('Reenviado para a Livia.'); } }, pend ? 'Salvar título' : '📤 Reenviar para a Livia'),
+        h('button', { class: 'btn', onclick: () => { const st = cria(); st.ideia = it.ideia || ''; st.conseq = it.consequencia || ''; irPara('criar'); } }, 'Gerar outros títulos com essa ideia')));
+}
+const PROMPT_ROTEIRO_PADRAO = `Escreva o roteiro de narração (em inglês) de um vídeo de 24 a 30 minutos para um canal faceless de comentário sobre a família real britânica, com cortes reais de entrevistas (soundbites) a cada 30-45 segundos.
+Estrutura que segura o público:
+- Cold open de choque (sem "olá, bem-vindos"): comece com a tese mais forte e marque [SOUNDBITE: quem fala e o que diz] logo nos primeiros 20 segundos.
+- No minuto 1, a virada: desmonte a versão oficial e plante a pergunta que segura até o fim.
+- Meio: 4 mistérios menores que se conectam, cada um com datas, nomes e lugares concretos.
+- Técnica do "falso inocente": traga uma fala oficial da Meghan ou do Harry (Oprah, Netflix, Spare) e logo depois um corte de Tom Bower ou Lady C desmentindo com datas e nomes.
+- Promessas fortes do título, mas sem afirmar crime, laudo ou decisão judicial como fato: use "according to", "insiders claim", documentos e contradições.
+- Final em formato de júri: deixe a pergunta para os comentários ("Was Harry fooled, or was he complicit? Give me the brutal truth in the comments").
+Marque os cortes assim: [SOUNDBITE: pessoa — o que diz]. Sem marcações de câmera, só narração e cortes.`;
+const PROMPT_RECURSOS_PADRAO = `Liste os recursos que a editora precisa buscar para montar este vídeo: falas reais (soundbites) de autoridades e entrevistas, imagens, vídeos de apoio (b-roll) e documentos/manchetes. Para cada um, diga o que é, de onde provavelmente vem e o termo exato para buscar no YouTube ou no Google.`;
+const cfgTxt = (k, padrao) => (((S.config || {})[k] || {}).texto || '').trim() || padrao;
+function painelGemini(it) {
+  S.gem = S.gem || {}; const g = S.gem[it.id] || {};
+  const c = CH[it.canal];
+  const ctx = `Canal: ${c.nome}\nTítulo aprovado: ${it.titulo}\n${it.ideia ? 'Ideia: ' + it.ideia + '\n' : ''}${it.consequencia ? 'Consequência: ' + it.consequencia + '\n' : ''}${it.subnicho ? 'Tema: ' + it.subnicho + '\n' : ''}`;
+  const gerarRoteiro = async () => {
+    if (it.roteiro && it.roteiro.trim().length > 200 && !g.confirma) { S.gem[it.id] = { ...g, confirma: true }; render(); return; }
+    S.gem[it.id] = { rodando: 'Montando a estrutura do roteiro…' }; render();
+    try {
+      const manual = ((S.config || {}).gemini || {}).modo === 'manual' || S.geminiSemChave;
+      let texto = '';
+      if (manual) {
+        texto = await gemini(`${cfgTxt('prompt_roteiro', PROMPT_ROTEIRO_PADRAO)}\n\n${ctx}\nEscreva o roteiro completo (cerca de 4.000 palavras).`, { json: false, explica: 'Copie o pedido, cole no seu Gemini e cole aqui o roteiro que ele devolver.' });
+      } else {
+        const est = lerJSON(await gemini(`${cfgTxt('prompt_roteiro', PROMPT_ROTEIRO_PADRAO)}\n\n${ctx}\nPrimeiro, só a ESTRUTURA: divida o vídeo em 7 blocos. Responda só JSON: {"blocos":[{"titulo":"nome curto","resumo":"o que acontece e qual mistério abre ou fecha"}]}`, { json: true }));
+        const blocos = (est.blocos || []).slice(0, 9);
+        for (let k = 0; k < blocos.length; k++) {
+          S.gem[it.id] = { rodando: `Escrevendo o bloco ${k + 1} de ${blocos.length}: ${blocos[k].titulo}` }; render();
+          const parte = await gemini(`${cfgTxt('prompt_roteiro', PROMPT_ROTEIRO_PADRAO)}\n\n${ctx}\nEstrutura completa:\n${blocos.map((b, n) => `${n + 1}. ${b.titulo}: ${b.resumo}`).join('\n')}\n\nAgora escreva SÓ o bloco ${k + 1} (${blocos[k].titulo}), com cerca de ${k === 0 ? 450 : 580} palavras, continuando do ponto onde o bloco anterior parou${texto ? ' (final do anterior: "' + texto.slice(-400) + '")' : ''}. Só o texto do bloco, sem título e sem comentários.`, { json: false, max: 8192 });
+          texto += (texto ? '\n\n' : '') + parte.trim();
+          salvar(it.id, { roteiro: texto, ...((it.etapa || 0) < 1 ? { etapa: 1 } : {}) });
+        }
+      }
+      salvar(it.id, { roteiro: texto.trim(), roteiroGeradoEm: Date.now(), ...((it.etapa || 0) < 1 ? { etapa: 1 } : {}), ...(it.roteiro ? { roteiroAnterior: it.roteiro } : {}) });
+      S.gem[it.id] = { ok: 'Roteiro pronto. Revise, ajuste e envie para a Livia.' };
+    } catch (e) { S.gem[it.id] = { erro: e.message === 'Cancelado.' ? '' : e.message }; }
+    render();
+  };
+  const buscarRecursos = async () => {
+    S.gem[it.id] = { rodando: 'Buscando recursos…' }; render();
+    try {
+      const r = lerJSON(await gemini(`${cfgTxt('prompt_recursos', PROMPT_RECURSOS_PADRAO)}\n\n${ctx}${it.roteiro ? '\nRoteiro:\n' + it.roteiro.slice(0, 24000) : ''}\n\nResponda só JSON: {"recursos":[{"tipo":"fala | imagem | video | documento","o_que":"o que é, em português","fonte":"de onde vem","busca":"termo exato para buscar (em inglês)"}]}`, { json: true }));
+      const rec = (r.recursos || []).slice(0, 40).map((x) => ({ tipo: String(x.tipo || ''), o_que: String(x.o_que || ''), fonte: String(x.fonte || ''), busca: String(x.busca || '') }));
+      salvar(it.id, { recursos: rec }); S.gem[it.id] = { ok: rec.length + ' recursos para buscar.' };
+    } catch (e) { S.gem[it.id] = { erro: e.message === 'Cancelado.' ? '' : e.message }; }
+    render();
+  };
+  const ic = { fala: '🎙️', imagem: '🖼️', video: '🎬', documento: '📄' };
+  return h('section', { class: 'panel stack', style: 'gap:12px;border-color:#B9A6F0' },
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, '✨ Gemini'), h('span', { class: 'sub' }, it.dataPost ? 'Postar ' + fmtDia(it.dataPost) : '')),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn dark', disabled: !!g.rodando, onclick: gerarRoteiro }, g.confirma ? 'Sim, gerar de novo (o atual fica guardado)' : it.roteiro ? '↻ Gerar o roteiro de novo' : '📝 Gerar o roteiro'),
+      h('button', { class: 'btn', disabled: !!g.rodando, onclick: buscarRecursos }, '🔎 Buscar recursos (falas, imagens, vídeos)')),
+    g.rodando ? h('span', { class: 'sub' }, '⏳ ' + g.rodando) : null, g.ok ? h('span', { class: 'sub', style: 'color:#2B8A3E' }, '✓ ' + g.ok) : null, g.erro ? h('span', { class: 'sub', style: 'color:#C92A2A' }, g.erro) : null,
+    (it.recursos || []).length ? h('details', { open: true }, h('summary', { style: 'cursor:pointer;font-weight:600' }, `Recursos para buscar (${it.recursos.length})`),
+      h('div', { class: 'stack', style: 'gap:6px;margin-top:8px' }, it.recursos.map((x) => h('div', { class: 'row', style: 'gap:8px;align-items:flex-start;flex-wrap:nowrap' }, h('span', null, ic[normT(x.tipo).split(' ')[0]] || '•'),
+        h('div', { class: 'stack', style: 'gap:2px;flex:1' }, h('span', { style: 'font-size:14px' }, x.o_que), h('span', { class: 'sub', style: 'font-weight:400' }, x.fonte),
+          x.busca ? h('div', { class: 'row', style: 'gap:6px' }, h('a', { class: 'btn sm', href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(x.busca), target: '_blank', rel: 'noopener', style: 'display:inline-flex;align-items:center;text-decoration:none' }, 'YouTube: ' + x.busca.slice(0, 50)), h('a', { class: 'btn sm', href: 'https://www.google.com/search?q=' + encodeURIComponent(x.busca), target: '_blank', rel: 'noopener', style: 'display:inline-flex;align-items:center;text-decoration:none' }, 'Google')) : null))))) : null);
+}
+/* configurações do Gemini (só a admin) */
+function painelConfigGemini() {
+  if (!S.admin && !S.dono) return null;
+  const area = (k, padrao, nome, ajuda) => { const t = h('textarea', { rows: 8, value: ((S.config || {})[k] || {}).texto || padrao, style: 'font-size:13px' });
+    return h('label', { class: 'field' }, nome, h('span', { class: 'sub', style: 'font-weight:400' }, ajuda), t, h('div', { class: 'row' }, h('button', { class: 'btn sm dark', onclick: () => { salvarDoc('config/' + k, { texto: t.value, em: Date.now(), por: eu() }); toast('Salvo.'); } }, 'Salvar'), h('button', { class: 'btn sm', onclick: () => { t.value = padrao; } }, 'Voltar ao padrão'))); };
+  const modo = ((S.config || {}).gemini || {}).modo || 'auto';
+  return h('section', { class: 'panel stack', style: 'gap:14px' }, h('h2', null, '✨ Gemini: skill de títulos e prompts'),
+    h('div', { class: 'row' }, h('span', { class: 'sub' }, 'Como rodar:'), [['auto', 'Automático (chave do Gemini no Supabase)'], ['manual', 'No meu Gemini (copiar e colar)']].map(([k, n]) => h('button', { class: 'pill' + (modo === k ? ' on' : ''), onclick: () => { salvarDoc('config/gemini', { modo: k }); S.geminiSemChave = false; } }, n))),
+    S.geminiSemChave ? h('div', { class: 'banner' }, 'A chave GEMINI_API_KEY ainda não está no Supabase: por enquanto tudo roda no modo copiar e colar.') : null,
+    area('skill_titulos', SKILL_PADRAO, 'Skill de títulos', 'Cole aqui as instruções do seu Gem de títulos. Vai em todo pedido de título, junto com os títulos que mais validaram no canal.'),
+    area('prompt_roteiro', PROMPT_ROTEIRO_PADRAO, 'Prompt de roteiro', 'Usado no botão "Gerar o roteiro".'),
+    area('prompt_recursos', PROMPT_RECURSOS_PADRAO, 'Prompt de recursos', 'Usado no botão "Buscar recursos".'));
+}
+
 /* ---------- navegação ---------- */
-const PAGES = ['hoje', 'semana', 'agenda', 'roteiro', 'ideias', 'titulos', 'testes', 'garimpo', 'faceless', 'laboratorio', 'metricas', 'temas', 'relatorio', 'mensal', 'equipe'];
+const PAGES = ['criar', 'semana', 'agenda', 'roteiro', 'garimpo', 'comentarios', 'temas', 'ideias', 'metricas', 'relatorio', 'mensal', 'config', 'equipe'];
 /* 4 grupos no menu; cada grupo tem subabas. Cada tela responde uma pergunta. */
 const GRUPOS = {
-  hoje: [['hoje', 'Hoje']],
-  agenda: [['semana', 'Semana'], ['agenda', 'Mês'], ['roteiro', 'Roteiros e aprovação']],
-  ideias: [['ideias', 'Banco de ideias'], ['titulos', 'Títulos'], ['testes', 'Testes do dia'], ['garimpo', 'Comentários'], ['faceless', 'Faceless em alta'], ['laboratorio', 'Laboratório']],
-  numeros: [['metricas', 'Métricas'], ['temas', 'Radar de temas'], ['relatorio', 'Relatório e estratégia'], ['mensal', 'Mensal']],
+  criar: [['criar', 'Títulos']],
+  agenda: [['semana', 'Semana'], ['agenda', 'Mês']],
+  roteiro: [['roteiro', 'Roteiros']],
+  estudos: [['garimpo', 'Garimpo do nicho'], ['comentarios', 'Comentários'], ['temas', 'Radar de temas'], ['ideias', 'Banco de ideias']],
+  numeros: [['metricas', 'Métricas'], ['relatorio', 'Relatório e estratégia'], ['mensal', 'Mensal'], ['config', 'Gemini e prompts']],
   equipe: [['equipe', 'Equipe e permissões']]
 };
-const grupoDe = (p) => Object.keys(GRUPOS).find((g) => GRUPOS[g].some(([k]) => k === p)) || 'hoje';
+const grupoDe = (p) => Object.keys(GRUPOS).find((g) => GRUPOS[g].some(([k]) => k === p)) || 'criar';
 function paginaPermitida(p) {
-  return !({ metricas: !pode('metricas'), mensal: !pode('metricas'), temas: !pode('estrategia'), agenda: !pode('estrategia'), relatorio: !(pode('estrategia') || pode('relatorio')), faceless: !pode('estrategia'), garimpo: !pode('comentarios'), equipe: !S.admin })[p];
+  return !({ metricas: !pode('metricas'), mensal: !pode('metricas'), temas: !pode('estrategia'), relatorio: !(pode('estrategia') || pode('relatorio')), comentarios: !pode('comentarios'), ideias: !(S.dono || S.admin || pode('estrategia')), config: !(S.dono || S.admin), equipe: !S.admin })[p];
 }
-function irPara(p) { if (GRUPOS[p] && !PAGES.includes(p)) p = (S.ultimaSub || {})[p] || GRUPOS[p].map(([k]) => k).find(paginaPermitida); S.page = PAGES.includes(p) && paginaPermitida(p) ? p : 'hoje'; S.ultimaSub = { ...(S.ultimaSub || {}), [grupoDe(S.page)]: S.page }; if (location.hash !== '#' + S.page) history.replaceState(null, '', '#' + S.page); render(); window.scrollTo(0, 0); }
+function irPara(p) { if (GRUPOS[p] && !PAGES.includes(p)) p = (S.ultimaSub || {})[p] || GRUPOS[p].map(([k]) => k).find(paginaPermitida); S.page = PAGES.includes(p) && paginaPermitida(p) ? p : 'criar'; S.ultimaSub = { ...(S.ultimaSub || {}), [grupoDe(S.page)]: S.page }; if (location.hash !== '#' + S.page) history.replaceState(null, '', '#' + S.page); render(); window.scrollTo(0, 0); }
 document.getElementById('nav').addEventListener('click', (e) => { const a = e.target.closest('a[data-g]'); if (a) irPara(a.dataset.g); });
 window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if ((PAGES.includes(p) || GRUPOS[p]) && p !== S.page) irPara(p); });
 
@@ -1418,8 +1889,9 @@ function pgAgenda() {
 /* ---------- nota do vídeo (o que deu certo e o que deu errado) ---------- */
 const NOTA = { bom: ['Deu certo', '#2B8A3E'], mediano: ['Mediano', '#B26A00'], ruim: ['Não pegou', '#C92A2A'] };
 function notaVideo(it) {
-  if (!pode('metricas') || !it.metricas || !vw(it)) return null;
+  if (!it.metricas || !vw(it)) return null;
   const c = classeVideo(it); const m = it.metricas;
+  if (!pode('metricas')) return c ? h('span', { class: 'nota', style: 'color:' + cl(NOTA[c][1]) }, h('b', null, NOTA[c][0])) : null;
   const extra = [fmtK(vw(it)) + ' views', m.ctr != null ? 'CTR ' + pctTxt(m.ctr) : null, m.ret != null ? pctTxt(m.ret) + ' assistido' : null].filter(Boolean).join(' · ');
   const inc = it.incidente ? h('span', { style: 'display:block;color:var(--mute)' }, '⚠ ' + it.incidente) : null;
   if (!c) return h('span', { class: 'nota', style: 'color:var(--mute)' }, h('b', null, 'Aguardando 24h'), ' · ' + extra, inc);
@@ -2775,11 +3247,12 @@ function render() {
   const g = grupoDe(S.page);
   document.querySelectorAll('nav a[data-g]').forEach((a) => a.classList.toggle('on', a.dataset.g === g));
   if (!S.carregado) return;
-  const pg = { hoje: pgHoje, semana: pgSemana, agenda: pgAgenda, equipe: pgEquipe, temas: pgTemas, ideias: pgIdeias, roteiro: pgRoteiro, metricas: pgMetricas, mensal: pgMensal, testes: pgTestes, titulos: pgTitulos, garimpo: () => [cabecalho('O que o público fala nos nossos vídeos, nos concorrentes faceless e nas autoridades.', 'Comentários'), aberto(painelGarimpo())], faceless: () => [cabecalho('Canais parecidos com os nossos, explodindo agora.', 'Faceless em alta'), aberto(painelFaceless())], laboratorio: () => [cabecalho('Títulos salvos no Laboratório do Editorial (KGD Cloud).', 'Laboratório'), aberto(painelEditorial())], relatorio: pgRelatorio }[S.page];
+  const pg = { criar: pgCriar, semana: pgSemana, agenda: pgAgenda, equipe: pgEquipe, temas: pgTemas, ideias: pgIdeias, roteiro: pgFluxo, metricas: pgMetricas, mensal: pgMensal, garimpo: pgGarimpo2, comentarios: () => [cabecalho('O que o público fala nos nossos vídeos, nos concorrentes faceless e nas autoridades.', 'Comentários'), aberto(painelGarimpo())], relatorio: pgRelatorio, config: () => [cabecalho('Só a Livia vê esta tela', 'Gemini e prompts'), painelConfigGemini()] }[S.page] || pgCriar;
   const subs = GRUPOS[g].filter(([k]) => paginaPermitida(k));
   const kids = subs.length > 1 ? [h('div', { class: 'subtabs', role: 'tablist' }, subs.map(([k, n]) => h('button', { class: 'subtab' + (k === S.page ? ' on' : ''), role: 'tab', 'aria-selected': k === S.page ? 'true' : 'false', onclick: () => irPara(k) }, n)))] : [];
   try { kids.push(...pg()); } catch (e) { kids.push(h('div', { class: 'banner' }, 'Algo deu errado nesta tela: ' + e.message)); }
   main.replaceChildren(...kids.filter((k) => k != null && k !== false));
+  marcarNav();
   if (S.aberto) { const it = S.itens.find((i) => i.id === S.aberto); if (it && !sheet.contains(document.activeElement)) { const y = sheet.scrollTop; abrir(S.aberto); sheet.scrollTop = y; } }
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (S.pend && !editando()) render(); }, 300));
@@ -2863,7 +3336,7 @@ async function iniciar() {
   S.db = criarDb();
   main.replaceChildren(h('div', { class: 'empty' }, 'Carregando os dados da equipe…'));
   const fim = setTimeout(() => { if (!S.carregado) { S.carregado = true; render(); } }, 10000);
-  S.db.collection('itens').onSnapshot((snap) => { S.itens = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (!S.carregado) { S.carregado = true; clearTimeout(fim); render(); } else refresh(); }, (e) => { clearTimeout(fim); S.carregado = true; toast('Erro ao ler os dados: ' + (e && e.message || '')); render(); });
+  S.db.collection('itens').onSnapshot((snap) => { S.itens = snap.docs.map((d) => ({ id: d.id, ...d.data() })); vigiarMudancas(); if (!S.carregado) { S.carregado = true; clearTimeout(fim); render(); } else refresh(); }, (e) => { clearTimeout(fim); S.carregado = true; toast('Erro ao ler os dados: ' + (e && e.message || '')); render(); });
   S.db.collection('fichas').onSnapshot((snap) => { S.fichas = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
   S.db.collection('mensal').onSnapshot((snap) => { S.mensal = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
   S.db.collection('ia').onSnapshot((snap) => { S.iaDocs = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); }, () => {});
@@ -2874,7 +3347,7 @@ async function iniciar() {
 
 S.ytMsg = null;
 { const m = /^#metricas\?yt=(.*)$/.exec(location.hash); if (m) { const t = decodeURIComponent(m[1]); S.ytMsg = t.startsWith('ok:') ? `Canal ${t.split(':')[1]} conectado ao YouTube (${t.split(':').slice(2).join(':') || 'sem nome'}). Sincronizando…` : t; history.replaceState(null, '', '#metricas'); } }
-S.page = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'hoje';
+S.page = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'criar';
 if (!sb) main.replaceChildren(h('div', { class: 'banner' }, 'Não consegui carregar o sistema de login. Verifique a internet e recarregue a página.'));
 else iniciar();
 }

@@ -72,17 +72,17 @@ ${REGRAS}
 ${FORMATO}`;
 }
 
-async function chamar(p: Prov, prompt: string): Promise<string> {
+async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000): Promise<string> {
   const k = Deno.env.get(PROV[p].chave)!; const modelo = PROV[p].modelo;
   if (p === 'claude') {
     const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': k, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: modelo, max_tokens: 4000, messages: [{ role: 'user', content: prompt }] }) });
+      body: JSON.stringify({ model: modelo, max_tokens: max, messages: [{ role: 'user', content: prompt }] }) });
     const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || `Claude ${r.status}`);
     return (d.content || []).map((c: any) => c.text || '').join('');
   }
   if (p === 'gpt') {
     const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${k}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ model: modelo, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] }) });
+      body: JSON.stringify({ model: modelo, ...(comoJson ? { response_format: { type: 'json_object' } } : {}), messages: [{ role: 'user', content: prompt }] }) });
     const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || `GPT ${r.status}`);
     return d.choices?.[0]?.message?.content || '';
   }
@@ -91,7 +91,7 @@ async function chamar(p: Prov, prompt: string): Promise<string> {
   let ultimo = '';
   for (const m of fila) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': k, 'content-type': 'application/json' },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json' } }) });
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: comoJson ? 'application/json' : 'text/plain', maxOutputTokens: max } }) });
     const d = await r.json();
     if (r.ok) return (d.candidates?.[0]?.content?.parts || []).map((x: any) => x.text || '').join('');
     ultimo = d?.error?.message || `Gemini ${r.status}`;
@@ -133,6 +133,17 @@ Deno.serve(async (req) => {
       const texto = (await r.text()).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 200000);
       return json({ texto });
     } catch { return json({ erro: 'O Google não respondeu agora. Tente de novo em instantes.' }, 502); }
+  }
+
+  if (b?.acao === 'gemini') {
+    // pedido livre montado pela Central (títulos, consequências, roteiro, recursos): vai direto para o Gemini
+    const prompt = String(b.prompt || '').slice(0, 120000);
+    if (!prompt) return json({ erro: 'Pedido vazio.' }, 400);
+    const ls = disponiveis();
+    if (!ls.length) return json({ erro: 'Falta a chave GEMINI_API_KEY nos segredos do Supabase.', semChave: true }, 503);
+    const pv: Prov = ls.includes('gemini') ? 'gemini' : ls[0];
+    try { return json({ provedor: pv, texto: await chamar(pv, prompt, b.json !== false, Math.min(Math.max(+b.max || 8192, 512), 32768)) }); }
+    catch (e) { return json({ erro: `${PROV[pv].nome}: ${(e as Error).message}`.slice(0, 300) }, 502); }
   }
 
   const lista = disponiveis();
