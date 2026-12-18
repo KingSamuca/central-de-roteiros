@@ -1387,7 +1387,7 @@ async function gemini(prompt, op) {
   op = op || {};
   if (((S.config || {}).gemini || {}).modo === 'manual') return geminiManual(prompt, op);
   /* direto no Gemini pela função do Supabase: a pessoa só clica e vê a resposta */
-  for (let tentativa = 0; tentativa < 2; tentativa++) {
+  for (let tentativa = 0; tentativa < 1; tentativa++) { /* a função do Supabase já troca de modelo sozinha: aqui é uma tentativa só */
     const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'gemini', prompt, json: op.json !== false, max: op.max || 8192, busca: !!op.busca } });
     if (!error && data && data.texto) return data.texto;
     let j = data; if (error) { try { j = await error.context.json(); } catch (e) { j = null; } }
@@ -1680,7 +1680,7 @@ Estrutura que segura o público:
 - Final em formato de júri: deixe a pergunta para os comentários ("Was Harry fooled, or was he complicit? Give me the brutal truth in the comments").
 Marque os cortes assim: [SOUNDBITE: pessoa — o que diz]. Sem marcações de câmera, só narração e cortes.`;
 const PROMPT_ROTEIRO_PADRAO = `Use o passo 4 da skill (esqueleto longo sem minutagem: Modelo A ou B, Opening + 6 a 7 capítulos + Closing com pergunta provocativa, tripé visual dos primeiros 60 segundos e todas as travas do roteiro) e escreva a NARRAÇÃO COMPLETA em inglês para um vídeo de 24 a 30 minutos, com cortes reais marcados assim: [SOUNDBITE: pessoa — o que diz]. Atribua tudo às autoridades ou insiders citados.`;
-const PROMPT_RECURSOS_PADRAO = `Use o passo 3 da skill: pesquise no YouTube 8 vídeos REAIS de autoridades que aparecem em câmera (nada de canal faceless ou narrado por IA), priorizando os canais da lista da skill. Não invente link: só traga vídeos que você encontrou de verdade na busca.`;
+const PROMPT_RECURSOS_PADRAO = `Use o passo 3 da skill: pesquise no YouTube 8 vídeos REAIS de autoridades que aparecem em câmera (nada de canal faceless ou narrado por IA), priorizando os canais da lista da skill. Não invente link: se você não conseguir confirmar o link exato, deixe "url" vazio e escreva o canal e o título do vídeo para a equipe buscar.`;
 const PROMPT_RECURSOS_PADRAO_ANTIGO2 = `Liste os recursos que a editora precisa buscar para montar este vídeo: falas reais (soundbites) de autoridades e entrevistas, imagens, vídeos de apoio (b-roll) e documentos/manchetes. Para cada um, diga o que é, de onde provavelmente vem e o termo exato para buscar no YouTube ou no Google.`;
 const cfgTxt = (k, padrao) => (((S.config || {})[k] || {}).texto || '').trim() || padrao;
 function painelGemini(it) {
@@ -1715,7 +1715,7 @@ function painelGemini(it) {
     S.gem[it.id] = { rodando: 'Buscando recursos…' }; render();
     try {
       const r = lerJSON(await gemini(`${cfgTxt('prompt_recursos', PROMPT_RECURSOS_PADRAO)}\n\n${ctx}${it.roteiro ? '\nRoteiro:\n' + it.roteiro.slice(0, 20000) : ''}\n\nResponda SÓ com um JSON (sem texto fora dele): {"videos":[{"canal":"","titulo":"","url":"https://www.youtube.com/watch?v=...","info":"duração/views se souber","capitulo":"qual capítulo do roteiro ele apoia"}],"outros":[{"tipo":"imagem | documento | video","o_que":"o que é, em português","busca":"termo para buscar, em inglês"}]}`, { json: false, busca: true, max: 8192 }));
-      const ok = (u) => /^https:\/\/(www\.|m\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{6,}/.test(String(u || ''));
+      const ok = (u) => /^https:\/\/(www\.|m\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}(?![\w-])/.test(String(u || ''));
       const rec = [
         ...(r.videos || []).slice(0, 12).map((x) => ({ tipo: 'fala', o_que: `${x.canal ? x.canal + ' — ' : ''}${x.titulo || ''}${x.info ? ' (' + x.info + ')' : ''}`, fonte: x.capitulo ? 'Apoia: ' + x.capitulo : '', url: ok(x.url) ? String(x.url) : '', busca: ok(x.url) ? '' : `${x.canal || ''} ${x.titulo || ''}`.trim() })),
         ...(r.outros || r.recursos || []).slice(0, 20).map((x) => ({ tipo: String(x.tipo || ''), o_que: String(x.o_que || ''), fonte: String(x.fonte || ''), busca: String(x.busca || '') }))];

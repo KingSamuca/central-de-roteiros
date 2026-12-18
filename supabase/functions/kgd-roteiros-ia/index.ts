@@ -73,7 +73,7 @@ ${FORMATO}`;
 }
 
 async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000, busca = false): Promise<string> {
-  const k = Deno.env.get(PROV[p].chave)!; const modelo = PROV[p].modelo;
+  const k = Deno.env.get(PROV[p].chave)!; const modelo = PROV[p].modelo; void modelo;
   if (p === 'claude') {
     const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': k, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({ model: modelo, max_tokens: max, messages: [{ role: 'user', content: prompt }] }) });
@@ -86,17 +86,31 @@ async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000, busc
     const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || `GPT ${r.status}`);
     return d.choices?.[0]?.message?.content || '';
   }
-  // plano gratuito: tenta o modelo escolhido e, se ele não estiver liberado ou estourar a cota, cai para os Flash gratuitos
-  const fila = [...new Set([modelo, 'gemini-flash-latest', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite'])];
-  let ultimo = '';
+  // plano gratuito: tenta os Flash em ordem. Cada tentativa tem limite de tempo (a função toda morre em 150 s),
+  // pensa pouco (resposta mais rápida) e, se o modelo estiver lotado ou lento, passa para o próximo.
+  // Medido em 18/12: o Flash-Lite responde em ~4 s com a mesma qualidade de título; o Flash comum leva ~45-55 s ou vem lotado (503)
+  const fila = [...new Set([Deno.env.get('GEMINI_MODEL') || 'gemini-flash-lite-latest', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-flash-latest'])];
+  let ultimo = ''; const t0 = Date.now();
   for (const m of fila) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': k, 'content-type': 'application/json' },
-      // com busca no Google (recursos reais do YouTube) o Gemini não aceita resposta em JSON forçado: pede texto e a Central lê o JSON
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], ...(busca ? { tools: [{ google_search: {} }] } : {}), generationConfig: { ...(busca ? {} : { responseMimeType: comoJson ? 'application/json' : 'text/plain' }), maxOutputTokens: max } }) });
-    const d = await r.json();
-    if (r.ok) return (d.candidates?.[0]?.content?.parts || []).map((x: any) => x.text || '').join('');
-    ultimo = d?.error?.message || `Gemini ${r.status}`;
-    if (![400, 403, 404, 429, 500, 503].includes(r.status)) break; // 503 = modelo sobrecarregado: tenta o próximo
+    const resta = 135000 - (Date.now() - t0); if (resta < 8000) break;
+    for (const pensar of [true, false, false]) {
+      const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), Math.min(busca ? 90000 : 60000, resta - 3000));
+      let r: Response, d: any;
+      try {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, { method: 'POST', signal: ctl.signal, headers: { 'x-goog-api-key': k, 'content-type': 'application/json' },
+          // com busca no Google (recursos reais do YouTube) o Gemini não aceita resposta em JSON forçado: pede texto e a Central lê o JSON
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], ...(busca ? { tools: [{ google_search: {} }] } : {}),
+            generationConfig: { ...(busca ? {} : { responseMimeType: comoJson ? 'application/json' : 'text/plain' }), maxOutputTokens: max, ...(pensar ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) } }) });
+        d = await r.json();
+      } catch (_) { clearTimeout(timer); ultimo = `${m} demorou demais`; break; }
+      clearTimeout(timer);
+      if (r.ok) { const t = (d.candidates?.[0]?.content?.parts || []).filter((x: any) => !x.thought).map((x: any) => x.text || '').join(''); if (t.trim()) return t; ultimo = `${m} veio vazio`; break; }
+      ultimo = d?.error?.message || `Gemini ${r.status}`;
+      if (pensar && r.status === 400 && /think/i.test(ultimo)) continue; // modelo não aceita o ajuste de raciocínio: tenta sem
+      if (busca && r.status === 429) { busca = false; continue; } // busca no Google não entra no plano grátis: segue sem ela
+      if (![400, 403, 404, 429, 500, 503].includes(r.status)) return Promise.reject(new Error(ultimo));
+      break;
+    }
   }
   throw new Error(/quota|exhausted|rate/i.test(ultimo) ? 'A cota gratuita do Gemini acabou por hoje. Ela volta amanhã.' : ultimo);
 }
