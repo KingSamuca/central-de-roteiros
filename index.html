@@ -1389,7 +1389,7 @@ async function gemini(prompt, op) {
   /* direto no Gemini pela função do Supabase: a pessoa só clica e vê a resposta */
   for (let tentativa = 0; tentativa < 1; tentativa++) { /* a função do Supabase já troca de modelo sozinha: aqui é uma tentativa só */
     const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'gemini', prompt, json: op.json !== false, max: op.max || 8192, busca: !!op.busca } });
-    if (!error && data && data.texto) return data.texto;
+    if (!error && data && data.texto) { S.semBusca = !!data.semBusca; return data.texto; }
     let j = data; if (error) { try { j = await error.context.json(); } catch (e) { j = null; } }
     const msg = (j && j.erro) || (error && error.message) || 'O Gemini não respondeu.';
     if (j && j.semChave) throw new Error('O Gemini ainda não está ligado (falta a chave no Supabase).');
@@ -1715,11 +1715,12 @@ function painelGemini(it) {
     S.gem[it.id] = { rodando: 'Buscando recursos…' }; render();
     try {
       const r = lerJSON(await gemini(`${cfgTxt('prompt_recursos', PROMPT_RECURSOS_PADRAO)}\n\n${ctx}${it.roteiro ? '\nRoteiro:\n' + it.roteiro.slice(0, 20000) : ''}\n\nResponda SÓ com um JSON (sem texto fora dele): {"videos":[{"canal":"","titulo":"","url":"https://www.youtube.com/watch?v=...","info":"duração/views se souber","capitulo":"qual capítulo do roteiro ele apoia"}],"outros":[{"tipo":"imagem | documento | video","o_que":"o que é, em português","busca":"termo para buscar, em inglês"}]}`, { json: false, busca: true, max: 8192 }));
-      const ok = (u) => /^https:\/\/(www\.|m\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}(?![\w-])/.test(String(u || ''));
+      const pesquisou = !S.semBusca; /* sem a busca no Google (Gemini sem faturamento) o link não é confiável: vira botão de busca */
+      const ok = (u) => pesquisou && /^https:\/\/(www\.|m\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}(?![\w-])/.test(String(u || ''));
       const rec = [
         ...(r.videos || []).slice(0, 12).map((x) => ({ tipo: 'fala', o_que: `${x.canal ? x.canal + ' — ' : ''}${x.titulo || ''}${x.info ? ' (' + x.info + ')' : ''}`, fonte: x.capitulo ? 'Apoia: ' + x.capitulo : '', url: ok(x.url) ? String(x.url) : '', busca: ok(x.url) ? '' : `${x.canal || ''} ${x.titulo || ''}`.trim() })),
         ...(r.outros || r.recursos || []).slice(0, 20).map((x) => ({ tipo: String(x.tipo || ''), o_que: String(x.o_que || ''), fonte: String(x.fonte || ''), busca: String(x.busca || '') }))];
-      salvar(it.id, { recursos: rec }); S.gem[it.id] = { ok: rec.length + ' recursos para buscar.' };
+      salvar(it.id, { recursos: rec }); S.gem[it.id] = { ok: rec.length + ' recursos para buscar.' + (pesquisou ? '' : ' A pesquisa no Google não está ativa (falta o faturamento do Gemini): use os botões de busca.') };
     } catch (e) { S.gem[it.id] = { erro: e.message === 'Cancelado.' ? '' : e.message }; }
     render();
   };

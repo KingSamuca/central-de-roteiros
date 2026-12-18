@@ -72,6 +72,7 @@ ${REGRAS}
 ${FORMATO}`;
 }
 
+let semBusca = false;
 async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000, busca = false): Promise<string> {
   const k = Deno.env.get(PROV[p].chave)!; const modelo = PROV[p].modelo; void modelo;
   if (p === 'claude') {
@@ -89,8 +90,10 @@ async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000, busc
   // plano gratuito: tenta os Flash em ordem. Cada tentativa tem limite de tempo (a função toda morre em 150 s),
   // pensa pouco (resposta mais rápida) e, se o modelo estiver lotado ou lento, passa para o próximo.
   // Medido em 18/12: o Flash-Lite responde em ~4 s com a mesma qualidade de título; o Flash comum leva ~45-55 s ou vem lotado (503)
-  const fila = [...new Set([Deno.env.get('GEMINI_MODEL') || 'gemini-flash-lite-latest', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-flash-latest'])];
-  let ultimo = ''; const t0 = Date.now();
+  // pesquisa (busca no Google): Flash comum primeiro, que pesquisa melhor; precisa do Gemini pago. Sem busca: Flash-Lite primeiro, mais rápido.
+  const leve = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite'];
+  const fila = [...new Set(busca ? [Deno.env.get('GEMINI_MODEL_BUSCA') || 'gemini-flash-latest', ...leve] : [Deno.env.get('GEMINI_MODEL') || leve[0], ...leve, 'gemini-flash-latest'])];
+  let ultimo = ''; const t0 = Date.now(); semBusca = false;
   for (const m of fila) {
     const resta = 135000 - (Date.now() - t0); if (resta < 8000) break;
     for (const pensar of [true, false, false]) {
@@ -107,7 +110,7 @@ async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000, busc
       if (r.ok) { const t = (d.candidates?.[0]?.content?.parts || []).filter((x: any) => !x.thought).map((x: any) => x.text || '').join(''); if (t.trim()) return t; ultimo = `${m} veio vazio`; break; }
       ultimo = d?.error?.message || `Gemini ${r.status}`;
       if (pensar && r.status === 400 && /think/i.test(ultimo)) continue; // modelo não aceita o ajuste de raciocínio: tenta sem
-      if (busca && r.status === 429) { busca = false; continue; } // busca no Google não entra no plano grátis: segue sem ela
+      if (busca && r.status === 429) { busca = false; semBusca = true; break; } // sem faturamento a busca no Google é recusada: segue sem ela no modelo rápido
       if (![400, 403, 404, 429, 500, 503].includes(r.status)) return Promise.reject(new Error(ultimo));
       break;
     }
@@ -157,7 +160,7 @@ Deno.serve(async (req) => {
     const ls = disponiveis();
     if (!ls.length) return json({ erro: 'Falta a chave GEMINI_API_KEY nos segredos do Supabase.', semChave: true }, 503);
     const pv: Prov = ls.includes('gemini') ? 'gemini' : ls[0];
-    try { return json({ provedor: pv, texto: await chamar(pv, prompt, b.json !== false, Math.min(Math.max(+b.max || 8192, 512), 32768), !!b.busca && pv === 'gemini') }); }
+    try { return json({ provedor: pv, texto: await chamar(pv, prompt, b.json !== false, Math.min(Math.max(+b.max || 8192, 512), 32768), !!b.busca && pv === 'gemini'), semBusca: !!b.busca && semBusca }); }
     catch (e) { return json({ erro: `${PROV[pv].nome}: ${(e as Error).message}`.slice(0, 300) }, 502); }
   }
 
