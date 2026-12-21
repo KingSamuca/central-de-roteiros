@@ -522,6 +522,8 @@ function diasDoPlano(canal, ini, fim) {
   }
   return out.sort();
 }
+/* palavras que denunciam um tema pausado mesmo quando a ideia veio sem subnicho */
+const TEMA_PAUSA_RE = { 'aparencia copiar a kate': /surgery|facelift|nose job|plastic|botox|ozempic|scar|cirurg|copy kate|copiar a kate/, 'rivalidade com a kate': /more royal than kate|replace kate|rival|kate s title/ };
 function planoCompleto() {
   const chave = S.itens.length + '|' + JSON.stringify(S.agenda || {}).length + '|' + JSON.stringify(S.config || {}) + '|' + (S.nicho || []).length + '|' + hoje();
   if (S._plano && S._plano.chave === chave) return S._plano.mapa;
@@ -530,48 +532,54 @@ function planoCompleto() {
   Object.values(S.agenda || {}).forEach((a) => { if (a && a.nicho) nichoUsado.add(a.nicho.video_id); });
   const nicho = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal)));
   for (const c of CANAIS.filter((c) => !c.novo)) {
-    const r = radar(c.id); const { modo, quentes } = modoCanal(c.id); const calor = calorNicho(c.id, r); const base = valorMedio(c.id) || 1;
+    /* regras da equipe para o canal (config/<canal>.agenda): temas pausados até uma data e famílias de temas que contam juntas
+       (ex.: Half-Siblings e custódia/nascimento são a mesma linha para o público: um intervalo mínimo vale para as duas) */
+    const regra = (((S.config || {})[c.id] || {}).agenda) || {};
+    const fam = (nome) => { const n = normT(nome || ''); const g = (regra.familias || []).find((g) => (g.temas || []).some((x) => normT(x) === n)); return g ? 'fam:' + normT(g.nome) : n; };
+    const gapFam = (nome) => { const n = normT(nome || ''); const g = (regra.familias || []).find((g) => (g.temas || []).some((x) => normT(x) === n)); return g ? +g.intervalo || 0 : 0; };
+    const pausado = (nome, d) => Object.entries(regra.pausados || {}).some(([t, ate]) => normT(t) === normT(nome || '') && d <= ate);
+    const r0 = radar(c.id); const r = r0; const { modo, quentes: q0 } = modoCanal(c.id); const quentes = q0; const calor = calorNicho(c.id, r); const base = valorMedio(c.id) || 1;
     const voltar = voltarLista(c.id, true); const planejado = {};
     const testesTema = r.filter((t) => t.st === 'Em teste');
     const banco = bancoTestes(c.id); const bancoUsado = new Set();
     const usos = {}; const refUsado = new Set(S.itens.map((x) => x.origem).filter(Boolean)); const ultimoV = {};
     Object.values(S.agenda || {}).forEach((a) => { if (a && a.ref) refUsado.add(a.ref); });
-    S.itens.filter((x) => x.canal === c.id && x.subnicho && x.dataPost && (x.fase === 'producao' || x.fase === 'validada')).forEach((x) => { const k = normT(x.subnicho); (usos[k] = usos[k] || []).push(x.dataPost); });
+    S.itens.filter((x) => x.canal === c.id && x.subnicho && x.dataPost && (x.fase === 'producao' || x.fase === 'validada')).forEach((x) => { const k = fam(x.subnicho); (usos[k] = usos[k] || []).push(x.dataPost); });
     const usosEntre = (k, d, n) => (usos[k] || []).filter((u) => u < d && difDias(d, u) <= n).length;
     const ultimoUso = (k, d) => (usos[k] || []).filter((u) => u < d).sort().pop();
     const livreSemana = (k, d) => { const dono = donoTemaSemana[semanaDe(d) + '|' + k]; return !dono || dono === c.id; };
-    const marca = (t, d) => { const k = normT(t.nome); (usos[k] = usos[k] || []).push(d); (planejado[k] = planejado[k] || []).push(d); donoTemaSemana[semanaDe(d) + '|' + k] = c.id; };
+    const marca = (t, d) => { const k = fam(t.nome); (usos[k] = usos[k] || []).push(d); (planejado[k] = planejado[k] || []).push(d); donoTemaSemana[semanaDe(d) + '|' + k] = c.id; };
     const bonus = (t) => 1 + 0.4 * (calor[normT(t.nome)] || 0);
     const hist = []; const usoEvento = {}; const ultEvento = {};
     const fortes = quentes.filter((t) => !t.falhas).length; /* temas em alta sem tropeço recente */
     const candidatos = (d) => {
       const out = [];
       for (const t of quentes) {
-        const k = normT(t.nome); if (!livreSemana(k, d)) continue;
-        const chance = t.falhas ? 1 : fortes <= 1 ? 2 : 3; const gap = t.falhas ? 4 : fortes <= 1 ? 3 : 2; /* um tema sozinho em alta não pode tomar a agenda: sobra espaço para voltar e testar */ const ult = ultimoUso(k, d);
+        const k = fam(t.nome); if (pausado(t.nome, d) || !livreSemana(k, d)) continue;
+        const chance = t.falhas ? 1 : fortes <= 1 ? 2 : 3; const gap = Math.max(t.falhas ? 4 : fortes <= 1 ? 3 : 2, gapFam(t.nome)); /* um tema sozinho em alta não pode tomar a agenda: sobra espaço para voltar e testar */ const ult = ultimoUso(k, d);
         if (ult && difDias(d, ult) < gap) continue;
         if (usosEntre(k, d, 7) >= chance) continue;
         if (t.falhas && (usos[k] || []).some((u) => u > t.last.dataPost && u < d)) continue; // a última chance já está na agenda
         const planejados = (planejado[k] || []).filter((u) => u < d && difDias(d, u) <= 14).length;
         const cansaco = Math.pow(0.88, usosEntre(k, d, 14) - planejados) * Math.pow(0.78, planejados); /* vídeo planejado ainda sem resultado pesa mais */ const respiro = ult ? Math.min(1, 0.6 + 0.1 * difDias(d, ult)) : 1;
         const v = formaTema(t) * cansaco * respiro * (t.falhas ? 0.7 : 1) * bonus(t) * (t.tendencia === 'subindo' ? 1.15 : t.tendencia === 'caindo' ? 0.85 : 1);
-        const quente = calor[k] > 0.15 ? ' Assunto em alta no nicho agora.' : '';
+        const quente = calor[normT(t.nome)] > 0.15 ? ' Assunto em alta no nicho agora.' : '';
         const val = t.validados.length; const ultVal = t.ultimoValidado;
         out.push({ v, s: { tipo: 'Funciona', tema: t, porque: t.falhas
           ? `Última chance: o vídeo de ${fmtDia(t.last.dataPost)} não pegou. Ângulo bem diferente; se falhar, o tema descansa.${quente}`
           : `${t.tendencia === 'subindo' ? 'Em ascensão. ' : t.tendencia === 'caindo' ? 'Perdendo força: mudar bem o ângulo. ' : ''}${val} vídeo(s) bom(ns); último em ${fmtDia(ultVal.dataPost)} com ${fmtK(vw(ultVal))} views. ${usosEntre(k, d, 14)} uso(s) nas últimas 2 semanas.${quente}` } });
       }
       for (const x of voltar) {
-        const k = normT(x.tema.nome); if (refUsado.has(x.video.id) || !livreSemana(k, d) || (x.desde && d < x.desde)) continue;
-        const ult = ultimoUso(k, d); if (ult && difDias(d, ult) < 5) continue; if (ultimoV[k] && difDias(d, ultimoV[k]) < 7) continue;
+        const k = fam(x.tema.nome); if (pausado(x.tema.nome, d) || refUsado.has(x.video.id) || !livreSemana(k, d) || (x.desde && d < x.desde)) continue;
+        const ult = ultimoUso(k, d); if (ult && difDias(d, ult) < Math.max(5, gapFam(x.tema.nome))) continue; if (ultimoV[k] && difDias(d, ultimoV[k]) < 7) continue;
         const ultVolta = hist.slice(-2).includes('Voltar') && modo === 'alta' ? 0.6 : 1;
-        out.push({ v: valor(x.video) * 0.33 * ultVolta * bonus(x.tema), s: { tipo: 'Voltar', tema: x.tema, ref: x.video, porque: `Validado em ${fmtDia(x.video.dataPost)} (${fmtK(vw(x.video))} views) e o tema ${x.desde ? 'terminou o descanso de saturação' : 'descansou'}.${(calor[k] || 0) > 0.15 ? ' Assunto em alta no nicho agora.' : ''}` } });
+        out.push({ v: valor(x.video) * 0.33 * ultVolta * bonus(x.tema), s: { tipo: 'Voltar', tema: x.tema, ref: x.video, porque: `Validado em ${fmtDia(x.video.dataPost)} (${fmtK(vw(x.video))} views) e o tema ${x.desde ? 'terminou o descanso de saturação' : 'descansou'}.${(calor[normT(x.tema.nome)] || 0) > 0.15 ? ' Assunto em alta no nicho agora.' : ''}` } });
         break;
       }
       const ev = eventoDe(d);
       if (ev && (usoEvento[ev.id] || 0) < (ev.nome === 'Natal' ? 2 : 1) && !(ultEvento[ev.id] && difDias(d, ultEvento[ev.id]) < 2)) {
         const perto = 1 + 0.06 * Math.max(0, 4 + Math.min(0, difDias(d, ev.alvo)));
-        const t = quentes.filter((t) => livreSemana(normT(t.nome), d)).sort((a, b) => formaTema(b) - formaTema(a))[0] || null;
+        const t = quentes.filter((t) => !pausado(t.nome, d) && livreSemana(fam(t.nome), d) && !(ultimoUso(fam(t.nome), d) && difDias(d, ultimoUso(fam(t.nome), d)) < Math.max(2, gapFam(t.nome)))).sort((a, b) => formaTema(b) - formaTema(a))[0] || null;
         const v = Math.max(t ? formaTema(t) : 0, base) * 1.05 * perto;
         const chaves = PALAVRAS_EVENTO[ev.nome] || [normT(ev.nome)];
         const doEvento = t ? [] : banco.filter((i) => !bancoUsado.has(i.id) && chaves.some((w) => normT((i.subnicho || '') + ' ' + i.titulo).includes(normT(w)))).slice(0, 3);
@@ -580,7 +588,7 @@ function planoCompleto() {
       const ultTestes = hist.slice(-5).filter((x) => x === 'Teste').length;
       const explora = modo === 'testes' ? 2.4 : quentes.length === 1 ? 1.3 : 1;
       const freio = modo === 'testes' ? 1 : ultTestes ? 0.35 : 1;
-      const elegiveis = banco.filter((i) => !bancoUsado.has(i.id) && (!i.aPartirDe || i.aPartirDe <= d));
+      const elegiveis = banco.filter((i) => !bancoUsado.has(i.id) && (!i.aPartirDe || i.aPartirDe <= d) && !pausado(i.subnicho, d) && !(regra.pausados && Object.keys(regra.pausados).some((t) => d <= regra.pausados[t] && (TEMA_PAUSA_RE[normT(t)] || /^$/).test(normT(i.titulo || '')))));
       let livres = elegiveis.slice(0, 3);
       const passado = elegiveis.find((i) => i.passado); // todo dia de teste leva pelo menos 1 ideia do passado dela
       // 2 ideias novas/mescladas + 1 do que já funcionou no canal (passado dela, no TCW)
@@ -589,7 +597,7 @@ function planoCompleto() {
       // testes vêm só do banco de ideias (3 por dia); o nicho alimenta as ideias, não vira teste cru
       return out.sort((a, b) => b.v - a.v);
     };
-    ctxs.push({ c, r, modo, candidatos, marca, usoEvento, ultEvento, bancoUsado, refUsado, nichoUsado, ultimoV, hist, dias: new Set(diasDoPlano(c.id, ini, fim)) });
+    ctxs.push({ c, r, modo, candidatos, marca, fam, usoEvento, ultEvento, bancoUsado, refUsado, nichoUsado, ultimoV, hist, dias: new Set(diasDoPlano(c.id, ini, fim)) });
   }
   const todos = [...new Set(ctxs.flatMap((x) => [...x.dias]))].sort();
   for (const d of todos) for (const x of ctxs) {
@@ -610,7 +618,7 @@ function planoCompleto() {
     if (melhor.ev) { x.usoEvento[melhor.ev.id] = (x.usoEvento[melhor.ev.id] || 0) + 1; x.ultEvento[melhor.ev.id] = d; }
     const s = melhor.s;
     if (s.tema) marca(s.tema, d);
-    if (s.ref) { x.refUsado.add(s.ref.id); x.ultimoV[normT(s.tema.nome)] = d; }
+    if (s.ref) { x.refUsado.add(s.ref.id); x.ultimoV[x.fam(s.tema.nome)] = d; }
     if (s.nicho) nichoUsado.add(s.nicho.video_id);
     x.hist.push(s.tipo);
     mapa[c.id + '|' + d] = { ...s, modo, esperado: melhor.v, prov: d > firme };
@@ -3266,6 +3274,11 @@ function render() {
   const pg = { criar: pgCriar, semana: pgSemana, agenda: pgAgenda, equipe: pgEquipe, temas: pgTemas, ideias: pgIdeias, roteiro: pgFluxo, metricas: pgMetricas, mensal: pgMensal, garimpo: pgGarimpo2, comentarios: () => [cabecalho('O que o público fala nos nossos vídeos, nos concorrentes faceless e nas autoridades.', 'Comentários'), aberto(painelGarimpo())], relatorio: pgRelatorio, config: () => [cabecalho('Só a Livia vê esta tela', 'Gemini e prompts'), painelConfigGemini()] }[S.page] || pgCriar;
   const subs = GRUPOS[g].filter(([k]) => paginaPermitida(k));
   const kids = subs.length > 1 ? [h('div', { class: 'subtabs', role: 'tablist' }, subs.map(([k, n]) => h('button', { class: 'subtab' + (k === S.page ? ' on' : ''), role: 'tab', 'aria-selected': k === S.page ? 'true' : 'false', onclick: () => irPara(k) }, n)))] : [];
+  /* aviso forte quando o Google derruba a conexão do canal: sem isso os vídeos e números novos param de entrar sem ninguém perceber */
+  const caidos = ((S.yt || {}).canais || []).filter((c) => /recusou|conecte/i.test(c.erro || ''));
+  if (caidos.length && (S.admin || S.dono)) kids.push(h('div', { class: 'banner', style: 'background:light-dark(#FDECEC,#3A1F1F);border-color:light-dark(#E9B4B4,#6B3434)' },
+    h('b', null, `YouTube desconectado (${caidos.map((c) => c.canal).join(', ')}) desde ${caidos.map((c) => fmtDia(String(c.ultimo_sync || '').slice(0, 10))).sort()[0]}. `),
+    'Vídeos e números novos pararam de entrar. ', h('button', { class: 'btn sm dark', onclick: () => { S.page = 'metricas'; render(); } }, 'Reconectar agora')));
   try { kids.push(...pg()); } catch (e) { kids.push(h('div', { class: 'banner' }, 'Algo deu errado nesta tela: ' + e.message)); }
   main.replaceChildren(...kids.filter((k) => k != null && k !== false));
   marcarNav();
