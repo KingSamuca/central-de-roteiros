@@ -44,6 +44,7 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .cantes, .cdepois { font-size:14px; line-height:1.6; padding:8px 10px; border-radius:10px; white-space:pre-wrap; }
 .cantes { background:rgba(255,107,107,.06); border-left:3px solid #FF6B6B; }
 .cdepois { background:rgba(61,214,140,.06); border-left:3px solid #3DD68C; }
+.aovivo{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:#FF8A8A}.aovivo i{width:7px;height:7px;border-radius:50%;background:#FF5A5A;animation:pulsa 1.4s infinite}@keyframes pulsa{0%,100%{opacity:1}50%{opacity:.25}}
 </style>
 </head>
 <body>
@@ -3391,6 +3392,12 @@ const ED_ST = { entregue: ['Entregue, esperando o editor iniciar', '#B4C6FF', 'r
 const FILA_ST = { production: 'Produzindo no PC', ready: 'Pronto no PC', edit: 'Em edição', published: 'Publicado' };
 const FASE_JOB = { materials: 'Baixando os materiais', downloads: 'Baixando', transcription: 'Transcrevendo', decupagem: 'Decupando', clips: 'Cortando os clipes', complements: 'Imagens complementares', images: 'Imagens', footage: 'Footage', premiere: 'Pacote do Premiere', render: 'Renderizando' };
 const hm = (seg) => { seg = Math.max(0, Math.round(seg || 0)); const hh = Math.floor(seg / 3600), mm = Math.floor(seg % 3600 / 60); return hh ? `${hh}h${String(mm).padStart(2, '0')}` : `${mm} min`; };
+const cron = (seg) => { seg = Math.max(0, Math.floor(seg)); const hh = Math.floor(seg / 3600), mm = Math.floor(seg % 3600 / 60), ss = seg % 60; return (hh ? hh + ':' + String(mm).padStart(2, '0') : String(mm)) + ':' + String(ss).padStart(2, '0'); };
+/* relógio ao vivo: atualiza os contadores a cada segundo sem redesenhar a tela */
+setInterval(() => { document.querySelectorAll('[data-vivo]').forEach((el) => { const d = Date.parse(el.dataset.desde || ''); if (!d) return;
+  if (el.dataset.vivo === 'cron') el.textContent = cron((+el.dataset.seg || 0) + (Date.now() - d) / 1000);
+  else if (el.dataset.vivo === 'quando') el.textContent = quando(d);
+  else if (el.dataset.vivo === 'lado') el.textContent = el.dataset.pre + hm((+el.dataset.seg || 0) + (Date.now() - d) / 1000); }); }, 1000);
 const gastoEdicao = (e) => (e.segundos || 0) + (e.correndoDesde ? (Date.now() - Date.parse(e.correndoDesde)) / 1000 : 0);
 function statusEdicao(i) {
   const e = i.edicao, f = i.fila;
@@ -3455,7 +3462,7 @@ function painelEdicao(it) {
     e ? h('div', { class: 'row', style: 'gap:18px;flex-wrap:wrap' },
       h('div', { class: 'stack', style: 'gap:2px' }, h('span', { class: 'sub' }, 'Editor'), h('b', null, e.editor || '—')),
       ...passos.map(([n, d]) => h('div', { class: 'stack', style: 'gap:2px' }, h('span', { class: 'sub' }, n), h('b', { style: d ? '' : 'color:var(--mute)' }, hora(d)))),
-      h('div', { class: 'stack', style: 'gap:2px' }, h('span', { class: 'sub' }, 'Tempo de edição'), h('b', null, hm(gastoEdicao(e)) + (e.correndoDesde ? ' (contando)' : ''))),
+      h('div', { class: 'stack', style: 'gap:2px' }, h('span', { class: 'sub' }, 'Tempo de edição'), h('b', { 'data-vivo': e.correndoDesde ? 'cron' : null, 'data-seg': e.segundos || 0, 'data-desde': e.correndoDesde || '' }, e.correndoDesde ? cron(gastoEdicao(e)) : hm(gastoEdicao(e))), e.correndoDesde ? h('span', { class: 'aovivo' }, h('i'), 'ao vivo') : null),
       e.prazo ? h('div', { class: 'stack', style: 'gap:2px' }, h('span', { class: 'sub' }, 'Prazo'), h('b', { style: Date.parse(e.prazo) < Date.now() && !e.concluidoEm ? 'color:#FFA8A8' : '' }, hora(e.prazo))) : null) : null,
     e && e.status === 'problema' && e.motivo ? h('span', { class: 'banner erro' }, 'Problema: ' + e.motivo) : null,
     e && e.link ? h('div', { class: 'row', style: 'gap:8px' }, h('span', { class: 'sub' }, 'Vídeo não listado:'), h('a', { href: e.link, target: '_blank', rel: 'noopener', style: 'color:#B4C6FF' }, e.link)) : null,
@@ -3464,7 +3471,8 @@ function painelEdicao(it) {
         h('span', { class: 'sub', style: 'font-weight:400' }, [FILA_ST[f.stage] || f.stage, f.job && f.job.fase ? (FASE_JOB[f.job.fase] || f.job.fase) : '', f.job && f.job.msg ? f.job.msg : ''].filter(Boolean).join(' · '))),
       h('span', { class: 'chip' }, (f.job && f.job.pct != null ? f.job.pct : f.progresso || 0) + '%')),
       h('div', { class: 'barra', style: 'height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:8px' }, h('i', { style: `display:block;height:100%;width:${Math.min(100, f.job && f.job.pct != null ? f.job.pct : f.progresso || 0)}%;background:linear-gradient(90deg,#4D7CFF,#3DD68C)` })),
-      h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;margin-top:6px;display:block' }, 'Atualizado ' + quando(Date.parse(f.em)))) : null);
+      h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;margin-top:6px;display:block' }, 'Atualizado ', h('span', { 'data-vivo': 'quando', 'data-desde': f.em }, quando(Date.parse(f.em))))) : null,
+    h('a', { class: 'btn sm', href: 'https://kgd-fila.pages.dev/', target: '_blank', rel: 'noopener', style: 'align-self:flex-start;text-decoration:none;display:inline-flex;align-items:center;gap:6px' }, 'Abrir no KGD Fila'));
 }
 
 /* barra lateral: roteiros em andamento */
@@ -3473,7 +3481,7 @@ function marcarRecentes() {
   const l = S.itens.filter((i) => i.fase === 'producao' && (i.etapa || 0) < 6 && ['pendente', 'ajustes', 'aprovado'].includes(tituloSt(i)) && (S.dono || S.admin || meu(i))).sort((a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9')).slice(0, 7);
   el.replaceChildren(...l.map((i) => { const c = CH[i.canal] || {}; const a = andamento(i);
     return h('div', { class: 'rec', onclick: () => { S.sel = i.id; irPara('roteiro'); } }, h('span', { class: 'sq', style: `background:linear-gradient(135deg,${c.cor || '#555'},${c.cor || '#555'}88)` }, i.canal),
-      h('span', { class: 'tx' }, h('b', null, i.titulo), h('span', null, (i.dataPost ? fmtDia(i.dataPost) + ' · ' : '') + (statusEdicao(i) || PASSOS[Math.min(a.n, 7)])))); }));
+      h('span', { class: 'tx' }, h('b', null, i.titulo), h('span', null, (i.dataPost ? fmtDia(i.dataPost) + ' · ' : ''), i.edicao && i.edicao.status === 'producao' && i.edicao.correndoDesde ? h('span', { 'data-vivo': 'lado', 'data-pre': (i.edicao.editor ? i.edicao.editor + ': ' : '') + 'editando há ', 'data-seg': i.edicao.segundos || 0, 'data-desde': i.edicao.correndoDesde }, statusEdicao(i)) : (statusEdicao(i) || PASSOS[Math.min(a.n, 7)])))); }));
   if (!l.length) el.append(h('div', { class: 'sub', style: 'padding:4px 10px;font-weight:500' }, 'Nada em andamento.'));
 }
 
