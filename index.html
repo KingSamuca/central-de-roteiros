@@ -1878,10 +1878,10 @@ TAREFA: ${tarefa}
 ${alvo}
 
 Responda SÓ com JSON, em português:
-{"nivel":"baixo | medio | alto","resumo":"2 frases diretas, sem alarmismo","trocas":[{"palavra":"a palavra ou expressão curta exata do título/thumb","por":["troca 1","troca 2"],"motivo":"por que (curto)"}],"entrega":{"cumpre":true,"explicacao":"o vídeo/roteiro trata do que o título promete? onde? (vazio se for só o título)"},"ok":["o que está tranquilo (até 3 itens curtos)"],"pontos":[{"onde":"titulo | thumb | roteiro | video","trecho":"o trecho exato (curto)","minuto":"mm:ss ou vazio","regra":"qual regra (curta)","motivo":"por que tem risco real","ajuste":"como reescrever mantendo a força"}]}
+{"nivel":"baixo | medio | alto","resumo":"2 frases diretas, sem alarmismo","trocas":[{"palavra":"a palavra ou expressão curta exata do título/thumb","por":["troca 1","troca 2"],"motivo":"por que (curto)"}],"titulos_ajustados":["SÓ se o nível for medio ou alto: 3 títulos PRONTOS em inglês com o mesmo assunto, a mesma estrutura e a mesma força, mudando o mínimo para ficar no nível dos títulos de autoridade acima (vazio se baixo)"],"entrega":{"cumpre":true,"explicacao":"o vídeo/roteiro trata do que o título promete? onde? (vazio se for só o título)"},"ok":["o que está tranquilo (até 3 itens curtos)"],"pontos":[{"onde":"titulo | thumb | roteiro | video","trecho":"o trecho exato (curto)","minuto":"mm:ss ou vazio","regra":"qual regra (curta)","motivo":"por que tem risco real","ajuste":"como reescrever mantendo a força"}]}
 Se não houver risco real, "pontos" fica vazio e o nível é "baixo".`;
   const r = lerJSON(await gemini(prompt, { json: true, max: 6000 }));
-  return { trocas: (r.trocas || []).filter((t) => t && t.palavra && (t.por || []).length).slice(0, 5).map((t) => ({ palavra: String(t.palavra).slice(0, 60), por: (Array.isArray(t.por) ? t.por : [t.por]).slice(0, 3).map((x) => String(x).slice(0, 60)), motivo: String(t.motivo || '').slice(0, 200) })), nivel: NIVEL[r.nivel] ? r.nivel : 'baixo', resumo: String(r.resumo || ''), entrega: r.entrega || null, ok: (r.ok || []).slice(0, 4).map(String), pontos: (r.pontos || []).slice(0, 12).map((p) => ({ onde: String(p.onde || onde), trecho: String(p.trecho || '').slice(0, 400), minuto: String(p.minuto || ''), regra: String(p.regra || ''), motivo: String(p.motivo || ''), ajuste: String(p.ajuste || '') })), em: Date.now(), sobre: onde === 'titulo' ? it.titulo : onde === 'roteiro' ? String(it.roteiro || '').length : (legenda || '').length };
+  return { titulosAjustados: (r.nivel === 'baixo' ? [] : (r.titulos_ajustados || [])).filter((t) => t && typeof t === 'string').slice(0, 3).map((t) => t.slice(0, 140)), trocas: (r.trocas || []).filter((t) => t && t.palavra && (t.por || []).length).slice(0, 5).map((t) => ({ palavra: String(t.palavra).slice(0, 60), por: (Array.isArray(t.por) ? t.por : [t.por]).slice(0, 3).map((x) => String(x).slice(0, 60)), motivo: String(t.motivo || '').slice(0, 200) })), nivel: NIVEL[r.nivel] ? r.nivel : 'baixo', resumo: String(r.resumo || ''), entrega: r.entrega || null, ok: (r.ok || []).slice(0, 4).map(String), pontos: (r.pontos || []).slice(0, 12).map((p) => ({ onde: String(p.onde || onde), trecho: String(p.trecho || '').slice(0, 400), minuto: String(p.minuto || ''), regra: String(p.regra || ''), motivo: String(p.motivo || ''), ajuste: String(p.ajuste || '') })), em: Date.now(), sobre: onde === 'titulo' ? it.titulo : onde === 'roteiro' ? String(it.roteiro || '').length : (legenda || '').length };
 }
 function blocoRisco(r, it) {
   const n = NIVEL[r.nivel];
@@ -1894,6 +1894,10 @@ function blocoRisco(r, it) {
       h('span', { class: 'chip', style: 'background:rgba(255,107,107,.15);color:#FFA8A8;text-decoration:line-through' }, t.palavra), ic('right', 13),
       ...t.por.map((p) => it ? h('button', { class: 'cchip', style: 'flex-direction:row;padding:6px 11px', title: 'Trocar no título', onclick: () => aplicar(t.palavra, p) }, p) : h('span', { class: 'chip' }, p)),
       t.motivo ? h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;flex-basis:100%' }, t.motivo) : null))) : null,
+    (r.titulosAjustados || []).length ? h('div', { class: 'stack', style: 'gap:6px' }, h('b', { style: 'font-size:13px' }, 'Títulos prontos ajustados (mesma ideia, mesma força):'),
+      ...r.titulosAjustados.map((t) => h('div', { class: 'ltit' }, h('span', { class: 'ltt' }, t), h('div', { class: 'row', style: 'gap:4px' },
+        it ? h('button', { class: 'btn sm dark', onclick: () => { salvar(it.id, { titulo: t }); toast('Título trocado.'); render(); } }, 'Usar este') : null,
+        h('button', { class: 'btn sm', onclick: async () => { try { await navigator.clipboard.writeText(t); toast('Copiado.'); } catch (e) { toast('Não consegui copiar.'); } } }, 'Copiar'), btnTrad(t))))) : null,
     r.ok.length ? h('span', { class: 'sub', style: 'font-weight:500;color:#8DECBD' }, 'Tranquilo: ' + r.ok.join(' · ')) : null,
     r.pontos.map((p) => h('div', { class: 'rponto' },
       h('div', { class: 'row', style: 'gap:6px' }, h('span', { class: 'chip', style: 'background:rgba(255,255,255,.08);color:var(--ink2)' }, ({ titulo: 'Título', thumb: 'Thumb', roteiro: 'Roteiro', video: 'Vídeo' })[p.onde] || p.onde), p.minuto ? h('span', { class: 'chip', style: 'background:rgba(77,124,255,.15);color:#B4C6FF' }, p.minuto) : null, h('b', { style: 'font-size:13px' }, p.regra)),
@@ -2847,7 +2851,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22u';
+const VERSAO = '2026-12-22v';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
