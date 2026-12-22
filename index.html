@@ -2336,35 +2336,41 @@ O QUE NÃO SERVE (é só trocar palavra no mesmo contexto):
 - "Brigas por dinheiro" → "Auditoria financeira" (mesma coisa com cara séria)
 - "Crise no casamento" → "Plano de separação de emergência" (mesmo contexto)
 
-TÉCNICAS para achar o caminho indireto (use várias):
-- Relação de parentesco ou genealogia que só fecha se a história for verdade (meio-irmão, tio, padrinho, herdeiro, linha de sucessão).
-- Um ato de OUTRA pessoa que só faz sentido se a história for verdade (Harry doou, o rei pediu exame, a babá foi trocada, a avó assinou).
-- Um documento, registro ou objeto cuja existência prova a história (certidão, contrato, testamento, passaporte, registro de hospital, seguro).
-- Uma regra ou protocolo real que foi quebrado ou exigido (regra de títulos, protocolo de batismo, sucessão, cidadania).
-- Uma ausência que grita (ninguém viu, nunca foi fotografada, a foto oficial não existe, o nome não está na lista).
-- Uma consequência prática que só acontece se a história for verdade (o rei mudou o testamento, a escola pediu documento, o título foi negado).
-- Um número ou data que não fecha (meses, idades, fuso, viagem).
+TÉCNICAS para achar o caminho indireto (use várias, sempre no mundo do drama de família):
+- Parentesco que só fecha se a história for verdade (meio-irmãos, "o verdadeiro pai", a avó que não reconhece o neto, o padrinho escolhido).
+- Um gesto ou ato de OUTRA pessoa que só faz sentido se a história for verdade (Harry doou o DNA, Kate se recusou a abraçar, o Rei não mandou presente, Doria se mudou, a babá pediu demissão).
+- Um objeto do dia a dia que entrega tudo (a aliança sumiu, a foto foi apagada, o cartão de Natal veio sem o nome dele, a carta voltou fechada, o quarto das crianças vazio).
+- Uma ausência que grita (ninguém viu, nunca há foto, ele não apareceu no aniversário, o nome dela sumiu da lista de convidados).
+- Uma reação que denuncia (o Harry chorou ao ver, a Meghan saiu da sala, o William sorriu, a plateia ficou em silêncio).
+- Um comportamento das crianças ou dos funcionários (Archie chama outra pessoa de mãe, os seguranças trocaram de lado, a funcionária foi demitida no dia seguinte).
+- Uma data ou idade que não fecha (meses, viagens, a barriga na foto).
 
 Caminhos que já usamos (não repita):
 ${base}
 
-Títulos que validaram no canal:
+O NOSSO NICHO (leia TODOS antes de criar; é daqui que os caminhos saem). Títulos reais dos nossos canais, do que mais deu views para o menos:
 ${top}
+
+REGRA DE OURO: os caminhos têm que nascer das HISTÓRIAS desses títulos e falar a língua deles. Nosso público são mulheres de 45 a 75+ anos do Reino Unido, EUA, Canadá e Austrália, que amam drama de família, segredo, traição, filhos, casamento, dinheiro e a família real. Elas entendem na hora: fotos, anel, aliança, carta, bilhete, mensagem, presente, aniversário, Natal, batizado, escola das crianças, babá, funcionários, vizinhos de Montecito, Doria, Thomas Markle, Samantha, William, Kate, o Rei, a Rainha, Diana, Lady C, Tom Bower.
+PROIBIDO (não tem nada a ver com o canal e ninguém clica): impostos, domicílio fiscal, patentes, registro de marcas, numeração consular, curadoria, ducado e finanças técnicas, trusts, burocracia, linguagem de advogado ou contador. Se a ideia precisa de explicação técnica, ela está errada.
+Cada caminho deve partir de UM título nosso (diga qual em "baseado_em") e mostrar outra porta de entrada emocional para a mesma conclusão.
 
 Temas do canal:
 ${temas}
 
 Crie ${n} caminhos indiretos novos, espalhados por temas diferentes (filhos e DNA, casamento e divórcio, dinheiro, família Markle, família real e títulos, passado da Meghan, Harry). Escreva "original" e "novo" em PORTUGUÊS, de forma concreta (o "novo" pode ter o termo em inglês entre aspas, como "Half-Siblings"). Respeite os limites: nada de crime, tribunal ou exame de laboratório apresentado como fato consumado; nada sexual; nada de doença ou morte.
-Responda SÓ com JSON: {"rotulos":[{"original":"a afirmação direta que NÃO vamos dizer","novo":"o fato indireto, em outro contexto","como_leva":"se [novo], então [original] — em 1 frase","exemplo_titulo":"um título em inglês usando o caminho indireto"}]}`;
+Responda SÓ com JSON: {"rotulos":[{"baseado_em":"o título nosso de onde saiu","original":"a afirmação direta que NÃO vamos dizer","novo":"o fato indireto, em outro contexto, simples e emocional","como_leva":"se [novo], então [original] — em 1 frase","exemplo_titulo":"um título em inglês no MESMO estilo dos nossos títulos, usando o caminho indireto"}]}`;
 async function gerarRotulos(canal) {
   if (S.rotCarregando) return; S.rotCarregando = true; render();
   try {
     const base = rotulosDoCanal(canal).map((r) => `- "${r.original}" → "${r.novo}"`).join('\n');
-    const top = videosDe(canal).filter(validado).sort((a, b) => vw(b) - vw(a)).slice(0, 15).map((i) => '- ' + i.titulo).join('\n');
+    const todosT = S.itens.filter((i) => i.fase === 'producao' && i.titulo && vw(i) && ['TDS', 'TCW', canal].includes(i.canal)).sort((a, b) => vw(b) - vw(a));
+    const top = [...new Map(todosT.map((i) => [normT(i.titulo), i])).values()].slice(0, 140).map((i) => `- [${i.canal}] ${i.titulo} (${fmtK(vw(i))})`).join('\n');
     const temas = radar(canal).map((t) => '- ' + t.nome + ' (' + t.st + ')').join('\n');
     const p = PROMPT_INDIRETO(base, top, temas, 14);
-    const r = lerJSON(await iaLivre(p, { json: true, max: 5000 }));
-    const novos = (r.rotulos || []).filter((x) => x && x.original && x.novo).map((x) => ({ original: String(x.original).slice(0, 160), novo: String(x.novo).slice(0, 200), por_que: String(x.como_leva || x.por_que || '').slice(0, 260), titulo: String(x.exemplo_titulo || '').slice(0, 140), ia: true, prov: S.ultimoProv || '' }));
+    const r = lerJSON(await iaLivre(p, { json: true, max: 6000 }));
+    const PROIB = /impost|fiscal|tribut|patente|marca registrada|registro de marca|consular|curadoria|ducado|duchy|trust|domic[ií]lio|contador|auditor|cart[oó]rio/i;
+    const novos = (r.rotulos || []).filter((x) => x && x.original && x.novo && !PROIB.test(x.novo + ' ' + (x.como_leva || ''))).map((x) => ({ base: String(x.baseado_em || '').slice(0, 160), original: String(x.original).slice(0, 160), novo: String(x.novo).slice(0, 200), por_que: String(x.como_leva || x.por_que || '').slice(0, 260), titulo: String(x.exemplo_titulo || '').slice(0, 140), ia: true, prov: S.ultimoProv || '' }));
     if (!novos.length) throw new Error('A IA não trouxe novos caminhos. Tente de novo.');
     const lista = novos; /* cada geração substitui a anterior da IA (os seus e os de base ficam) */
     S.iaDocs = { ...(S.iaDocs || {}), rotulos_ia: { lista, em: Date.now() } }; await salvarDoc('ia/rotulos_ia', { lista, em: Date.now() });
@@ -2433,7 +2439,7 @@ function laboratorio(canal) {
     corpo = h('div', { class: 'stack', style: 'gap:12px' },
       h('div', { class: 'row', style: 'justify-content:space-between;gap:10px;flex-wrap:wrap' }, h('span', { class: 'sub', style: 'font-weight:400' }, 'Mesmo sentido, contexto diferente: um outro fato que faz o público chegar sozinho à conclusão (meio-irmãos → ela não é a mãe; Harry doou o DNA → ela não gerou). A IA usa esta lista nos títulos.'),
         h('button', { class: 'btn sm dark', disabled: !!S.rotCarregando, onclick: () => gerarRotulos(canal) }, ic('spark', 14), S.rotCarregando ? 'Pensando fora da caixa…' : 'Criar 14 caminhos indiretos')),
-      h('div', { class: 'stack', style: 'gap:6px' }, rs.map((r) => h('div', { class: 'rot' }, h('span', { style: 'color:var(--mute);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.25)' }, r.original), ic('right', 14), h('b', null, r.novo), r.por_que ? h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;flex-basis:100%' }, r.por_que) : null, r.titulo ? h('span', { style: 'font-size:12.5px;flex-basis:100%;color:#C9B8FF' }, r.titulo) : null,
+      h('div', { class: 'stack', style: 'gap:6px' }, rs.map((r) => h('div', { class: 'rot' }, h('span', { style: 'color:var(--mute);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.25)' }, r.original), ic('right', 14), h('b', null, r.novo), r.por_que ? h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;flex-basis:100%' }, r.por_que) : null, r.titulo ? h('span', { style: 'font-size:12.5px;flex-basis:100%;color:#C9B8FF' }, r.titulo) : null, r.base ? h('span', { class: 'sub', style: 'font-weight:400;font-size:11.5px;flex-basis:100%' }, 'Saiu de: ' + r.base) : null,
         h('button', { class: 'btn sm', style: 'margin-left:auto', onclick: () => usarCriativo(canal, { ideia: r.novo + ' (a história de "' + r.original + '" com outro nome)' }, 'Outro nome: ' + r.original) }, 'Usar')))),
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, o, n, h('button', { class: 'btn sm dark', onclick: () => { if (!o.value.trim() || !n.value.trim()) return toast('Preencha os dois.'); const lista = [...((((S.config || {}).rotulos || {}).lista) || []), { original: o.value.trim(), novo: n.value.trim(), por: eu() }]; salvarDoc('config/rotulos', { lista, em: Date.now() }); toast('Guardado. A IA passa a usar.'); } }, 'Adicionar')));
   } else if (aba === 'testar') {
@@ -2751,7 +2757,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22m';
+const VERSAO = '2026-12-22n';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
