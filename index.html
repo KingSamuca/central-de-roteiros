@@ -2889,7 +2889,7 @@ function pgFluxo() {
         h('span', { class: 'sub' }, 'Próximo passo: ', h('b', { style: 'color:var(--ink)' }, a.txt), a.quem ? ' · ' + a.quem : '')),
       h('h2', { style: 'font-size:22px;line-height:1.3' }, sel.titulo), btnTrad(sel.titulo),
       passosEl(sel)),
-    ...(tituloSt(sel) === 'aprovado' ? [painelEdicao(sel), painelOrigem(sel), painelGemini(sel), S.dono ? painelRisco(sel) : null, editor(sel, 'pagina')] : [painelOrigem(sel), painelTitulo(sel), S.dono ? painelRisco(sel) : null]),
+    ...(tituloSt(sel) === 'aprovado' ? [painelEnviar(sel), painelEdicao(sel), painelOrigem(sel), painelGemini(sel), S.dono ? painelRisco(sel) : null, editor(sel, 'pagina')] : [painelOrigem(sel), painelTitulo(sel), S.dono ? painelRisco(sel) : null]),
     linhaDoTempo(sel)
   ];
 }
@@ -3172,7 +3172,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22zc';
+const VERSAO = '2026-12-22zd';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -3265,6 +3265,7 @@ function corPessoa(nome) { let s = 0; for (const ch of String(nome || '')) s = (
 const avatarDe = (nome, cls) => h('span', { class: cls || 'av2', style: 'background:' + corPessoa(nome), title: nome || '' }, String(nome || '?').trim().charAt(0).toUpperCase());
 
 /* andamento de cada roteiro: 8 passos, do título enviado até o vídeo postado */
+const TEM_BOT = { TDS: 1, TCW: 1 }; // canais com numeração e editor no bot do Discord
 const PASSOS = ['Título', 'Aprovação', 'Roteiro', 'Revisão', 'Voz', 'Edição', 'Agendado', 'Postado'];
 function andamento(i) {
   const ts = tituloSt(i), et = i.etapa || 0, ap = i.aprovacao;
@@ -3273,7 +3274,7 @@ function andamento(i) {
   if (et >= 6) return { n: 8, est: 'fim', txt: 'Postado', quem: '' };
   if (et === 5) return { n: 6, est: 'vai', txt: 'Agendado no YouTube', quem: CH[i.canal] ? CH[i.canal].ed : '' };
   if (et === 4) return { n: 5, est: 'vai', txt: 'Em edição', quem: CH[i.canal] ? CH[i.canal].ed : '' };
-  if (et === 3 || ap === 'aprovado') return { n: 4, est: 'vai', txt: 'Gravar a voz', quem: i.pessoa || '' };
+  if (et === 3 || ap === 'aprovado') return { n: 4, est: 'vai', txt: TEM_BOT[i.canal] ? 'Enviar para o editor' : 'Gravar a voz', quem: i.pessoa || '' };
   if (ap === 'enviado' || et === 2) return { n: 3, est: 'espera', txt: 'Livia revisa o roteiro', quem: dono() };
   if (ap === 'ajustes') return { n: 2, est: 'ajuste', txt: 'Ajustar o roteiro', quem: i.pessoa || i.criadoPor };
   return { n: 2, est: 'vai', txt: (i.roteiro || '').trim().length > 200 ? 'Terminar e enviar o roteiro' : 'Escrever o roteiro', quem: i.pessoa || i.criadoPor };
@@ -3396,6 +3397,51 @@ function statusEdicao(i) {
   if (e && ED_ST[e.status]) return (e.editor ? e.editor + ': ' : '') + (e.status === 'producao' ? 'editando há ' + hm(gastoEdicao(e)) : ED_ST[e.status][0].split(':')[0].split(',')[0].toLowerCase());
   if (f && FILA_ST[f.stage]) return (f.pc ? f.pc + ': ' : '') + FILA_ST[f.stage].toLowerCase() + (f.stage === 'production' && f.job && f.job.pct != null ? ` ${f.job.pct}%` : '');
   return '';
+}
+/* envio do roteiro aprovado ao editor, pelo bot do Discord */
+async function botPedir(corpo) {
+  const { data, error } = await sb.functions.invoke('kgd-discord-bot', { body: corpo });
+  if (error) throw new Error('Sem resposta do bot. Tente de novo.');
+  if (data && data.erro) throw new Error(data.erro);
+  return data;
+}
+async function carregarEditores() {
+  if (S.editores || S.editoresBuscando || S.editoresErro) return;
+  S.editoresBuscando = true; S.editoresErro = '';
+  try { S.editores = (await botPedir({ acao: 'editores' })).editores; } catch (e) { S.editoresErro = e.message; }
+  S.editoresBuscando = false; render();
+}
+function painelEnviar(it) {
+  if (!TEM_BOT[it.canal] || (it.etapa || 0) >= 5) return null;
+  const e = it.edicao, ocupado = S.enviandoBot === it.id;
+  const falhou = S.erroBot && S.erroBot.id === it.id ? h('span', { class: 'banner erro', role: 'alert' }, S.erroBot.txt) : null;
+  const rodar = async (corpo, ok) => {
+    if (S.enviandoBot) return; S.enviandoBot = it.id; S.erroBot = null; render();
+    try { if (corpo.acao === 'enviar') await salvar(it.id, { roteiro: it.roteiro }); /* garante que vai a última versão do texto */ const d = await botPedir(corpo); ok(d); } catch (x) { S.erroBot = { id: it.id, txt: x.message }; }
+    S.enviandoBot = null; render();
+  };
+  if (e) return e.status !== 'entregue' ? null : h('div', { class: 'row', style: 'justify-content:space-between;gap:10px' },
+    h('span', { class: 'sub', style: 'font-weight:400' }, 'Mandou para a pessoa errada? Dá para cancelar enquanto o editor não começar.'), falhou,
+    h('button', { class: 'btn sm', disabled: ocupado, onclick: () => rodar({ acao: 'cancelar', item: it.id }, () => { delete it.edicao; it.etapa = 3; toast('Envio cancelado.'); }) }, ocupado ? 'Cancelando…' : 'Cancelar envio'));
+  if (it.aprovacao !== 'aprovado') return null;
+  carregarEditores();
+  const eds = S.editores || []; const padrao = eds.find((x) => (x.canais || []).includes(it.canal)) || eds[0];
+  const semTexto = (it.roteiro || '').trim().length < 200;
+  const prazoIni = it.prazoEditor || (it.dataPost && it.dataPost >= hoje() ? it.dataPost + 'T18:00' : '');
+  const ed = h('select', { value: it.editorId || (padrao || {}).id, onchange: (ev) => salvar(it.id, { editorId: ev.target.value }) }, eds.map((x) => h('option', { value: x.id }, x.nome)));
+  const prazo = h('input', { type: 'datetime-local', value: prazoIni, onchange: (ev) => salvar(it.id, { prazoEditor: ev.target.value }) });
+  const desc = h('textarea', { rows: 5, value: it.descYT || '', placeholder: 'Descrição só deste vídeo, em inglês. O editor copia e cola no YouTube.', onchange: (ev) => salvar(it.id, { descYT: ev.target.value }) });
+  const obs = h('textarea', { rows: 2, value: it.obsEditor || '', placeholder: 'Ex.: usar o clipe da entrevista logo na abertura.', onchange: (ev) => salvar(it.id, { obsEditor: ev.target.value }) });
+  const enviar = () => rodar({ acao: 'enviar', item: it.id, editor: ed.value, descricao: desc.value.trim(), observacoes: obs.value.trim(), entrega_em: prazo.value ? new Date(prazo.value).toISOString() : null },
+    (d) => toast(d.aviso || `${d.canal} ${d.numero} enviado para ${d.editor} no Discord.`));
+  return h('section', { class: 'panel stack', style: 'gap:14px;border-color:rgba(77,124,255,.4)' },
+    h('div', { class: 'stack', style: 'gap:2px' }, h('h2', null, 'Enviar para o editor'),
+      h('span', { class: 'sub', style: 'font-weight:400' }, 'O roteiro chega no privado do editor no Discord, com título, recursos e observações. O arquivo é liberado quando ele clicar em Iniciar.')),
+    S.editoresErro ? h('div', { class: 'banner erro' }, 'Não carreguei os editores. ' + S.editoresErro, ' ', h('button', { class: 'btn sm', onclick: () => { S.editoresErro = ''; carregarEditores(); } }, 'Tentar de novo')) : null,
+    semTexto ? h('span', { class: 'banner' }, 'O texto do roteiro ainda não está aqui. Cole o roteiro abaixo antes de enviar.') : null,
+    h('div', { class: 'row', style: 'gap:12px' }, h('label', { class: 'field', style: 'flex:1 1 180px' }, 'Editor', ed), h('label', { class: 'field', style: 'flex:1 1 220px' }, 'Entregar até', prazo)),
+    h('label', { class: 'field' }, 'Descrição do YouTube', desc), h('label', { class: 'field' }, 'Observações para o editor', obs), falhou,
+    h('div', { class: 'row' }, h('button', { class: 'btn ok', disabled: ocupado || semTexto || !eds.length, onclick: enviar }, ocupado ? 'Enviando…' : eds.length ? 'Enviar para o editor' : 'Carregando editores…')));
 }
 function painelEdicao(it) {
   const e = it.edicao, f = it.fila; if (!e && !f) return null;
