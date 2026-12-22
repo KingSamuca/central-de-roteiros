@@ -2611,7 +2611,7 @@ function painelResultados(canal, st) {
         h('div', { class: 'row' },
           btnEscolher(canal, { ...it, origemCriacao: origemDe(st) }),
           h('button', { class: 'btn sm', onclick: async () => { try { await navigator.clipboard.writeText(it.titulo); toast('Título copiado.'); } catch (e) { toast('Não consegui copiar.'); } } }, 'Copiar'),
-          h('button', { class: 'btn sm', disabled: !!(st.riscoRod || {})[k], onclick: async () => { st.riscoRod = { ...(st.riscoRod || {}), [k]: true }; render(); try { it.risco = await checarRisco({ titulo: it.titulo, thumb: it.thumb, canal }, 'titulo'); } catch (e) { toast(e.message); } st.riscoRod[k] = false; render(); } }, (st.riscoRod || {})[k] ? 'Checando…' : it.risco ? 'Checar de novo' : 'Checar risco'),
+          !S.dono ? null : h('button', { class: 'btn sm', disabled: !!(st.riscoRod || {})[k], onclick: async () => { st.riscoRod = { ...(st.riscoRod || {}), [k]: true }; render(); try { it.risco = await checarRisco({ titulo: it.titulo, thumb: it.thumb, canal }, 'titulo'); } catch (e) { toast(e.message); } st.riscoRod[k] = false; render(); } }, (st.riscoRod || {})[k] ? 'Checando…' : it.risco ? 'Checar de novo' : 'Checar risco'),
           h('button', { class: 'btn sm', onclick: () => { st.ideia = it.ideia || st.ideia; st.conseq = it.consequencia || st.conseq; st.res = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Usar esta ideia e consequência')),
         it.risco ? blocoRisco(it.risco) : null);
     }));
@@ -2642,12 +2642,13 @@ function barraCesta() {
   const c = S.cesta || []; if (!c.length) return null;
   return h('div', { class: 'cesta' },
     h('div', { class: 'stack', style: 'gap:2px;min-width:0;flex:1' }, h('b', null, `${c.length}/3 títulos escolhidos · ${S.cestaCanal || ''}`),
-      h('span', { class: 'sub', style: 'font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, c.length < 3 ? 'Escolha mais ' + (3 - c.length) + '. Depois a Central checa o risco e mostra qual é o mais forte.' : c.map((x) => x.titulo).join('  ·  '))),
+      h('span', { class: 'sub', style: 'font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, c.length < 3 ? 'Escolha mais ' + (3 - c.length) + (S.dono ? '. Depois a Central checa o risco e mostra qual é o mais forte.' : '. Depois envie os 3 para a Livia escolher.') : c.map((x) => x.titulo).join('  ·  '))),
     h('button', { class: 'btn sm', onclick: () => { S.cesta = []; render(); } }, 'Limpar'),
-    h('button', { class: 'btn sm dark', disabled: c.length < 3, onclick: () => abrirComparar() }, ic('spark', 14), 'Checar e escolher'));
+    S.dono ? h('button', { class: 'btn sm dark', disabled: c.length < 3, onclick: () => abrirComparar() }, ic('spark', 14), 'Checar e escolher')
+      : h('button', { class: 'btn sm dark', disabled: c.length < 3, onclick: () => enviarTitulo(S.cestaCanal, c[0], c.slice(1)) }, ic('send', 14), 'Enviar os 3 para a Livia'));
 }
-function abrirComparar() {
-  const canal = S.cestaCanal; const c = S.cesta.map((x) => ({ ...x }));
+function abrirComparar(opt) {
+  opt = opt || {}; const canal = opt.canal || S.cestaCanal; const c = (opt.lista || S.cesta).map((x) => ({ ...x }));
   const est = c.map(() => ({ rod: true, r: null, erro: null, trocado: false }));
   let rank = null, rankRod = false, rankErro = null;
   const fundo = h('div', { class: 'modalfundo', onclick: (e) => { if (e.target === fundo) fundo.remove(); } });
@@ -2672,7 +2673,7 @@ function abrirComparar() {
   };
   const escolher = (k) => {
     const p = { ...c[k], risco: est[k].r, comparacao: { titulos: c.map((x, i) => ({ titulo: x.titulo, nivel: est[i].r ? est[i].r.nivel : null, posicao: rank ? rank.ordem.indexOf(i) + 1 : null, motivo: rank ? rank.motivos[i] || '' : '' })), em: Date.now() } };
-    fundo.remove(); enviarTitulo(canal, p, c.filter((_, i) => i !== k).map((x, i2) => ({ ...x })));
+    fundo.remove(); if (opt.aoEscolher) return opt.aoEscolher(p, c.filter((_, i) => i !== k)); enviarTitulo(canal, p, c.filter((_, i) => i !== k).map((x) => ({ ...x })));
   };
   const desenhar = () => {
     const prontos = est.every((e) => !e.rod);
@@ -2688,7 +2689,7 @@ function abrirComparar() {
           e.rod ? h('div', { class: 'gerando', style: 'font-size:13px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), 'Checando o risco…')
             : e.erro ? h('div', { class: 'row', style: 'gap:8px' }, h('span', { style: 'color:#FFB4A0;font-size:13px' }, 'Não deu certo: ' + e.erro), h('button', { class: 'btn sm', onclick: () => checar(k) }, 'Tentar de novo'))
             : e.r ? blocoRisco(e.r, { titulo: x.titulo }, (novo) => { c[k].titulo = novo; est[k].trocado = true; rank = null; desenhar(); }) : null,
-          h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm ' + (pos === 0 ? 'ok' : 'dark'), disabled: !prontos || e.erro, onclick: () => escolher(k) }, S.dono ? 'Escolher este e aprovar' : 'Escolher este e enviar')));
+          h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm ' + (pos === 0 ? 'ok' : 'dark'), disabled: !prontos || e.erro, onclick: () => escolher(k) }, 'Escolher este e aprovar')));
       }),
       prontos ? h('div', { class: 'row', style: 'gap:8px;justify-content:flex-end' }, rankRod ? h('div', { class: 'gerando', style: 'font-size:13px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), 'Comparando qual é o mais forte…')
         : h('button', { class: 'btn sm', onclick: ranquear }, ic('spark', 13), rank ? 'Comparar de novo' : 'Qual é o mais forte?'), rankErro ? h('span', { style: 'color:#FFB4A0;font-size:13px' }, rankErro) : null) : null);
@@ -2798,7 +2799,7 @@ function pgFluxo() {
         h('span', { class: 'sub' }, 'Próximo passo: ', h('b', { style: 'color:var(--ink)' }, a.txt), a.quem ? ' · ' + a.quem : '')),
       h('h2', { style: 'font-size:22px;line-height:1.3' }, sel.titulo), btnTrad(sel.titulo),
       passosEl(sel)),
-    ...(tituloSt(sel) === 'aprovado' ? [painelOrigem(sel), painelGemini(sel), painelRisco(sel), editor(sel, 'pagina')] : [painelOrigem(sel), painelTitulo(sel), painelRisco(sel)]),
+    ...(tituloSt(sel) === 'aprovado' ? [painelOrigem(sel), painelGemini(sel), S.dono ? painelRisco(sel) : null, editor(sel, 'pagina')] : [painelOrigem(sel), painelTitulo(sel), S.dono ? painelRisco(sel) : null]),
     linhaDoTempo(sel)
   ];
 }
@@ -2813,6 +2814,11 @@ function painelTitulo(it) {
     h('label', { class: 'field' }, 'Título', tit), btnTrad(() => tit.value), chipNota(it.titulo, it.canal, it.dataPost),
     it.ideia ? h('div', null, h('b', null, 'Ideia: '), it.ideia) : null, it.consequencia ? h('div', null, h('b', null, 'Consequência: '), it.consequencia) : null,
     it.tituloNota && !pend ? h('div', { class: 'banner' }, h('b', null, 'Ajuste pedido: '), it.tituloNota) : null,
+    S.dono && pend && (it.opcoes || []).length >= 2 ? h('div', { class: 'banner row', style: 'justify-content:space-between;gap:10px;background:rgba(77,124,255,.12);border-color:rgba(77,124,255,.4);color:#DCE5FF' },
+      h('span', null, h('b', null, (it.criadoPor || 'A Vitória') + ' escolheu ' + it.opcoes.length + ' títulos. '), 'Cheque o risco dos 3, ajuste se precisar e veja qual é o mais forte antes de aprovar.'),
+      h('button', { class: 'btn sm dark', onclick: () => abrirComparar({ canal: it.canal, lista: it.opcoes.map((o) => ({ ...o })), aoEscolher: (p) => {
+        salvar(it.id, { titulo: p.titulo.trim(), thumb: p.thumb || it.thumb, ideia: p.ideia || it.ideia, consequencia: p.consequencia || it.consequencia, tituloStatus: 'aprovado', tituloAprovadoEm: Date.now(), tituloNota: '', risco: { ...(it.risco || {}), titulo: p.risco }, comparacao: p.comparacao });
+        toast('Título aprovado. ' + (it.criadoPor || 'A pessoa') + ' já recebeu o aviso.'); render(); } }) }, ic('spark', 14), 'Checar e escolher')) : null,
     S.dono ? h('div', { class: 'stack', style: 'gap:8px' }, h('label', { class: 'field' }, 'Pedir ajuste (opcional)', nota),
       h('div', { class: 'row' },
         h('button', { class: 'btn ok', onclick: async (ev) => {
@@ -2953,7 +2959,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22w';
+const VERSAO = '2026-12-22x';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
