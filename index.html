@@ -2369,6 +2369,15 @@ function ic(nome, tam) {
 }
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+/* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
+const VERSAO = '2026-12-22c';
+async function checarVersao() {
+  if (location.protocol !== 'https:') return;
+  try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
+    if (m && m[1] !== VERSAO && !document.getElementById('nova-versao')) document.body.append(h('div', { id: 'nova-versao', class: 'toast', style: 'cursor:pointer;bottom:24px;opacity:1', onclick: () => location.reload() }, 'Saiu uma versão nova da Central. Clique para atualizar.'));
+  } catch (_) { /* sem internet */ }
+}
+setInterval(checarVersao, 5 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) checarVersao(); });
 
 /* saudação e frase do período (muda de manhã, à tarde e à noite, e todo dia) */
 const FRASES = {
