@@ -250,6 +250,8 @@ input[type=checkbox]{accent-color:#5C88FF}
 .rib{display:flex;align-items:baseline;gap:8px;padding:10px 16px;border-radius:14px;background:rgba(18,18,24,.6);border:1px solid var(--line);backdrop-filter:blur(12px)}
 .rib b{font-size:20px;font-weight:800;letter-spacing:-.02em}.rib span{font-size:12.5px;color:var(--mute);font-weight:700}
 /* ganhos */
+.gstatus{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--ink2);padding:6px 12px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.04)}.gstatus i{width:7px;height:7px;border-radius:50%;background:#3DD68C;box-shadow:0 0 0 4px rgba(61,214,140,.15)}.gstatus.lim{color:#FFC8A8;border-color:rgba(255,140,90,.4);background:rgba(255,120,60,.08)}.gstatus.lim i{background:#FF8A50;box-shadow:0 0 0 4px rgba(255,138,80,.18)}
+.quote .autor{display:block;margin-top:8px;font-size:13px;font-weight:600;color:var(--ink2);letter-spacing:.01em}
 .ghead{width:min(980px,100%);margin:0 auto 10px;display:flex;justify-content:flex-end}.olho{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--ink2);border-radius:999px;padding:6px 12px;font:600 12.5px/1 inherit;cursor:pointer;transition:background .2s}.olho:hover{background:rgba(255,255,255,.1);color:#fff}.gnum.oculto{letter-spacing:.12em}
 .gwrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;width:min(980px,100%);margin:0 auto}
 .gcard{all:unset;box-sizing:border-box;cursor:pointer;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:8px;padding:20px 22px;border-radius:22px;
@@ -1139,9 +1141,11 @@ async function gerarIA(p) {
     topCanal: top,
     analise: analiseCanal(p.canal) + extrasIA(p) + regrasTituloIA(p.canal)
   };
-  const data = await iaPedir(body);
-  if (!data || !Array.isArray(data.ideias)) throw new Error((data && data.erro) || 'A IA não respondeu.');
-  return data;
+  if (p.provedor === 'manual') { const data = await iaPedir(body); if (!data || !Array.isArray(data.ideias)) throw new Error((data && data.erro) || 'A IA não respondeu.'); return data; }
+  /* ângulos, reformular, fusão, voltar e testes: vão pelo Gemini com a SKILL da Livia, igual ao Início */
+  const ideias = extrairIdeias(await gemini(`SKILL royal-youtube-strategist DA LIVIA (siga à risca: palavras proibidas, substituições, estrutura de título e lower third):\n${skillTitulos()}\n\n---\n\n${montarPromptIA(body)}`, { json: true }));
+  if (!ideias.length) throw new Error('A IA não trouxe ideias. Tente de novo.');
+  return { provedor: 'gemini', ideias };
 }
 
 /* ---------- Já tenho o título: ajeitar no método (autoridade + segredo + reação) e anexar o roteiro ---------- */
@@ -1264,7 +1268,7 @@ function abrirSlot(canal, dia, sug) {
 
   // provedor
   const selProv = h('select', { 'aria-label': 'IA', class: 'sel' }, h('option', { value: '' }, 'Carregando IAs…'));
-  provedores().then((ps) => { selProv.replaceChildren(h('option', { value: 'local' }, 'Gerador da Central (grátis)'), ...ps.map((p) => h('option', { value: p.id }, p.nome)), h('option', { value: 'manual' }, 'Copiar prompt para o chat')); if (S.provPref && ps.some((p) => p.id === S.provPref)) selProv.value = S.provPref; });
+  provedores().then((ps) => { selProv.replaceChildren(...ps.map((p) => h('option', { value: p.id }, p.id === 'gemini' ? 'Gemini com a sua skill' : p.nome)), h('option', { value: 'local' }, 'Gerador da Central (sem IA)'), h('option', { value: 'manual' }, 'Copiar prompt para o chat')); selProv.value = ps.some((p) => p.id === 'gemini') ? 'gemini' : (ps[0] ? ps[0].id : 'local'); if (S.provPref && ps.some((p) => p.id === S.provPref)) selProv.value = S.provPref; });
   selProv.addEventListener('change', () => { S.provPref = selProv.value; });
   const instrucao = h('textarea', { rows: 2, placeholder: 'Opcional: direção sua (ex.: quero a consequência no Harry, puxar o Thomas Markle, evitar DNA).', 'aria-label': 'Direção para a IA' });
   if (sug.alerta) instrucao.value = `Vídeo JÁ PUBLICADO com CTR baixo (${pctTxt(sug.ref.metricas.ctr)}). O conteúdo não muda: só título e texto de thumb novos, com clique mais forte, fiéis ao que o vídeo entrega.`;
@@ -1600,15 +1604,39 @@ ${REGRAS_TIT}
 ${FORMATO_TIT}`;
 }
 /* chama o Gemini pela função do Supabase; sem chave (ou se a pessoa preferir), abre o modo "no meu Gemini" (copiar e colar) */
+/* ---------- status do Gemini: limite do plano gratuito e quando volta (todo mundo da equipe vê) ---------- */
+function proximaVoltaDiaria() { /* a cota diária do Gemini zera à meia-noite do Pacífico (Califórnia): 05:00 em Recife no horário de inverno de lá */
+  const agora = new Date(); const pac = new Date(agora.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' })); const dif = agora - pac;
+  const meia = new Date(pac); meia.setHours(24, 0, 0, 0); return new Date(meia.getTime() + dif);
+}
+function registrarLimite(l) {
+  const volta = l.tipo === 'dia' ? proximaVoltaDiaria() : new Date(Date.now() + Math.max(15, +l.espera || 60) * 1000);
+  const st = { tipo: l.tipo === 'dia' ? 'dia' : 'minuto', volta: volta.getTime(), em: Date.now(), por: S.nome || '', modelo: l.modelo || '' };
+  S.geminiStatus = st; salvarDoc('ia/gemini_status', st); refresh(); return st;
+}
+function statusGeminiOk() { const st = statusGemini(); S.ultimoGeminiOk = Date.now(); if (st && st.volta > Date.now()) { S.geminiStatus = null; salvarDoc('ia/gemini_status', { tipo: 'ok', volta: 0, em: Date.now() }); } }
+function statusGemini() { const a = S.geminiStatus; const b = (S.iaDocs || {}).gemini_status; const st = [a, b].filter(Boolean).sort((x, y) => y.em - x.em)[0]; return st && st.tipo !== 'ok' && st.volta > Date.now() ? st : null; }
+function voltaTxt(st) {
+  const d = new Date(st.volta); const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  if (st.tipo === 'minuto') { const s = Math.max(1, Math.round((st.volta - Date.now()) / 1000)); return s < 90 ? `em ${s} s (${hora})` : `às ${hora}`; }
+  const amanha = d.toDateString() !== new Date().toDateString(); return `às ${hora}${amanha ? ' de amanhã' : ' de hoje'}`;
+}
+function pilulaGemini() {
+  const st = statusGemini();
+  if (!st) return h('div', { class: 'gstatus ok', title: 'Gemini gratuito com a sua skill royal-youtube-strategist' }, h('i'), 'Gemini funcionando' + (S.ultimoGeminiOk ? ' · última resposta ' + new Date(S.ultimoGeminiOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '') + ' · com a sua skill');
+  if (st.tipo === 'minuto' && !S._tickG) { S._tickG = setTimeout(() => { S._tickG = null; refresh(); }, 5000); }
+  return h('div', { class: 'gstatus lim' }, h('i'), st.tipo === 'dia' ? `Limite diário do Gemini atingido · volta ${voltaTxt(st)}` : `Gemini em pausa (limite por minuto) · volta ${voltaTxt(st)}`);
+}
 async function gemini(prompt, op) {
   op = op || {};
   if (((S.config || {}).gemini || {}).modo === 'manual') return geminiManual(prompt, op);
   /* direto no Gemini pela função do Supabase: a pessoa só clica e vê a resposta */
   for (let tentativa = 0; tentativa < 1; tentativa++) { /* a função do Supabase já troca de modelo sozinha: aqui é uma tentativa só */
     const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'gemini', prompt, json: op.json !== false, max: op.max || 8192, busca: !!op.busca } });
-    if (!error && data && data.texto) { S.semBusca = !!data.semBusca; return data.texto; }
+    if (!error && data && data.texto) { S.semBusca = !!data.semBusca; statusGeminiOk(); return data.texto; }
     let j = data; if (error) { try { j = await error.context.json(); } catch (e) { j = null; } }
-    const msg = (j && j.erro) || (error && error.message) || 'O Gemini não respondeu.';
+    let msg = (j && j.erro) || (error && error.message) || 'O Gemini não respondeu.';
+    if (j && j.limite) { const st = registrarLimite(j.limite); msg = st.tipo === 'dia' ? `Acabou o limite diário do Gemini gratuito. Volta ${voltaTxt(st)}.` : `O Gemini pediu uma pausa (limite por minuto). Volta ${voltaTxt(st)}.`; throw new Error(msg); }
     if (j && j.semChave) throw new Error('O Gemini ainda não está ligado (falta a chave no Supabase).');
     if (tentativa === 1 || /cota/i.test(msg)) throw new Error(msg);
     await new Promise((r) => setTimeout(r, 2500));
@@ -2011,7 +2039,8 @@ async function salvarStory(tipo) {
   if (tipo === 'frase') {
     centro(dataTxt, 560, 700, 34, 'rgba(255,255,255,.75)'); centro('“', 700, 800, 92);
     const ls = quebrar(fraseDoMomento(), 860, 64, 700); const y0 = 960 - (ls.length - 1) * 44; ls.forEach((l, k) => centro(l, y0 + k * 88, 700, 64));
-    centro({ manha: 'FRASE DA MANHÃ', tarde: 'FRASE DA TARDE', noite: 'FRASE DA NOITE' }[periodo()], y0 + ls.length * 88 + 60, 700, 30, 'rgba(255,255,255,.6)');
+    quebrar('— ' + autorDoMomento(), 860, 34, 600).forEach((l, k) => centro(l, y0 + ls.length * 88 + 40 + k * 46, 600, 34, 'rgba(255,255,255,.85)'));
+    centro({ manha: 'FRASE DA MANHÃ', tarde: 'FRASE DA TARDE', noite: 'FRASE DA NOITE' }[periodo()], y0 + ls.length * 88 + 170, 700, 26, 'rgba(255,255,255,.5)');
   } else if (tipo === 'video' || tipo === 'recorde') {
     const v = tipo === 'video' ? posta[0] : posta.filter((i) => i.dataPost >= ini).sort((a, b) => vw(b) - vw(a))[0];
     if (!v) { toast(tipo === 'video' ? 'Ainda não tem vídeo no ar.' : 'Nenhum vídeo no ar esta semana ainda.'); return; }
@@ -2080,11 +2109,12 @@ function pgCriar() {
     h('section', { class: 'hero' },
       h('span', { class: 'when' }, ic(quandoIc, 15), dataLonga),
       h('h1', null, `${saudacao()}, ${primeiroNome()}`),
-      h('div', { class: 'quote' }, h('p', null, fraseDoMomento()),
+      h('div', { class: 'quote' }, h('p', null, fraseDoMomento()), h('span', { class: 'autor' }, '— ' + autorDoMomento()),
         h('div', { class: 'rod' }, h('small', null, { manha: 'Frase da manhã', tarde: 'Frase da tarde', noite: 'Frase da noite' }[periodo()]),
           h('button', { onclick: () => escolherStory() }, ic('image', 14), 'Salvar para o story'))),
       ribbonSemana()),
     cartaoGanhos(),
+    h('div', { style: 'display:flex;justify-content:center' }, pilulaGemini()),
     h('div', { style: 'display:flex;justify-content:center' }, h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Canal' }, CANAIS.map((x) => h('button', { class: x.id === canal ? 'on' : '', role: 'radio', 'aria-checked': x.id === canal ? 'true' : 'false', onclick: () => escolherCanal(x.id) }, h('span', { class: 'dot', style: `background:${x.cor};box-shadow:0 0 10px ${x.cor}` }), x.nome)))),
     h('div', { class: 'composer' }, h('div', { class: 'in' },
       (st.temas.length || st.origem) ? h('div', { class: 'tags' },
@@ -2383,7 +2413,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22e';
+const VERSAO = '2026-12-22g';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -2393,17 +2423,60 @@ async function checarVersao() {
 setInterval(checarVersao, 5 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) checarVersao(); });
 
 /* saudação e frase do período (muda de manhã, à tarde e à noite, e todo dia) */
+/* frases reais de livros e autores (riqueza, prosperidade, autoestima, lei da atração e dinheiro), traduzidas e curtas */
 const FRASES = {
-  manha: ['Cada vídeo publicado é um ativo que trabalha por você enquanto você dorme.', 'A riqueza começa no hábito de fazer o simples todos os dias.', 'Comece pelo título que pode mudar o mês.', 'Quem planta consistência colhe prosperidade.', 'O dinheiro segue a atenção. Ganhe a atenção primeiro.', 'Hoje é dia de construir o que vai render amanhã.', 'Prosperidade é decisão repetida até virar rotina.', 'Um bom gancho vale mais que mil horas de edição.', 'O dia rende para quem começa com intenção.', 'A abundância gosta de quem aparece todo dia.', 'Pense grande, publique hoje, ajuste amanhã.', 'O que você cria esta manhã pode pagar o seu ano.', 'Disciplina é o atalho mais curto para a liberdade financeira.', 'Seu próximo recorde está a um clique de distância.', 'Riqueza é feita de pequenas vitórias empilhadas.', 'Comece com clareza e termine com resultado.', 'O sucesso adora agenda cheia de propósito.', 'Uma ideia forte hoje, uma renda forte amanhã.', 'Prosperar é melhorar um pouco a cada vídeo.', 'Acorde, crie, publique, multiplique.', 'A sorte encontra quem já está trabalhando.'],
-  tarde: ['Metade do dia feita: a outra metade decide o resultado.', 'Constância transforma views em patrimônio.', 'O mercado premia quem entrega no prazo.', 'Mais um título aprovado, mais um passo rumo à liberdade.', 'Foco no que gera valor; o resto é ruído.', 'Riqueza é paciência com ação.', 'Cada roteiro bem feito é uma semente de renda.', 'A tarde é para transformar ideias em entregas.', 'Quem mede, melhora. Quem melhora, prospera.', 'O próximo vídeo pode ser o que muda o canal.', 'Trabalhe em silêncio e deixe os números falarem.', 'Prosperidade é a soma de boas decisões.', 'Entregue hoje o que o público vai querer amanhã.', 'Produtividade é fazer primeiro o que mais rende.', 'O dinheiro acompanha quem resolve o problema do público.', 'Persistência vence talento que desiste.', 'Seu esforço de agora é o seu conforto de depois.', 'Grandes canais são feitos de dias comuns bem usados.', 'Continue: o resultado está mais perto do que parece.', 'A abundância cresce onde existe método.', 'Faça o que precisa ser feito, mesmo sem vontade.'],
-  noite: ['Descanse com orgulho: o que você criou hoje já está trabalhando.', 'Amanhã a colheita começa pelo que você planejou agora.', 'Riqueza também é saber parar e recomeçar mais forte.', 'Feche o dia com um plano e acorde com uma vantagem.', 'Os vídeos de hoje são os rendimentos de amanhã.', 'Grandes resultados nascem de noites bem planejadas.', 'Gratidão pelo dia, ambição para amanhã.', 'O que você construiu hoje ninguém tira de você.', 'Prosperidade é dormir sabendo que o trabalho continua rendendo.', 'Revise, ajuste, descanse. Amanhã tem mais.', 'Cada noite planejada é um dia ganho.', 'A paz financeira se constrói um vídeo por vez.', 'Sonhe alto, mas deixe a agenda de amanhã pronta.', 'O descanso também faz parte da estratégia.', 'O sucesso de amanhã começa na lista de hoje.', 'Você está mais perto da meta do que ontem.', 'Abundância é colher o que foi plantado com constância.', 'Encerre o dia leve: o trabalho bem feito fala por você.', 'Durma com a certeza de que o canal está crescendo.', 'A noite organiza o que o dia conquistou.', 'Amanhã é mais uma chance de bater o recorde.']
+  manha: [
+    ['Tudo o que a mente pode conceber e acreditar, ela pode alcançar.', 'Napoleon Hill, Quem Pensa Enriquece'],
+    ['Uma parte de tudo o que você ganha é sua para guardar.', 'George S. Clason, O Homem Mais Rico da Babilônia'],
+    ['Sua renda só pode crescer até onde você cresce.', 'T. Harv Eker, Os Segredos da Mente Milionária'],
+    ['Você não sobe ao nível das suas metas. Você cai ao nível dos seus sistemas.', 'James Clear, Hábitos Atômicos'],
+    ['Persistirei até alcançar o êxito.', 'Og Mandino, O Maior Vendedor do Mundo'],
+    ['Você não precisa ser grande para começar, mas precisa começar para ser grande.', 'Zig Ziglar'],
+    ['Uma jornada de mil milhas começa com um único passo.', 'Lao-Tsé, Tao Te Ching'],
+    ['Trabalhe mais em você mesmo do que no seu emprego.', 'Jim Rohn'],
+    ['Se você acha que pode ou acha que não pode, você está certo.', 'Henry Ford'],
+    ['Onde o foco vai, a energia flui.', 'Tony Robbins'],
+    ['Investir em conhecimento rende os melhores juros.', 'Benjamin Franklin'],
+    ['A sorte é o que acontece quando a preparação encontra a oportunidade.', 'Sêneca'],
+    ['Confie em si mesmo.', 'Ralph Waldo Emerson, Autoconfiança'],
+    ['Os ricos não trabalham pelo dinheiro: fazem o dinheiro trabalhar para eles.', 'Robert Kiyosaki, Pai Rico, Pai Pobre'],
+  ],
+  tarde: [
+    ['Riqueza é o que você não vê.', 'Morgan Housel, A Psicologia Financeira'],
+    ['Ou você manda no seu dinheiro, ou a falta dele manda em você.', 'Dave Ramsey, A Transformação Total do seu Dinheiro'],
+    ['Seja ganancioso quando os outros têm medo.', 'Warren Buffett, carta aos acionistas'],
+    ['Nós nos tornamos aquilo em que pensamos.', 'Earl Nightingale, O Segredo Mais Estranho'],
+    ['Se você consegue ver na sua mente, pode segurar na sua mão.', 'Bob Proctor'],
+    ['Você vai ver quando acreditar.', 'Wayne Dyer, Você Verá Quando Acreditar'],
+    ['Pensamentos se tornam coisas.', 'Mike Dooley'],
+    ['Aquilo que é semelhante atrai o semelhante.', 'Esther e Jerry Hicks, Peça e Será Atendido'],
+    ['Forme uma imagem clara e definida do que você deseja.', 'Wallace D. Wattles, A Ciência de Ficar Rico'],
+    ['O jogo da vida é um jogo de bumerangue.', 'Florence Scovel Shinn, O Jogo da Vida'],
+    ['Não é quanto dinheiro você ganha, mas quanto você mantém.', 'Robert Kiyosaki'],
+    ['Você se torna aquilo em que acredita.', 'Oprah Winfrey'],
+    ['Quando você quer alguma coisa, todo o Universo conspira para que você realize seu desejo.', 'Paulo Coelho, O Alquimista'],
+  ],
+  noite: [
+    ['Assuma o sentimento do desejo realizado.', 'Neville Goddard, O Sentimento é o Segredo'],
+    ['A nossa vida é aquilo que os nossos pensamentos fazem dela.', 'Marco Aurélio, Meditações'],
+    ['Ninguém pode fazer você se sentir inferior sem o seu consentimento.', 'Eleanor Roosevelt'],
+    ['Nenhum julgamento é tão importante quanto o que fazemos de nós mesmos.', 'Nathaniel Branden, Os Seis Pilares da Autoestima'],
+    ['Você vem se criticando há anos e não funcionou. Experimente se aprovar.', 'Louise Hay, Você Pode Curar Sua Vida'],
+    ['Não é o que acontece com você, mas como você reage que importa.', 'Epicteto'],
+    ['A gratidão transforma o que temos em suficiente.', 'Melody Beattie'],
+    ['O sucesso é a soma de pequenos esforços repetidos dia após dia.', 'Robert Collier'],
+    ['Descanse: o que você plantou hoje continua crescendo.', 'Provérbio'],
+    ['Feliz é aquele que é rico em si mesmo.', 'Sêneca, Cartas a Lucílio'],
+    ['Quanto mais você agradece, mais motivos encontra para agradecer.', 'Louise Hay'],
+    ['O que a mente do homem pode conceber, ele pode conquistar.', 'W. Clement Stone'],
+    ['Acredite que você pode e você já está no meio do caminho.', 'Theodore Roosevelt'],
+  ],
 };
+const fraseIdx = () => { const p = periodo(); const d = new Date(); const dia = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); const lista = FRASES[p]; return lista[(dia * 7 + { manha: 0, tarde: 3, noite: 5 }[p]) % lista.length]; };
+const autorDoMomento = () => fraseIdx()[1];
 function periodo() { const hr = new Date().getHours(); return hr >= 5 && hr < 12 ? 'manha' : hr >= 12 && hr < 18 ? 'tarde' : 'noite'; }
 function saudacao() { return { manha: 'Bom dia', tarde: 'Boa tarde', noite: 'Boa noite' }[periodo()]; }
-function fraseDoMomento() {
-  const p = periodo(); const d = new Date(); const dia = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
-  const lista = FRASES[p]; return lista[(dia * 7 + { manha: 0, tarde: 3, noite: 5 }[p]) % lista.length];
-}
+function fraseDoMomento() { return fraseIdx()[0]; }
 const CORES_PESSOA = ['linear-gradient(135deg,#FF5C8A,#7A5CFF)', 'linear-gradient(135deg,#5C88FF,#3DD6C6)', 'linear-gradient(135deg,#FF8A3D,#FF5C8A)', 'linear-gradient(135deg,#3DD68C,#5C88FF)'];
 function corPessoa(nome) { let s = 0; for (const ch of String(nome || '')) s = (s + ch.charCodeAt(0)) % 997; return CORES_PESSOA[s % CORES_PESSOA.length]; }
 const avatarDe = (nome, cls) => h('span', { class: cls || 'av2', style: 'background:' + corPessoa(nome), title: nome || '' }, String(nome || '?').trim().charAt(0).toUpperCase());
