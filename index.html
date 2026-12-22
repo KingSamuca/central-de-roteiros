@@ -2288,8 +2288,7 @@ function pgCriar() {
       h('span', { class: 'when' }, ic(quandoIc, 15), dataLonga),
       h('h1', null, `${saudacao()}, ${primeiroNome()}`),
       h('div', { class: 'quote' }, h('p', null, fraseDoMomento()), h('span', { class: 'autor' }, '— ' + autorDoMomento()),
-        h('div', { class: 'rod' }, h('small', null, { manha: 'Frase da manhã', tarde: 'Frase da tarde', noite: 'Frase da noite' }[periodo()]),
-          h('button', { onclick: () => escolherStory() }, ic('image', 14), 'Salvar para o story'))),
+        h('div', { class: 'rod' }, h('small', null, { manha: 'Frase da manhã', tarde: 'Frase da tarde', noite: 'Frase da noite' }[periodo()]))),
       ribbonSemana()),
     cartaoGanhos(),
     h('div', { style: 'display:flex;justify-content:center' }, pilulaGemini()),
@@ -3173,7 +3172,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22ze';
+const VERSAO = '2026-12-22zf';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
