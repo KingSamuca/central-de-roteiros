@@ -5,100 +5,243 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Central de Roteiros</title>
 <meta name="claude:search" content="Central de roteiros para canais do YouTube: Kanban semanal de produção, banco de ideias com aprovação e validação, editor de roteiro com contador de palavras e aprovação, métricas que classificam vídeos em bons, medianos e ruins, radar de temas que diz o que repetir, pausar ou trazer de volta, sugestões de tema e de títulos nos espaços vagos da semana, e visão mensal. Menu lateral escuro, fundo claro, uma cor por canal.">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: ferramenta de trabalho, clara e calma. IDEA: a mesa de produção de uma redação de fofoca.
-   PICTURE: o próprio quadro (Kanban, plano da semana). COLOUR: menu grafite, fundo claro, uma cor por canal.
-   TYPE: Space Grotesk títulos + Inter texto. LAYOUT: menu à esquerda, conteúdo fluido, empilha no celular. */
-:root{color-scheme:light dark;--bg:light-dark(#F4F5F7,#101114);--panel:light-dark(#FFFFFF,#1A1C21);--soft:light-dark(#E9EBEF,#22252B);--line:light-dark(#E3E5EA,#2E3138);--ink:light-dark(#14161A,#ECEDF0);--mute:light-dark(#5C606B,#A3A7B1);--field:light-dark(#FFFFFF,#14161A)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE: estúdio premium, calmo e rápido. IDEA: a sala de controle de um canal grande à noite.
+   PICTURE: céu de fim de tarde (azul em cima, laranja embaixo) atrás de vidro escuro.
+   COLOUR: quase preto, azul elétrico de ação, laranja quente de destaque, uma cor por canal.
+   TYPE: Manrope em tudo. LAYOUT: barra lateral de vidro, conteúdo central com respiro. MOTION: entra subindo, nada pula. */
+:root{color-scheme:dark;
+  --bg:#07070A;--panel:rgba(18,18,24,.62);--panel2:rgba(26,26,34,.74);--solid:#121218;
+  --line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--soft:rgba(255,255,255,.045);--field:rgba(255,255,255,.04);
+  --ink:#F4F4F7;--ink2:#D5D5DD;--mute:#9696A4;--faint:#6C6C7A;
+  --acc:#4D7CFF;--acc2:#7A5CFF;--warm:#FF8A3D;--good:#3DD68C;--bad:#FF6B6B;--wait:#FFB547;
+  --r:18px;--ease:cubic-bezier(.2,.7,.2,1)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{margin:0;font-family:'Space Grotesk',Inter,sans-serif;line-height:1.1}
+html{background:var(--bg)}
+body{margin:0;background:transparent;color:var(--ink);font:500 15px/1.55 Manrope,Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
+body::before{content:'';position:fixed;inset:-20%;z-index:-2;pointer-events:none;
+  background:radial-gradient(42% 38% at 62% 8%,rgba(64,104,255,.55),transparent 70%),radial-gradient(30% 30% at 30% 0%,rgba(120,92,255,.28),transparent 70%),
+  radial-gradient(40% 36% at 12% 96%,rgba(255,120,40,.42),transparent 70%),radial-gradient(34% 30% at 92% 92%,rgba(255,150,70,.26),transparent 70%),var(--bg);
+  animation:aurora 38s ease-in-out infinite alternate}
+body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.07;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@keyframes aurora{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-3%,2%,0) scale(1.06)}100%{transform:translate3d(3%,-2%,0) scale(1.03)}}
+h1,h2,h3{margin:0;font-family:Manrope,sans-serif;line-height:1.12;letter-spacing:-.02em;font-weight:700}
 button,input,select,textarea{font:inherit;color:inherit}
-:focus-visible{outline:2px solid #4C6EF5;outline-offset:2px}
+::selection{background:rgba(77,124,255,.45)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+a{color:#A9BFFF}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:10px;border:2px solid transparent;background-clip:padding-box}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-#app{min-height:100vh;display:flex;flex-wrap:wrap}
-nav{flex:1 1 220px;background:#14161A;color:#C9CCD4;padding:28px 16px;display:flex;flex-direction:column;gap:4px}
-nav .brand{padding:0 12px 20px;display:flex;flex-direction:column;gap:4px}
-nav .brand b{font-family:'Space Grotesk',sans-serif;font-size:20px;color:#fff}
-nav .brand span{font-size:12px;color:#9DA1AB}
-nav a{padding:12px;border-radius:8px;font-size:14px;color:#C9CCD4;text-decoration:none;cursor:pointer}
-nav a:hover{background:#22252B}
-nav a.on{background:#2A2D35;color:#fff;font-weight:600}
-nav .sec{margin-top:20px;padding:0 12px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#9DA1AB}
-nav .ch{padding:7px 12px;font-size:13px;display:flex;gap:10px;align-items:center}
-nav .dot{width:8px;height:8px;border-radius:4px;flex:none}
-nav .me{margin-top:auto;padding:14px 12px 0;font-size:12px;color:#9DA1AB}
-main{flex:999 1 560px;padding:32px clamp(16px,3vw,40px) 56px;display:flex;flex-direction:column;gap:24px}
+#app{min-height:100vh}
+nav{position:fixed;top:14px;left:14px;bottom:14px;width:262px;z-index:30;display:flex;flex-direction:column;gap:2px;padding:18px 12px 12px;
+  background:rgba(14,14,19,.78);border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);
+  box-shadow:0 30px 80px -30px rgba(0,0,0,.8);overflow-y:auto}
+nav .brand{display:flex;align-items:center;justify-content:space-between;padding:2px 10px 16px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+nav .brand b{font-size:21px;font-weight:800;letter-spacing:-.04em;color:#fff;display:flex;align-items:center;gap:8px}
+nav .brand b i{width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,#5A86FF,#FF8A3D);box-shadow:0 0 14px rgba(90,134,255,.8)}
+nav a{display:flex;align-items:center;gap:12px;height:42px;padding:0 12px;border-radius:12px;font-size:15px;font-weight:600;color:#C7C7D2;text-decoration:none;cursor:pointer;transition:background .18s,color .18s}
+nav a:hover{background:rgba(255,255,255,.05);color:#fff}
+nav a.on{background:rgba(255,255,255,.09);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+nav a .badge{margin-left:auto;background:linear-gradient(180deg,#5A86FF,#3A63F0);color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800;box-shadow:0 0 12px rgba(77,124,255,.6)}
+nav .sec{margin:18px 10px 6px;font-size:12px;font-weight:700;color:var(--mute);display:flex;justify-content:space-between}
+nav .rec{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;cursor:pointer;font-size:13px;color:#C7C7D2}
+nav .rec:hover{background:rgba(255,255,255,.05)}
+nav .rec .sq{width:34px;height:34px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff}
+nav .rec .tx{display:flex;flex-direction:column;overflow:hidden}
+nav .rec .tx b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav .rec .tx span{font-size:11.5px;color:var(--mute)}
+nav .me{margin-top:auto;padding-top:12px}
+.mecard{display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.mecard .av{width:36px;height:36px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#FF5C8A,#7A5CFF);box-shadow:0 0 0 2px rgba(255,255,255,.08)}
+.mecard .tx{flex:1;display:flex;flex-direction:column;line-height:1.25}.mecard .tx b{font-size:14px}.mecard .tx span{font-size:11.5px;color:var(--mute)}
+.icobtn{width:34px;height:34px;border-radius:10px;border:1px solid transparent;background:transparent;color:#C7C7D2;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:background .15s}
+.icobtn:hover{background:rgba(255,255,255,.07);color:#fff}
+.icobtn .dotn{position:absolute;top:-4px;right:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--warm);color:#170A00;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 0 10px rgba(255,138,61,.7)}
+main{margin-left:290px;padding:40px clamp(18px,3.2vw,52px) 72px;display:flex;flex-direction:column;gap:22px;max-width:1440px}
+main.entrar>*{animation:rise .55s var(--ease) both}
+main.entrar>*:nth-child(2){animation-delay:.04s}main.entrar>*:nth-child(3){animation-delay:.08s}main.entrar>*:nth-child(4){animation-delay:.12s}main.entrar>*:nth-child(5){animation-delay:.16s}main.entrar>*:nth-child(n+6){animation-delay:.2s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (max-width:900px){nav{position:static;width:auto;margin:10px;max-height:none}main{margin-left:0;padding-top:18px}nav .sec,nav .rec{display:none}}
 .head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
-.head h1{font-size:clamp(28px,3vw,36px)}
-.sub{font-size:13px;color:var(--mute);font-weight:500}
+.head h1{font-size:clamp(26px,2.6vw,34px)}
+.sub{font-size:13px;color:var(--mute);font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
-.btn.dark{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
-.btn.ok{background:#2B8A3E;border-color:#2B8A3E;color:#fff;font-weight:600}
-.btn.warn{background:#FFF6E8;border-color:#E8B04B;color:light-dark(#6B3A00,#C6B49E);font-weight:600}
-.btn.sm{height:36px;padding:0 12px;font-size:12px;font-weight:600;border-radius:8px}
-.btn.danger{color:light-dark(#C92A2A,#EAAEAE)}
-.pill{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--panel);cursor:pointer}
-.pill.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.btn{height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.06);font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:var(--ink);transition:transform .15s var(--ease),background .15s,box-shadow .2s,border-color .15s;text-decoration:none}
+.btn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.dark{background:linear-gradient(180deg,#5C88FF,#3A62F2);border-color:transparent;color:#fff;box-shadow:0 10px 28px -10px rgba(77,124,255,.85),inset 0 1px 0 rgba(255,255,255,.28)}
+.btn.dark:hover{box-shadow:0 14px 34px -10px rgba(77,124,255,1),inset 0 1px 0 rgba(255,255,255,.32);transform:translateY(-1px)}
+.btn.ok{background:linear-gradient(180deg,#3FDB92,#1FAE6B);border-color:transparent;color:#03140B;box-shadow:0 10px 26px -12px rgba(61,214,140,.9),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn.warn{background:rgba(255,181,71,.12);border-color:rgba(255,181,71,.4);color:#FFCF85}
+.btn.danger{color:#FF9B9B;border-color:rgba(255,107,107,.3);background:rgba(255,107,107,.06)}
+.btn.sm{height:34px;padding:0 12px;font-size:12.5px;border-radius:10px}
+.pill{height:34px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;color:var(--ink2);transition:all .15s}
+.pill:hover{background:rgba(255,255,255,.08)}
+.pill.on{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.2)}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.02em;white-space:nowrap}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;backdrop-filter:blur(18px) saturate(130%);-webkit-backdrop-filter:blur(18px) saturate(130%);box-shadow:0 24px 60px -32px rgba(0,0,0,.7)}
 .panel h2{font-size:17px}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
-.field{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600;color:var(--mute)}
-.field input,.field select,.field textarea{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;background:var(--field);font-weight:400;color:var(--ink)}
-.field textarea{height:auto;padding:12px;line-height:1.55;resize:vertical}
-.empty{font-size:13px;color:var(--mute);padding:8px 4px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14161A;color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;z-index:50;max-width:90vw}
-.passo{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
-.cpick{height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--line);background:var(--panel);font-weight:600;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;gap:10px}
-.cpick .dot{width:10px;height:10px;border-radius:5px}
-.cpick.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--panel))}
+.field{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:700;color:var(--mute)}
+.field input,.field select,.field textarea,.sel,input.mini,.modal select,.modal input{height:44px;border:1px solid var(--line2);border-radius:12px;padding:0 13px;font-size:15px;background:rgba(0,0,0,.25);font-weight:500;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+.field textarea{height:auto;padding:12px 13px;line-height:1.6;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:rgba(77,124,255,.7);box-shadow:0 0 0 4px rgba(77,124,255,.15)}
+select option{background:#15151C}
+.empty{font-size:13.5px;color:var(--mute);padding:8px 4px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:rgba(22,22,30,.92);backdrop-filter:blur(16px);border:1px solid var(--line2);color:#fff;padding:13px 18px;border-radius:14px;font-size:14px;font-weight:600;z-index:90;max-width:90vw;box-shadow:0 20px 50px -20px rgba(0,0,0,.9);animation:toastin .35s var(--ease)}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+.passo{font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--mute)}
+.banner{padding:13px 16px;border-radius:14px;background:rgba(255,181,71,.1);border:1px solid rgba(255,181,71,.25);color:#FFD9A3;font-size:13.5px}
+.banner.erro{background:rgba(255,107,107,.1);border-color:rgba(255,107,107,.3);color:#FFC2C2}
+/* saudação */
+.hello{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:26px 0 6px}
+.hello .when{font-size:12.5px;font-weight:700;color:var(--mute);display:inline-flex;gap:8px;align-items:center;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.hello h1{font-size:clamp(30px,3.4vw,44px);font-weight:800;letter-spacing:-.035em;background:linear-gradient(180deg,#fff 30%,#B9C6FF);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hello q{font-size:15.5px;color:#C9C9D4;font-weight:500;font-style:italic;max-width:620px;quotes:'“' '”'}
+/* seletor de canal */
+.seg{display:inline-flex;gap:4px;padding:5px;border-radius:16px;background:rgba(20,20,26,.7);border:1px solid var(--line);backdrop-filter:blur(14px);flex-wrap:wrap;justify-content:center}
+.seg button{height:38px;padding:0 16px;border-radius:12px;border:0;background:transparent;color:#B9B9C6;font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:9px;transition:all .2s var(--ease)}
+.seg button:hover{color:#fff}
+.seg button.on{background:rgba(255,255,255,.12);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.seg .dot{width:8px;height:8px;border-radius:50%}
+/* compositor */
+.composer{width:min(860px,100%);margin:0 auto;border-radius:26px;padding:1px;background:linear-gradient(140deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 40%,rgba(255,255,255,.1));box-shadow:0 40px 90px -40px rgba(0,0,0,.9);transition:background .3s}
+.composer:focus-within{background:linear-gradient(140deg,rgba(92,136,255,.8),rgba(122,92,255,.35) 45%,rgba(255,138,61,.6))}
+.composer .in{border-radius:25px;background:rgba(18,18,24,.86);backdrop-filter:blur(24px);padding:14px 16px 12px;display:flex;flex-direction:column;gap:10px}
+.composer .tags{display:flex;gap:8px;flex-wrap:wrap}
+.composer .tag{height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.05);font-size:13px;font-weight:700;color:var(--ink2);display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+.composer .tag.on{background:rgba(77,124,255,.18);border-color:rgba(77,124,255,.5);color:#fff}
+.composer .duo{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.composer .duo label{display:flex;flex-direction:column;gap:2px;padding:6px 10px}
+.composer .duo label+label{border-left:1px solid var(--line)}
+.composer .duo b{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.composer textarea{border:0;background:transparent;resize:none;min-height:66px;font-size:16px;line-height:1.5;color:var(--ink);padding:4px 0;outline:none}
+.composer textarea::placeholder{color:#6F6F7E}
+.composer .acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.composer .acts .modo{height:34px;padding:0 12px;border-radius:10px;border:0;background:transparent;color:#B9B9C6;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.composer .acts .modo:hover{background:rgba(255,255,255,.06);color:#fff}
+.composer .acts .modo.on{background:rgba(255,255,255,.1);color:#fff}
+.send{margin-left:auto;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;color:#fff;background:linear-gradient(180deg,#5C88FF,#2F55E6);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px rgba(77,124,255,.15),0 10px 30px -8px rgba(77,124,255,.9);transition:transform .2s var(--ease)}
+.send:hover{transform:translateY(-2px) scale(1.04)}.send:disabled{opacity:.5}
+.send svg.i{width:20px;height:20px;stroke-width:2.2}
+@media (max-width:640px){.composer .duo{grid-template-columns:1fr}.composer .duo label+label{border-left:0;border-top:1px solid var(--line)}}
+.sugs{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:min(980px,100%);margin:0 auto}
+.sugc{height:40px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:rgba(18,18,24,.55);backdrop-filter:blur(12px);font-size:13.5px;font-weight:600;color:#E6E6EE;cursor:pointer;display:inline-flex;align-items:center;gap:9px;transition:all .18s var(--ease)}
+.sugc:hover{border-color:var(--line2);background:rgba(30,30,40,.7);transform:translateY(-1px)}
+.sugc small{color:var(--mute);font-size:13px;font-weight:600;padding-right:9px;border-right:1px solid var(--line2)}
+.sugc.on{border-color:rgba(77,124,255,.6);background:rgba(77,124,255,.16)}
+.sugc .ok{width:6px;height:6px;border-radius:50%;background:var(--good);box-shadow:0 0 8px var(--good)}
+/* carregando */
+.skel{display:flex;flex-direction:column;gap:10px}
+.skel i{display:block;height:54px;border-radius:14px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.1),rgba(255,255,255,.04));background-size:200% 100%;animation:shim 1.3s linear infinite}
+@keyframes shim{from{background-position:200% 0}to{background-position:-200% 0}}
+.gerando{display:flex;align-items:center;gap:12px;font-weight:700;color:#C9D4FF}
+.orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 0deg,#5C88FF,#FF8A3D,#7A5CFF,#5C88FF);animation:spin 1.1s linear infinite;mask:radial-gradient(circle 7px,transparent 98%,#000);-webkit-mask:radial-gradient(circle 7px,transparent 98%,#000)}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* resultados */
+.res{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.025);transition:border-color .2s,background .2s}
+.res:hover{border-color:var(--line2);background:rgba(255,255,255,.04)}
+.res .num{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.07);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800}
+.titin{width:100%;min-height:48px;border:1px solid transparent;border-radius:12px;padding:10px 12px;font:700 17px/1.35 Manrope,sans-serif;background:rgba(0,0,0,.22);color:#fff;letter-spacing:-.01em}
+.titin:focus{outline:none;border-color:rgba(77,124,255,.6)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--ink2)}
+.meta b{color:var(--mute);font-weight:700;margin-right:4px}
+/* andamento */
+.flow{display:flex;flex-direction:column;gap:10px}
+.fcard{display:grid;grid-template-columns:4px minmax(240px,1.3fr) minmax(320px,2fr) auto;gap:18px;align-items:center;padding:14px 16px 14px 0;border:1px solid var(--line);border-radius:16px;background:rgba(18,18,24,.55);backdrop-filter:blur(14px);cursor:pointer;transition:border-color .2s,transform .2s var(--ease),background .2s}
+.fcard:hover{border-color:var(--line2);background:rgba(26,26,34,.7);transform:translateY(-1px)}
+.fcard .cbar{align-self:stretch;border-radius:0 4px 4px 0}
+.fcard .ft{display:flex;flex-direction:column;gap:5px}
+.fcard .ft b{font-size:14.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fcard .ft span{font-size:12.5px;color:var(--mute);font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fcard .nx{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right;font-size:12.5px;font-weight:700;min-width:150px}
+@media (max-width:1100px){.fcard{grid-template-columns:4px 1fr;padding-right:14px}.fcard .steps,.fcard .nx{grid-column:2}.fcard .nx{align-items:flex-start;text-align:left}}
+.steps{display:grid;grid-template-columns:repeat(8,1fr);align-items:start}
+.st{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px}
+.st::before{content:'';position:absolute;top:8px;left:-50%;right:50%;height:2px;background:rgba(255,255,255,.09)}
+.st:first-child::before{display:none}
+.st.done::before,.st.now::before{background:linear-gradient(90deg,#5C88FF,#7A9BFF)}
+.st i{position:relative;z-index:1;width:18px;height:18px;border-radius:50%;background:#1A1A22;border:2px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center}
+.st.done i{background:linear-gradient(180deg,#5C88FF,#3A62F2);border-color:transparent}
+.st.done i::after{content:'';width:6px;height:3.5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+.st.now i{border-color:#7A9BFF;background:#0E1430;box-shadow:0 0 0 5px rgba(77,124,255,.16);animation:pulse 1.8s ease-in-out infinite}
+.st.now i::after{content:'';width:6px;height:6px;border-radius:50%;background:#9DB4FF}
+.st.now.espera i{border-color:var(--wait);background:#2A1C06;box-shadow:0 0 0 5px rgba(255,181,71,.15)}.st.now.espera i::after{background:var(--wait)}
+.st.now.ajuste i{border-color:var(--bad);background:#2A0B0B;box-shadow:0 0 0 5px rgba(255,107,107,.15)}.st.now.ajuste i::after{background:var(--bad)}
+.st small{font-size:10.5px;font-weight:700;color:var(--faint);text-align:center;line-height:1.2}
+.st.done small{color:var(--ink2)}.st.now small{color:#fff}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(77,124,255,.14)}50%{box-shadow:0 0 0 8px rgba(77,124,255,.05)}}
+.tag2{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:800}
+.tag2.espera{background:rgba(255,181,71,.13);color:#FFCF85}.tag2.ajuste{background:rgba(255,107,107,.13);color:#FFA8A8}.tag2.vai{background:rgba(77,124,255,.15);color:#B4C6FF}.tag2.fim{background:rgba(61,214,140,.13);color:#8DECBD}
+.av2{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{padding:16px 18px;border-radius:16px;border:1px solid var(--line);background:rgba(18,18,24,.55);backdrop-filter:blur(14px);display:flex;flex-direction:column;gap:4px}
+.kpi b{font-size:28px;font-weight:800;letter-spacing:-.03em}.kpi span{font-size:12.5px;color:var(--mute);font-weight:700}
+.hist{display:flex;flex-direction:column;gap:0;border-left:1px solid var(--line2);margin-left:6px}
+.hist div{position:relative;padding:0 0 12px 16px;font-size:13px;color:var(--ink2)}
+.hist div::before{content:'';position:absolute;left:-4px;top:6px;width:7px;height:7px;border-radius:50%;background:#7A9BFF}
+.hist div small{display:block;color:var(--faint);font-size:11.5px;font-weight:700}
+/* notificações */
+.pop{position:fixed;left:288px;top:20px;width:min(400px,calc(100vw - 24px));max-height:80vh;overflow:auto;z-index:80;padding:10px;border-radius:18px;background:rgba(16,16,22,.95);backdrop-filter:blur(24px);border:1px solid var(--line2);box-shadow:0 40px 90px -30px rgba(0,0,0,.9);animation:rise .3s var(--ease)}
+@media (max-width:900px){.pop{left:12px}}
+.pop h3{font-size:14px;padding:8px 10px}
+.nt{display:flex;gap:12px;padding:10px;border-radius:12px;cursor:pointer;align-items:flex-start}
+.nt:hover{background:rgba(255,255,255,.05)}
+.nt .ic{width:32px;height:32px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(77,124,255,.15);color:#B4C6FF}
+.nt.ok .ic{background:rgba(61,214,140,.14);color:#8DECBD}.nt.aj .ic{background:rgba(255,107,107,.14);color:#FFA8A8}.nt.es .ic{background:rgba(255,181,71,.14);color:#FFCF85}
+.nt .tx{display:flex;flex-direction:column;gap:2px;font-size:13px}.nt .tx b{font-size:13.5px}.nt .tx small{color:var(--faint);font-weight:700}
+.nt.novo .tx b::after{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warm);margin-left:7px;vertical-align:1px}
+/* antigos que continuam */
+.cpick{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:10px}
+.cpick .dot{width:9px;height:9px;border-radius:50%}
+.cpick.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
 .duas{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
-.caixa>span{display:flex;flex-direction:column;gap:2px;font-size:16px;color:var(--ink);font-weight:700}
-.caixa small{font-size:12px;font-weight:500;color:var(--mute)}
-.caixa textarea{min-height:110px;font-size:16px}
 .cats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
-.cat{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
-.tchip{min-height:34px;padding:6px 12px;border-radius:17px;border:1px solid var(--line);background:var(--panel);font-size:13px;font-weight:500;cursor:pointer}
-.tchip.ok{border-color:#8CC79A}
-.tchip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.res{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--line);border-radius:12px}
-.res .num{width:24px;height:24px;border-radius:12px;background:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-size:12px}
-.titin{width:100%;height:auto;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:600 17px/1.35 'Space Grotesk',Inter,sans-serif;background:var(--field);color:var(--ink)}
-.vgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
-.vcard{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-.vcard .thumbw img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;display:block;background:var(--soft)}
-.vcard.mini{flex-direction:row}.vcard.mini .thumbw{flex:0 0 120px}
-.avatar{width:24px;height:24px;border-radius:12px;color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none}
-nav a .badge{margin-left:8px;background:#E8590C;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700}
-.modalfundo{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
-.modal{width:min(640px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
-.modal select,.modal input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--field);font-size:15px}
-.avisos{border-color:#E8590C}
-.aviso-titulo,.aviso-roteiro,.aviso-fazer{font-size:12px;font-weight:700;color:#E8590C}.aviso-ajuste{font-size:12px;font-weight:700;color:#C92A2A}
-.vrow.on{outline:2px solid var(--ink)}
-.banner{padding:12px 16px;border-radius:10px;background:#FFF1DB;color:light-dark(#6B3A00,#C6B49E);font-size:13px}
+.cat{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+.tchip{min-height:34px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:13px;font-weight:600;cursor:pointer}
+.tchip.ok{border-color:rgba(61,214,140,.45)}.tchip.on{background:rgba(77,124,255,.2);border-color:rgba(77,124,255,.6);color:#fff}
+.vgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.vcard{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:16px;background:rgba(18,18,24,.55);backdrop-filter:blur(12px);transition:border-color .2s,transform .2s var(--ease)}
+.vcard:hover{border-color:var(--line2);transform:translateY(-2px)}
+.vcard .thumbw img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;display:block;background:var(--soft)}
+.vcard.mini{flex-direction:row}.vcard.mini .thumbw{flex:0 0 128px}
+.avatar{width:24px;height:24px;border-radius:50%;color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.modalfundo{position:fixed;inset:0;background:rgba(3,3,6,.6);backdrop-filter:blur(6px);z-index:85;display:flex;align-items:center;justify-content:center;padding:16px;animation:fadein .2s}
+@keyframes fadein{from{opacity:0}}
+.modal{width:min(640px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:14px;background:rgba(20,20,27,.96)!important;animation:rise .3s var(--ease)}
+.vrow{border:1px solid var(--line);border-radius:14px;padding:11px 13px;display:flex;flex-direction:column;gap:6px;cursor:pointer;background:rgba(255,255,255,.03);color:var(--ink)}
+.vrow:hover{border-color:var(--line2)}.vrow.on{border-color:rgba(77,124,255,.6);background:rgba(77,124,255,.1)}
+.back{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 8px;border-radius:10px;border:0;background:rgba(255,255,255,.05);color:var(--ink2);font-weight:700;font-size:13px;cursor:pointer;align-self:flex-start}
+.back:hover{background:rgba(255,255,255,.1);color:#fff}
+.login{min-height:84vh;display:flex;align-items:center;justify-content:center}
+input[type=file]{color:var(--mute);font-size:13px}input[type=file]::file-selector-button{height:34px;margin-right:12px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:rgba(255,255,255,.08);color:var(--ink);font:700 13px Manrope,sans-serif;cursor:pointer}
+[hidden]{display:none!important}
+main input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.titin):not(.mini),main select,main textarea{background:rgba(0,0,0,.25);border:1px solid var(--line2);border-radius:12px;color:var(--ink);padding:8px 12px;font-size:14.5px}
+main input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.titin){min-height:40px}
+.composer textarea{background:transparent!important;border:0!important;padding:4px 0!important;border-radius:0!important}
+input[type=checkbox]{accent-color:#5C88FF}
+.login form{width:min(420px,100%);display:flex;flex-direction:column;gap:14px;padding:30px}
 </style>
 <div id="app">
-<nav id="nav">
-<div class="brand"><b>Central de Roteiros</b><span>4 canais · Livia + Vitória</span></div>
-<a data-g="criar">✨ Títulos</a>
-<a data-g="agenda">📅 Agenda</a>
-<a data-g="roteiro">📝 Roteiros</a>
-<a data-g="estudos">🔎 Estudos</a>
-<a data-g="numeros">📊 Números</a>
-<div class="sec">Canais</div>
-<div class="ch"><span class="dot" style="background:#E64980"></span>The Daily Spill</div>
-<div class="ch"><span class="dot" style="background:#4DABF7"></span>The Crown Wire</div>
-<div class="ch"><span class="dot" style="background:#9775FA"></span>The Royal Column</div>
-<div class="ch"><span class="dot" style="background:#38D9A9"></span>The Palace Gazette</div>
+<nav id="nav" aria-label="Menu">
+<div class="brand"><b><i></i>central</b><button class="icobtn" id="sino" title="Notificações" aria-label="Notificações"><span data-ic="bell"></span></button></div>
+<a data-g="criar"><span data-ic="home"></span>Início</a>
+<a data-g="roteiro"><span data-ic="flow"></span>Roteiros</a>
+<a data-g="agenda"><span data-ic="cal"></span>Agenda</a>
+<a data-g="estudos"><span data-ic="search"></span>Estudos</a>
+<a data-g="numeros"><span data-ic="chart"></span>Números</a>
+<a data-g="equipe"><span data-ic="users"></span>Equipe</a>
+<div class="sec"><span>Em andamento</span></div>
+<div id="recentes"></div>
 <div class="me" id="me"></div>
 </nav>
 <main id="main"><div class="empty">Carregando os dados da equipe…</div></main>
@@ -305,7 +448,6 @@ function medCanal(canal) {
    Vídeo com 3 a 6 dias ainda está crescendo: as faixas valem 60% até completar 7 dias. Com menos de 3 dias não é julgado. */
 const FAIXA_PADRAO = { bom: 50000, ruim: 15000 };
 const faixa = (canal) => ({ ...FAIXA_PADRAO, ...((((S.config || {})[canal]) || {}).faixa || {}) });
-const REG_VAL = { get views() { return FAIXA_PADRAO.bom; } };
 /* Decisão a partir de 24h: neste nicho a maior parte das views chega logo no começo (nos vídeos de vocês, ~82% de tudo nas primeiras 48h).
    Então, com 24h ou mais, a Central projeta o total do vídeo pela curva medida no próprio canal e já classifica.
    A nota é uma prévia até 7 dias e se corrige sozinha a cada atualização (se o vídeo crescer, ela sobe e a agenda acompanha). */
@@ -339,7 +481,6 @@ function classeVideo(i) {
   return p >= f.bom ? 'bom' : p < f.ruim ? 'ruim' : 'mediano';
 }
 function validado(i) { return classeVideo(i) === 'bom'; }
-function fraco(i) { return classeVideo(i) === 'ruim'; }
 function radar(canal) {
   const mapa = {};
   S.itens.filter((i) => i.fase === 'producao' && i.metricas && (i.subnicho || '').trim() && (canal === 'Todos' || i.canal === canal)).forEach((i) => {
@@ -469,7 +610,6 @@ function valor(i) {
   const bruto = vw(i) * 50 / 1000; /* o plano usa views (igual para toda a equipe); receita só aparece para quem tem permissão */
   const a = idadeDe(i.dataPost); return a >= 14 ? bruto : bruto / Math.min(1, 0.45 + 0.04 * Math.max(a, 1));
 }
-const ganho = (i) => valor(i);
 function valorMedio(canal) { const vs = S.itens.filter((i) => i.canal === canal && i.fase === 'producao' && i.metricas && vw(i) && idadeDe(i.dataPost) >= 3 && idadeDe(i.dataPost) <= 60).map(valor); return vs.length ? median(vs) : 0; }
 function formaTema(t) {
   const rec = t.list.filter((i) => idadeDe(i.dataPost) >= 3 && vw(i)).slice(0, 4); const p = [0.45, 0.3, 0.15, 0.1];
@@ -757,7 +897,7 @@ function iaManual(body) {
     const prompt = montarPromptIA(body);
     const resp = h('textarea', { rows: 8, placeholder: 'Cole aqui a resposta inteira do chat', style: 'width:100%;font:12px/1.4 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:inherit' });
     const fechar = (erro) => { fundo.remove(); if (erro) reject(new Error(erro)); };
-    const copiar = async (e) => { try { await navigator.clipboard.writeText(prompt); e.currentTarget.textContent = 'Copiado ✓'; } catch (err) { pre.focus(); document.execCommand && document.execCommand('selectAll'); toast('Selecione o texto e copie com Cmd+C.'); } };
+    const copiar = async (e) => { try { await navigator.clipboard.writeText(prompt); e.currentTarget.textContent = 'Copiado '; } catch (err) { pre.focus(); document.execCommand && document.execCommand('selectAll'); toast('Selecione o texto e copie com Cmd+C.'); } };
     const pre = h('textarea', { readonly: true, rows: 6, style: 'width:100%;font:12px/1.4 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:inherit' }); pre.value = prompt;
     const usar = () => { try { const ideias = extrairIdeias(resp.value); if (!ideias.length) throw new Error('A resposta não tem ideias com título.'); fundo.remove(); resolve({ provedor: 'manual', ideias }); } catch (e) { toast(e.message); } };
     const caixa = h('div', { class: 'panel', style: 'max-width:760px;width:calc(100% - 32px);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px' },
@@ -789,45 +929,8 @@ async function lerDoc(url) {
   return data.texto;
 }
 /* ---------- Gerador da Central (grátis, sem API): monta títulos a partir dos títulos que validaram, das formas que mais rendem e das palavras que não estão cansadas ---------- */
-const L_AUTORIDADES = ['lady c', 'tom bower', 'piers morgan', 'dan wootton', 'neil sean', 'paula froelich', 'mark dolan', 'angela levin', 'richard eden', 'kinsey schofield', 'andrew lownie', 'valentine low', 'omid scobie', 'thomas markle', 'samantha markle'];
-const L_PROVAS = ['Secret Texts', 'Secret Photos', 'A Hidden Contract', 'Her Private Diary', 'A Secret Recording', 'Old Emails', 'The Missing Video', 'A Sealed Letter'];
-const L_CONSEQ = {
-  Meghan: ['Harry FILES FOR DIVORCE', 'Harry CUTS ALL TIES', 'The Palace BANS Her For Good', 'She LOSES Everything', 'Harry WALKS OUT', 'She’s STRIPPED Of Her Titles', 'Harry Signs The Divorce Papers'],
-  Harry: ['It’s OVER For Meghan', 'He FILES FOR DIVORCE', 'He CUTS Her Off For Good', 'William SLAMS The Door', 'He LOSES The Kids’ Trust', 'He Moves Back To The UK ALONE']
-};
-const L_EMO = { Meghan: ['PANICS', 'HUMILIATED', 'IN SHOCK', 'MELTDOWN', 'TRAPPED', 'FURIOUS'], Harry: ['DEVASTATED', 'IN TEARS', 'FURIOUS', 'IN SHOCK', 'BETRAYED', 'HUMILIATED'] };
-const L_THUMB = ['IT’S OVER', 'SHE LIED', 'HE KNEW', 'CAUGHT', 'NO WAY BACK', 'THE PROOF', 'SHE PICKED HIM', 'EXPOSED'];
-const L_PASSADO = ['What She Hid Before Harry', 'Her Secret Life In Toronto', 'The First Husband She Erased', 'The Yacht Years She Buried', 'Her Hidden Suits Scandal', 'The Wedding Secret She Kept From Harry'];
 const sorteio = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const embaralhar = (arr) => arr.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-function nucleoDe(t) {
-  let s = String(t || '').replace(/^["“][^"”]*["”]\s*/, '').split(/\s+[—–-]\s+/)[0].replace(/[!?.]+$/, '').trim();
-  const m = /\b(?:exposes|exposed|reveals|revealed|leaks|leaked|confirms|uncovers|reopens|investigates|discovers|proves|drops bombshell:?|finds)\s+(.+)$/i.exec(s)
-    || /\b(?:as|after|over|when)\s+(.+)$/i.exec(s) || /:\s*(.+)$/.exec(s);
-  s = (m ? m[1] : s).replace(/^(?:finally|just)\s+/i, '').trim();
-  return s.split(/\s+/).slice(0, 12).join(' ');
-}
-const nucleoRuim = (n) => !n || (n.replace(/[^A-Za-z]/g, '').length > 8 && n.replace(/[^A-Z]/g, '').length / n.replace(/[^A-Za-z]/g, '').length > 0.6) || /[!?]/.test(n) || /\b(expose|exposes|exposed|reveal|reveals|leak|leaks|investigat\w*)\b/i.test(n) || n.split(/\s+/).length < 3;
-function melhorNucleo(lista) { const ns = lista.filter(Boolean).map((i) => nucleoDe(i.titulo)); return ns.find((n) => !nucleoRuim(n)) || ns[0] || ''; }
-function encurtar(n, max) { const w = String(n).split(/\s+/); while (w.length > 3 && w.join(' ').length > max) w.pop(); return w.join(' ').replace(/\b(the|of|to|and|her|his|a|as|that|with|for|in|on)$/i, '').trim(); }
-function fontesDoCanal(canal) {
-  const cont = {};
-  tMedidos(canal).filter((i) => classeVideo(i) === 'bom').forEach((i) => { const f = temTermo(i.titulo, L_AUTORIDADES); if (f) cont[f] = (cont[f] || 0) + vw(i); });
-  const nomes = Object.entries(cont).sort((a, b) => b[1] - a[1]).map(([f]) => f.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/^Lady C$/i, 'Lady C'));
-  return [...new Set([...nomes, 'Lady C', 'Tom Bower', 'Piers Morgan'])].slice(0, 5);
-}
-function emocaoBoa(canal, pessoa, usadas) {
-  const desg = CH[canal] ? desgasteCanal(canal) : [];
-  const cans = new Set(desg.filter((d) => d.st === 'cansada' || d.st === 'olho').map((d) => d.w.toUpperCase()));
-  const fortes = desg.filter((d) => d.st === 'forte').map((d) => d.w.toUpperCase()).filter((w) => !['EXPOSES', 'REVEALS', 'LEAKS', 'CONFIRMS', 'DROPS', 'BOMBSHELL', 'REOPENS', 'DISCOVERS', 'INVESTIGATES', 'UNCOVERS'].includes(w));
-  const pool = [...fortes, ...embaralhar(L_EMO[pessoa] || L_EMO.Meghan)].filter((w) => !cans.has(w) && !usadas.has(w));
-  const e = pool[0] || sorteio(L_EMO[pessoa] || L_EMO.Meghan); usadas.add(e); return e;
-}
-const L_ORACAO = /^(meghan|harry|kate|william|charles|camilla|she|he|they|archie|lilibet)\s+(has|have|is|was|were|had|hid|lied|picked|never|secretly|knew|wants|used|faked|planned|bought|married|chose|tried|will|can)\b/i;
-function rotuloDe(n) { const nomes = /^(meghan|harry|kate|william|charles|camilla|archie|lilibet|lili|markle|prince|princess|king|queen|royal|her|his|she|he|the|has|had|is|was|zero|real|secret|that|who|what|why|to|of|and|after|before|with|from|she’s|he’s)$/i; const w = String(n).replace(/[“”"']/g, '').split(/\s+/).filter((x) => x.length > 2 && !nomes.test(x)); return (w.slice(0, 2).join(' ') || 'Hidden').replace(/\b\w/g, (c) => c.toUpperCase()); }
-const objeto = (n) => L_ORACAO.test(n) ? 'That ' + n : n;
-const sobre = (n) => L_ORACAO.test(n) ? 'Proving ' + n : 'About ' + n;
-function caber(fn) { for (const max of [70, 60, 50, 40, 32, 26]) { const t = fn(max); if (t.length <= 100) return t; } return fn(20).slice(0, 100); }
 /* Gerador v2: segue o método da Livia (análise do Gemini): [Autoridade na frente] + [verbo de explosão] + [UM segredo concreto e tabu] + [reação/consequência].
    Cada título conta UMA história clara. O segredo vem do banco de ângulos do pilar do tema (nada de colar pedaços de títulos). */
 const PILARES = {
@@ -1027,7 +1130,7 @@ function abrirSlot(canal, dia, sug) {
       h('h1', { style: 'font-size:clamp(22px,2.4vw,30px)' }, ttl),
       h('span', { class: 'sub', style: 'font-weight:400;font-size:14px' }, ({ Funciona: 'Tema que está dando certo: mantenha o tema e traga um ângulo novo.', Voltar: 'Vídeo que já deu certo e descansou: volte com uma consequência nova.', Teste: 'Dia de testar algo novo.' })[sug.tipo] || ''),
       sug.nota ? h('div', { class: 'banner' }, sug.nota) : null,
-      h('div', null, h('button', { class: 'btn dark', onclick: () => { fecharSlot(); S.canalAtivo = canal; S.cria = null; usarAgenda(canal, { dia, sug }); irPara('criar'); } }, '✨ Criar o título deste dia')));
+      h('div', null, h('button', { class: 'btn dark', onclick: () => { fecharSlot(); S.canalAtivo = canal; S.cria = null; usarAgenda(canal, { dia, sug }); irPara('criar'); } }, 'Criar o título deste dia')));
     drawer.classList.add('open'); return;
   }
   S.aberto = null; S.slotAberto = true;
@@ -1099,7 +1202,7 @@ function abrirSlot(canal, dia, sug) {
   sheet.replaceChildren(...[
     h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row', style: 'gap:6px' }, chipC(canal), chipSlot(tipo), sug.manual ? chip('#F1F2F4', '#3B3F48', 'fixado pela equipe') : null, h('span', { class: 'sub' }, fmtDia(dia))), h('button', { class: 'btn', onclick: fecharSlot }, 'Fechar')),
     h('h1', { style: 'font-size:clamp(24px,2.6vw,32px)' }, titulo),
-    sug.alerta ? null : h('div', null, h('button', { class: 'btn dark', onclick: () => { fecharSlot(); S.canalAtivo = canal; S.cria = null; usarAgenda(canal, { dia, sug }); irPara('criar'); } }, '✨ Criar o título deste dia na tela Títulos')),
+    sug.alerta ? null : h('div', null, h('button', { class: 'btn dark', onclick: () => { fecharSlot(); S.canalAtivo = canal; S.cria = null; usarAgenda(canal, { dia, sug }); irPara('criar'); } }, 'Criar o título deste dia na tela Títulos')),
     h('span', { class: 'sub', style: 'font-weight:400' }, sug.alerta ? 'Trocar título e thumb do vídeo já publicado.' : SLOT[tipo].dica + (sug.porque ? ' ' + sug.porque : '') + (sug.prov ? ' (Provável: confirma 7 dias antes, conforme os resultados.)' : '')),
     ref ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:6px;border-color:#9FD8AE' },
       h('span', { class: 'sub', style: 'font-size:12px' }, 'Vídeo validado que volta (a base da remodelagem)'),
@@ -1286,13 +1389,15 @@ function fecharSlot() { S.slotAberto = false; drawer.classList.remove('open'); r
 /* ---------- banco de dados ---------- */
 function col(n) { return S.db.collection(n); }
 async function salvar(id, campos) {
-  const it = S.itens.find((i) => i.id === id); if (it) Object.assign(it, campos);
+  const it = S.itens.find((i) => i.id === id);
+  const ev = eventosDe(campos, it); if (ev.length) campos = { ...campos, hist: [...((it && it.hist) || []), ...ev].slice(-40) };
+  if (it) Object.assign(it, campos);
   if (!S.db) return toast('Sem conexão com o banco de dados.');
   try { await col('itens').doc(id).update({ ...campos, atualizado: Date.now() }); }
   catch (e) { toast('Não salvou: ' + (e && e.message || 'sem permissão')); }
 }
 async function criar(dados) {
-  const id = novoId(); const it = { criado: Date.now(), criadoPor: eu(), ...dados };
+  const id = novoId(); const it = { criado: Date.now(), criadoPor: eu(), ...dados }; { const ev = eventosDe(dados, null); if (ev.length) it.hist = ev; }
   S.itens.push({ id, ...it });
   if (!S.db) { toast('Sem conexão com o banco de dados.'); return id; }
   try { await col('itens').doc(id).set(it); } catch (e) { toast('Não salvou: ' + (e && e.message || 'sem permissão')); }
@@ -1322,20 +1427,20 @@ async function gerarRemodelagem(it) {
 /* ======================= V3: tela Títulos (início), fluxo simples e Estudos ======================= */
 /* Categorias de temas, montadas a partir dos subnichos e títulos que já rodaram no TDS e no TCW. */
 const CATEGORIAS = [
-  { id: 'filhos', nome: 'Filhos e DNA', icone: '🧬', temas: [
+  { id: 'filhos', nome: 'Filhos e DNA', icone: '', temas: [
     ['Half Siblings', /half.?sibling|meio.?irm/], ['DNA', /\bdna\b|paternity|paternidade/], ['Barriga de aluguel', /surrog|barriga|aluguel|moonbump|\bbump\b/],
     ['Verdadeira mãe / verdadeiro pai', /mystery woman|real mother|real father|biological|verdadeir|mother of|father of/], ['Nascimento e hospital', /birth|portland|hospital|nascimento|certificate|certidao/],
     ['Custódia e passaportes', /custody|passport|custodia|passaporte/]] },
-  { id: 'aparencia', nome: 'Aparência e a Kate', icone: '💄', temas: [
+  { id: 'aparencia', nome: 'Aparência e a Kate', icone: '', temas: [
     ['Cirurgias', /surgery|facelift|nose job|plastic|cirurg|botox|\bface\b/], ['Ozempic', /ozempic/], ['Comparação com a Kate', /kate|catherine|copykate|copiar|rivalidade/],
     ['Obsessão por William', /william/], ['Idade real', /real age|idade|1974|older than/]] },
-  { id: 'passado', nome: 'Passado antes do Harry', icone: '🕵️', temas: [
+  { id: 'passado', nome: 'Passado antes do Harry', icone: '', temas: [
     ['Yacht girl', /yacht|iate/], ['Soho House', /soho/], ['Epstein', /epstein/], ['Prince Andrew', /andrew/], ['Hollywood e Suits', /hollywood|suits|toronto|actress/],
     ['Filha secreta', /daughter|filha/], ['Primeiro casamento (Trevor)', /trevor|first marriage|primeiro casamento/]] },
-  { id: 'divorcio', nome: 'Casamento e divórcio', icone: '💔', temas: [
+  { id: 'divorcio', nome: 'Casamento e divórcio', icone: '', temas: [
     ['Harry vai embora', /walks out|walked out|leaves|vai embora|flees|moves out|\bdump/], ['Divórcio', /divorc|split|separa/], ['Bilionário / próximo marido', /billionaire|bilion|next husband|replace harry|proximo alvo/],
     ['Casamento real (2018)', /royal wedding|wedding|casamento/], ['Outra mulher do Harry', /girlfriend|mystery blonde|other woman|chelsy|cressida/]] },
-  { id: 'familias', nome: 'Famílias', icone: '👑', temas: [
+  { id: 'familias', nome: 'Famílias', icone: '', temas: [
     ['Família Markle (Doria, Thomas)', /markle|doria|thomas|samantha/], ['Rei e família real', /king|charles|royal family|familia real|natal|christmas|titles|titulos/], ['Volta ao Reino Unido', /\buk\b|britain|reino unido|return/]] }
 ];
 const TEMA_RE = Object.fromEntries(CATEGORIAS.flatMap((c) => c.temas.map(([n, re]) => [n, re])));
@@ -1409,7 +1514,7 @@ function geminiManual(prompt, op) {
   return new Promise((ok, falha) => {
     const fundo = h('div', { class: 'modalfundo', onclick: (e) => { if (e.target === fundo) { fundo.remove(); falha(new Error('Cancelado.')); } } });
     const resp = h('textarea', { rows: 8, placeholder: 'Cole aqui a resposta inteira do Gemini', style: 'width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--field)' });
-    const copiar = h('button', { class: 'btn dark', onclick: async () => { try { await navigator.clipboard.writeText(prompt); copiar.textContent = 'Copiado ✓'; } catch (e) { toast('Não consegui copiar. Selecione o texto abaixo e copie.'); } } }, '1. Copiar o pedido');
+    const copiar = h('button', { class: 'btn dark', onclick: async () => { try { await navigator.clipboard.writeText(prompt); copiar.textContent = 'Copiado '; } catch (e) { toast('Não consegui copiar. Selecione o texto abaixo e copie.'); } } }, '1. Copiar o pedido');
     fundo.append(h('div', { class: 'modal panel', role: 'dialog', 'aria-label': 'Usar no meu Gemini' },
       h('h2', null, 'Usar no seu Gemini'),
       h('span', { class: 'sub', style: 'font-weight:400' }, op.explica || 'Copie o pedido, cole no seu Gemini (no Gem da sua skill de títulos, se quiser) e cole a resposta aqui embaixo.'),
@@ -1465,79 +1570,79 @@ function marcarNav() {
   if (!b) { b = h('span', { class: 'badge' }); a.append(b); } b.textContent = n;
 }
 /* aviso na hora quando o status de um item meu muda */
+const avisa = (m) => { toast(m); avisarComputador(m); };
 function vigiarMudancas() {
   const atual = Object.fromEntries(S.itens.map((i) => [i.id, tituloSt(i) + '|' + (i.aprovacao || '')]));
   if (S._ultSt) S.itens.forEach((i) => {
     const antes = S._ultSt[i.id]; if (!antes || antes === atual[i.id]) return;
     if (!S.dono && meu(i)) {
-      if (tituloSt(i) === 'aprovado' && antes.startsWith('pendente')) toast('✅ Título aprovado: ' + i.titulo.slice(0, 60) + '… Agora é o roteiro.');
-      else if (tituloSt(i) === 'ajustes') toast('✏️ A Livia pediu ajuste no título: ' + (i.tituloNota || ''));
-      else if (i.aprovacao === 'aprovado' && !antes.endsWith('aprovado')) toast('✅ Roteiro aprovado: ' + i.titulo.slice(0, 60));
-      else if (i.aprovacao === 'ajustes') toast('✏️ A Livia pediu ajustes no roteiro.');
-    } else if (S.dono && (tituloSt(i) === 'pendente' || i.aprovacao === 'enviado') && antes !== atual[i.id]) toast('📬 Novo para aprovar: ' + i.titulo.slice(0, 70));
+      if (tituloSt(i) === 'aprovado' && antes.startsWith('pendente')) avisa('Título aprovado: ' + i.titulo.slice(0, 60) + '… Agora é o roteiro.');
+      else if (tituloSt(i) === 'ajustes') avisa('A Livia pediu ajuste no título: ' + (i.tituloNota || ''));
+      else if (i.aprovacao === 'aprovado' && !antes.endsWith('aprovado')) avisa('Roteiro aprovado: ' + i.titulo.slice(0, 60));
+      else if (i.aprovacao === 'ajustes') avisa('A Livia pediu ajustes no roteiro.');
+    } else if (S.dono && (tituloSt(i) === 'pendente' || i.aprovacao === 'enviado') && antes !== atual[i.id]) avisa('Novo para aprovar: ' + i.titulo.slice(0, 70));
   });
   S._ultSt = atual; marcarNav();
 }
 
 /* ---------- tela Títulos ---------- */
 function pgCriar() {
-  const canal = canalAtivo(); const c = CH[canal]; const st = cria();
-  const ideia = h('textarea', { rows: 3, value: st.ideia, placeholder: 'Ex.: Meghan escondeu da família real quem é a verdadeira mãe da Lilibet', oninput: (e) => { st.ideia = e.target.value; } });
-  const conseq = h('textarea', { rows: 3, value: st.conseq, placeholder: 'Ex.: Harry descobre e corta a Meghan de vez / pede o divórcio', oninput: (e) => { st.conseq = e.target.value; } });
-  const rodar = async (btn, pedido, rotulo) => {
+  const canal = canalAtivo(); const c = CH[canal]; const st = cria(); st.modo = st.modo || 'titulos';
+  const auto = (e) => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 260) + 'px'; };
+  const ideia = h('textarea', { rows: 2, value: st.ideia, placeholder: 'O segredo ou o que aconteceu. Ex.: Meghan escondeu quem é a verdadeira mãe da Lilibet', oninput: (e) => { st.ideia = e.target.value; auto(e); }, 'aria-label': 'Ideia' });
+  const conseq = h('textarea', { rows: 2, value: st.conseq, placeholder: 'O que isso causa. Ex.: Harry descobre e pede o divórcio  (Ctrl + Enter gera)', oninput: (e) => { st.conseq = e.target.value; auto(e); }, 'aria-label': 'Consequência' });
+  const rodar = async (pedido, rotulo) => {
     if (st.carregando) return; st.carregando = rotulo; st.res = null; render();
+    setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
     try { const r = await pedirTitulos(canal, pedido); st.res = { ...r, rotulo }; }
     catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
     st.carregando = false; render();
-    setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+    setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
   };
   const temasTxt = () => st.temas.map((n) => { const s = statsTema(canal, n); return `${n}${s.validados.length ? ' — validou com: ' + s.validados.slice(0, 2).map((v) => `"${v.titulo}" (${fmtK(vw(v))})`).join('; ') : ''}`; }).join('\n');
   const base = () => [st.ideia.trim() ? 'Ideia: ' + st.ideia.trim() : '', st.conseq.trim() ? 'Consequência: ' + st.conseq.trim() : '', st.temas.length ? 'Temas escolhidos (já validados):\n' + temasTxt() : '', st.origem ? 'Inspiração do nicho: ' + st.origem : ''].filter(Boolean).join('\n');
-  const acoes = {
-    titulos: () => { if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia (ou escolha um tema abaixo).'); rodar(null, `Gere 10 títulos a partir disto, mantendo a ideia e explorando a consequência (se a consequência estiver vazia, crie consequências fortes):\n${base()}`, 'títulos'); },
-    consequencias: () => { if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia (ou escolha um tema) para eu criar consequências.'); rodar(null, `Mantenha a ideia/tema e crie 10 CONSEQUÊNCIAS NOVAS, cada uma bem polêmica e diferente (ruptura, humilhação, perda, descoberta, ultimato…). Cada item traz a consequência e um título com ela:\n${base()}`, 'consequências'); },
-    angulo: () => { if (!st.temas.length && !st.ideia.trim()) return toast('Escolha um tema que deu certo.'); rodar(null, `Mantenha o tema e traga 10 ÂNGULOS NOVOS (outra prova, outra pessoa que descobre, outro momento, outro objeto concreto), cada um com consequência pesada:\n${base()}`, 'ângulos novos'); },
-    misturar: () => { if (st.temas.length < 2) return toast('Escolha 2 ou 3 temas para misturar.'); rodar(null, `MISTURE estes temas validados numa história só (a fusão precisa criar uma pergunta nova que só existe juntando os dois). 10 opções:\n${base()}`, 'mistura de temas'); },
-    sugerir: () => rodar(null, `A pessoa ainda não tem ideia. Sugira 10 pares de IDEIA + CONSEQUÊNCIA para hoje, apoiados nos temas que mais validaram no canal${proximoSug(canal) ? ' e na sugestão da agenda (' + proximoSug(canal) + ')' : ''}${ganchosQuentes().length ? ' e nos ganchos quentes do nicho agora: ' + ganchosQuentes().join('; ') : ''}. Cada item com um título pronto.\n${base()}`, 'sugestões da IA')
+  const MODOS = {
+    titulos: ['spark', '10 títulos', () => { if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia ou escolha um tema abaixo.'); rodar(`Gere 10 títulos a partir disto, mantendo a ideia e explorando a consequência (se a consequência estiver vazia, crie consequências fortes):\n${base()}`, 'títulos'); }],
+    consequencias: ['bolt', '10 consequências', () => { if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia ou escolha um tema para eu criar consequências.'); rodar(`Mantenha a ideia/tema e crie 10 CONSEQUÊNCIAS NOVAS, cada uma bem polêmica e diferente (ruptura, humilhação, perda, descoberta, ultimato…). Cada item traz a consequência e um título com ela:\n${base()}`, 'consequências'); }],
+    angulo: ['angle', 'Novo ângulo', () => { if (!st.temas.length && !st.ideia.trim()) return toast('Escolha um tema que deu certo ou escreva a ideia.'); rodar(`Mantenha o tema e traga 10 ÂNGULOS NOVOS (outra prova, outra pessoa que descobre, outro momento, outro objeto concreto), cada um com consequência pesada:\n${base()}`, 'ângulos novos'); }],
+    misturar: ['shuffle', 'Misturar temas', () => { if (st.temas.length < 2) return toast('Escolha 2 ou 3 temas abaixo para misturar.'); rodar(`MISTURE estes temas validados numa história só (a fusão precisa criar uma pergunta nova que só existe juntando os dois). 10 opções:\n${base()}`, 'misturas de temas'); }],
+    sugerir: ['bulb', 'A IA sugere', () => rodar(`A pessoa ainda não tem ideia. Sugira 10 pares de IDEIA + CONSEQUÊNCIA para hoje, apoiados nos temas que mais validaram no canal${proximoSug(canal) ? ' e na sugestão da agenda (' + proximoSug(canal) + ')' : ''}${ganchosQuentes().length ? ' e nos ganchos quentes do nicho agora: ' + ganchosQuentes().join('; ') : ''}. Cada item com um título pronto.\n${base()}`, 'sugestões da IA')]
   };
-  const blocoCanal = h('div', { class: 'row', role: 'radiogroup', 'aria-label': 'Canal' }, CANAIS.map((x) => h('button', { class: 'cpick' + (x.id === canal ? ' on' : ''), role: 'radio', 'aria-checked': x.id === canal ? 'true' : 'false', style: '--c:' + x.cor, onclick: () => escolherCanal(x.id) }, h('span', { class: 'dot', style: 'background:' + x.cor }), x.nome)));
-  const avs = avisos();
-  const caixaAvisos = avs.length ? h('section', { class: 'panel avisos' }, h('h2', null, S.dono ? `Esperando você (${avs.length})` : 'Seus avisos'),
-    avs.slice(0, 6).map((a) => h('button', { class: 'vrow', style: 'text-align:left;flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap', onclick: () => { S.sel = a.i.id; irPara('roteiro'); } },
-      chipC(a.i.canal), h('span', { class: 'aviso-' + a.tipo }, a.txt), h('b', { style: 'flex:1 1 260px;font-size:14px' }, a.i.titulo), h('span', { class: 'sub' }, a.i.dataPost ? fmtDia(a.i.dataPost) : '')))) : null;
-  const agendaHoje = proximosDias(canal, 5).filter((x) => !x.ocupado && x.sug).slice(0, 3);
+  const ir = () => MODOS[st.modo][2]();
+  [ideia, conseq].forEach((t) => t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ir(); } }));
+  const quandoIc = { manha: 'sun', tarde: 'sunset', noite: 'moon' }[periodo()];
+  const dataLonga = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const temasTodos = CATEGORIAS.flatMap((cat) => cat.temas.map(([n]) => ({ cat: cat.nome, n, s: statsTema(canal, n) }))).sort((a, b) => (b.s.bons - a.s.bons) || ((b.s.melhor ? vw(b.s.melhor) : 0) - (a.s.melhor ? vw(a.s.melhor) : 0)));
+  const verTodos = !!S.verTemas; const temasVis = verTodos ? temasTodos : temasTodos.slice(0, 10);
+  const agendaHoje = proximosDias(canal, 5).filter((x) => !x.ocupado && x.sug).slice(0, 2);
+  const minhas = S.itens.filter((i) => i.fase === 'producao' && (i.etapa || 0) < 6 && ['pendente', 'ajustes', 'aprovado'].includes(tituloSt(i))).filter((i) => { const a = andamento(i); return S.dono ? a.quem === dono() : meu(i) && (a.est === 'ajuste' || a.n === 2); }).sort((a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9'));
   return [
-    h('header', { class: 'head' }, h('div', { class: 'stack', style: 'gap:6px' }, h('h1', null, `Bem-vinda, ${primeiroNome()}!`), h('span', { class: 'sub', style: 'font-size:15px' }, 'Escolha o canal e comece pela ideia e pela consequência.'))),
-    caixaAvisos,
-    h('section', { class: 'panel stack', style: 'gap:14px' }, h('span', { class: 'passo' }, '1 · Canal de hoje'), blocoCanal),
-    h('section', { class: 'panel stack', style: 'gap:14px;border-color:' + c.cor },
-      h('span', { class: 'passo' }, '2 · Sua ideia e a consequência'),
-      h('div', { class: 'duas' }, h('label', { class: 'field caixa' }, h('span', null, '💡 Ideia', h('small', null, 'O que aconteceu / o segredo')), ideia), h('label', { class: 'field caixa' }, h('span', null, '💥 Consequência', h('small', null, 'O que isso causa: ruptura, pânico, humilhação')), conseq)),
-      st.temas.length ? h('div', { class: 'row' }, h('span', { class: 'sub' }, 'Temas escolhidos:'), st.temas.map((n) => h('button', { class: 'pill on', title: 'Tirar', onclick: () => { st.temas = st.temas.filter((x) => x !== n); render(); } }, n + ' ×'))) : null,
-      st.origem ? h('div', { class: 'row' }, h('span', { class: 'sub' }, 'Inspirado em: ' + st.origem.slice(0, 120)), h('button', { class: 'btn sm', onclick: () => { st.origem = null; render(); } }, 'Tirar')) : null,
-      h('div', { class: 'row' },
-        h('button', { class: 'btn dark', disabled: !!st.carregando, onclick: acoes.titulos }, '✨ Gerar 10 títulos'),
-        h('button', { class: 'btn', disabled: !!st.carregando, onclick: acoes.consequencias }, '💥 10 consequências novas'),
-        h('button', { class: 'btn', disabled: !!st.carregando, onclick: acoes.sugerir }, '🤔 Não tenho ideia: a IA sugere'),
-        st.ideia || st.conseq || st.temas.length ? h('button', { class: 'btn sm', onclick: () => { S.cria = null; render(); } }, 'Limpar') : null)),
-    h('section', { class: 'panel stack', style: 'gap:14px' },
-      h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'passo' }, '3 · Ou comece por um tema que já deu certo'), h('span', { class: 'sub' }, c.novo ? 'Canal novo: usando o que validou no TDS e no TCW' : '✓ = já validou no ' + canal + ' (50 mil+)')),
-      h('div', { class: 'cats' }, CATEGORIAS.map((cat) => h('div', { class: 'cat' }, h('b', null, cat.icone + ' ' + cat.nome),
-        h('div', { class: 'row', style: 'gap:6px' }, cat.temas.map(([n]) => { const s = statsTema(canal, n); const on = st.temas.includes(n);
-          return h('button', { class: 'tchip' + (on ? ' on' : '') + (s.bons ? ' ok' : ''), title: s.melhor ? `Melhor: ${s.melhor.titulo} (${fmtK(vw(s.melhor))})` : 'Ainda não testado neste canal', onclick: () => { st.temas = on ? st.temas.filter((x) => x !== n) : [...st.temas, n].slice(-3); render(); } }, (s.bons ? '✓ ' : '') + n); }))))),
-      st.temas.length ? h('div', { class: 'row' },
-        h('button', { class: 'btn dark', disabled: !!st.carregando, onclick: acoes.titulos }, '✨ 10 títulos com ' + (st.temas.length > 1 ? 'esses temas' : 'esse tema')),
-        h('button', { class: 'btn', disabled: !!st.carregando, onclick: acoes.consequencias }, '💥 Nova consequência'),
-        h('button', { class: 'btn', disabled: !!st.carregando, onclick: acoes.angulo }, '🔁 Novo ângulo'),
-        st.temas.length > 1 ? h('button', { class: 'btn', disabled: !!st.carregando, onclick: acoes.misturar }, '🧪 Misturar os temas') : null) : h('span', { class: 'sub', style: 'font-weight:400' }, 'Clique em 1 tema (ou até 3 para misturar).'),
-      agendaHoje.length ? h('div', { class: 'stack', style: 'gap:6px' }, h('span', { class: 'sub' }, '📅 Ou siga a agenda da IA:'),
-        h('div', { class: 'row' }, agendaHoje.map((x) => h('button', { class: 'btn sm', onclick: () => usarAgenda(canal, x) }, `${fmtDia(x.dia)}: ${rotuloSug(x.sug)}`)))) : null),
-    st.carregando ? h('section', { class: 'panel', id: 'resultados' }, h('span', { class: 'sub' }, `Gerando ${st.carregando} no Gemini…`)) : null,
+    h('section', { class: 'hello' },
+      h('span', { class: 'when' }, ic(quandoIc, 15), dataLonga),
+      h('h1', null, `${saudacao()}, ${primeiroNome()}`),
+      h('q', null, fraseDoMomento())),
+    h('div', { style: 'display:flex;justify-content:center' }, h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Canal' }, CANAIS.map((x) => h('button', { class: x.id === canal ? 'on' : '', role: 'radio', 'aria-checked': x.id === canal ? 'true' : 'false', onclick: () => escolherCanal(x.id) }, h('span', { class: 'dot', style: `background:${x.cor};box-shadow:0 0 10px ${x.cor}` }), x.nome)))),
+    h('div', { class: 'composer' }, h('div', { class: 'in' },
+      (st.temas.length || st.origem) ? h('div', { class: 'tags' },
+        st.temas.map((n) => h('button', { class: 'tag on', title: 'Tirar', onclick: () => { st.temas = st.temas.filter((x) => x !== n); render(); } }, n, ic('x', 13))),
+        st.origem ? h('button', { class: 'tag on', title: 'Tirar', onclick: () => { st.origem = null; render(); } }, ic('link', 13), 'Inspirado em ' + st.origem.slice(0, 48) + '…', ic('x', 13)) : null) : null,
+      h('div', { class: 'duo' }, h('label', null, h('b', null, 'Ideia'), ideia), h('label', null, h('b', null, 'Consequência'), conseq)),
+      h('div', { class: 'acts' },
+        Object.entries(MODOS).map(([k, [icn, nome]]) => h('button', { class: 'modo' + (st.modo === k ? ' on' : ''), onclick: () => { st.modo = k; if (k === 'sugerir') return ir(); render(); } }, ic(icn, 16), nome)),
+        st.ideia || st.conseq || st.temas.length ? h('button', { class: 'modo', onclick: () => { S.cria = { modo: st.modo, ideia: '', conseq: '', temas: [], res: null }; render(); } }, 'Limpar') : null,
+        h('button', { class: 'send', disabled: !!st.carregando, title: 'Gerar ' + MODOS[st.modo][1], 'aria-label': 'Gerar ' + MODOS[st.modo][1], onclick: ir }, ic('up'))))),
+    h('div', { class: 'sugs' },
+      agendaHoje.map((x) => h('button', { class: 'sugc', onclick: () => usarAgenda(canal, x) }, h('small', null, 'Agenda ' + fmtDia(x.dia)), rotuloSug(x.sug))),
+      temasVis.map(({ cat, n, s }) => { const on = st.temas.includes(n);
+        return h('button', { class: 'sugc' + (on ? ' on' : ''), title: s.melhor ? `Melhor: ${s.melhor.titulo} (${fmtK(vw(s.melhor))})` : 'Ainda não testado neste canal', onclick: () => { st.temas = on ? st.temas.filter((x) => x !== n) : [...st.temas, n].slice(-3); if (!on && st.temas.length > 1 && st.modo === 'titulos') st.modo = 'misturar'; render(); } }, h('small', null, cat), s.bons ? h('span', { class: 'ok', title: 'Já validou neste canal' }) : null, n); }),
+      h('button', { class: 'sugc', onclick: () => { S.verTemas = !verTodos; render(); } }, verTodos ? 'Menos temas' : `Mais ${Math.max(temasTodos.length - 10, 0)} temas`)),
+    st.carregando ? h('section', { class: 'panel stack', id: 'resultados', style: 'gap:14px' }, h('div', { class: 'gerando' }, h('span', { class: 'orb' }), `Gerando ${st.carregando} com a sua skill…`), h('div', { class: 'skel' }, h('i'), h('i'), h('i'), h('i'))) : null,
     st.res ? painelResultados(canal, st) : null,
+    minhas.length ? h('section', { class: 'stack', style: 'gap:10px' }, h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'passo' }, S.dono ? 'ESPERANDO VOCÊ' : 'SUA VEZ'), h('button', { class: 'btn sm', onclick: () => { S.sel = null; irPara('roteiro'); } }, 'Ver todos os roteiros', ic('right', 15))), h('div', { class: 'flow' }, minhas.slice(0, 4).map(cardFluxo))) : null,
     painelGarimpoRapido(canal)
   ];
 }
-function rotuloSug(s) { if (!s) return ''; const t = s.tema ? s.tema.nome + (s.temaB ? ' + ' + s.temaB : '') : s.ref ? 'voltar: ' + s.ref.titulo.slice(0, 40) : s.nicho ? 'teste do nicho' : 'teste'; return ({ Funciona: '✓ ', Voltar: '↩ ', Teste: '🧪 ' })[s.tipo] + t; }
+function rotuloSug(s) { if (!s) return ''; const t = s.tema ? s.tema.nome + (s.temaB ? ' + ' + s.temaB : '') : s.ref ? 'voltar: ' + s.ref.titulo.slice(0, 40) : s.nicho ? 'teste do nicho' : 'teste'; return ({ Funciona: '', Voltar: '', Teste: '' })[s.tipo] + t; }
 function proximoSug(canal) { const x = proximosDias(canal, 4).find((d) => !d.ocupado && d.sug); return x ? rotuloSug(x.sug) : ''; }
 function ganchosQuentes() { try { return nichoReal().slice(0, 6).map((v) => `"${v.titulo}" (${v.canal}, ${fmtK(v.views)} views)`); } catch (e) { return []; } }
 function usarAgenda(canal, x) {
@@ -1558,13 +1663,14 @@ function painelResultados(canal, st) {
       const tit = h('input', { value: it.titulo, 'aria-label': 'Título ' + (k + 1), class: 'titin', oninput: (e) => { it.titulo = e.target.value; cont.textContent = e.target.value.length + '/100'; } });
       const cont = h('span', { class: 'sub' }, it.titulo.length + '/100');
       return h('div', { class: 'res' },
-        h('div', { class: 'row', style: 'gap:6px' }, h('b', { class: 'num' }, k + 1), it.gatilho ? h('span', { class: 'chip', style: 'background:#FDE8E8;color:#A12626' }, it.gatilho) : null, chipNota(it.titulo, canal, null), cont),
+        h('div', { class: 'row', style: 'gap:6px' }, h('b', { class: 'num' }, k + 1), it.gatilho ? h('span', { class: 'chip', style: 'background:rgba(255,107,107,.14);color:#FFA8A8' }, it.gatilho) : null, chipNota(it.titulo, canal, null), cont),
         tit,
-        h('div', { class: 'sub', style: 'font-weight:400' }, it.ideia ? h('span', null, h('b', null, '💡 '), it.ideia, ' ') : null, it.consequencia ? h('span', null, h('b', null, ' 💥 '), it.consequencia) : null),
+        h('div', { class: 'sub', style: 'font-weight:400' }, it.ideia ? h('span', null, h('b', null, ''), it.ideia, ' ') : null, it.consequencia ? h('span', null, h('b', null, ' '), it.consequencia) : null),
         it.thumb ? h('div', { class: 'sub', style: 'font-weight:400;font-size:12px' }, h('b', null, 'Lower third: '), it.thumb) : null,
         it.por_que ? h('div', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'De onde veio: ' + it.por_que) : null,
         h('div', { class: 'row' },
-          h('button', { class: 'btn sm dark', onclick: () => enviarTitulo(canal, it) }, S.dono ? '✓ Aprovar e agendar' : '📤 Enviar para a Livia aprovar'),
+          h('button', { class: 'btn sm dark', onclick: () => enviarTitulo(canal, it) }, S.dono ? 'Aprovar e agendar' : 'Enviar para a Livia aprovar'),
+          h('button', { class: 'btn sm', onclick: async () => { try { await navigator.clipboard.writeText(it.titulo); toast('Título copiado.'); } catch (e) { toast('Não consegui copiar.'); } } }, 'Copiar'),
           h('button', { class: 'btn sm', onclick: () => { st.ideia = it.ideia || st.ideia; st.conseq = it.consequencia || st.conseq; st.res = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Usar esta ideia e consequência')));
     }));
 }
@@ -1602,10 +1708,10 @@ function cardVideo(v, canal, compacto) {
   return h('div', { class: 'vcard' + (compacto ? ' mini' : '') },
     id ? h('a', { href: v.url || 'https://www.youtube.com/watch?v=' + id, target: '_blank', rel: 'noopener', class: 'thumbw' }, h('img', { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: '', loading: 'lazy' })) : null,
     h('div', { class: 'stack', style: 'gap:6px;flex:1' },
-      h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, h('span', { class: 'avatar', style: 'background:' + corDe(v.canal) }, String(v.canal || '?').trim().charAt(0).toUpperCase()), h('span', { class: 'sub', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, v.canal), h('span', { class: 'chip', style: tipoNicho(v) === 'autoridade' ? 'background:#E7F0FF;color:#1C4E9E' : 'background:#F1EAFE;color:#5F3DC4' }, tipoNicho(v) === 'autoridade' ? 'Autoridade' : 'Faceless')),
+      h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, h('span', { class: 'avatar', style: 'background:' + corDe(v.canal) }, String(v.canal || '?').trim().charAt(0).toUpperCase()), h('span', { class: 'sub', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, v.canal), h('span', { class: 'chip', style: tipoNicho(v) === 'autoridade' ? 'background:rgba(91,140,255,.16);color:#B4C6FF' : 'background:rgba(150,110,255,.16);color:#CDBBFF' }, tipoNicho(v) === 'autoridade' ? 'Autoridade' : 'Faceless')),
       h('b', { style: 'font-size:14px;line-height:1.35' }, v.titulo),
       h('span', { class: 'sub' }, `${fmtK(v.views)} views · ${fmtN(Math.round(v.vph || 0))}/hora`),
-      h('div', null, h('button', { class: 'btn sm dark', onclick: () => modelarVideo(canal, v) }, '↪ Trazer pro nosso canal'))));
+      h('div', null, h('button', { class: 'btn sm dark', onclick: () => modelarVideo(canal, v) }, 'Trazer pro nosso canal'))));
 }
 async function modelarVideo(canal, v) {
   const st = cria(); st.origem = `${v.canal}: "${v.titulo}" (${fmtK(v.views)} views)`; st.carregando = 'títulos modelados'; st.res = null;
@@ -1625,7 +1731,7 @@ function painelGarimpoRapido(canal) {
   S.garTipo = S.garTipo || 'faceless';
   const vs = lst.filter((v) => tipoNicho(v) === S.garTipo).slice(0, 6);
   return h('section', { class: 'panel stack', style: 'gap:12px' },
-    h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'passo' }, '🔎 O que está bombando no nicho agora'),
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'passo' }, 'O que está bombando no nicho agora'),
       h('div', { class: 'row' }, [['faceless', 'Faceless'], ['autoridade', 'Autoridades']].map(([k, n]) => h('button', { class: 'pill' + (S.garTipo === k ? ' on' : ''), onclick: () => { S.garTipo = k; render(); } }, n)), h('button', { class: 'btn sm', onclick: () => irPara('garimpo') }, 'Ver tudo'))),
     vs.length ? h('div', { class: 'vgrid' }, vs.map((v) => cardVideo(v, canal, true))) : h('span', { class: 'empty' }, 'Nada forte nesse grupo agora.'));
 }
@@ -1640,25 +1746,19 @@ function pgGarimpo2() {
 
 /* ---------- Roteiros: título → aprovação → roteiro e recursos no Gemini → aprovação ---------- */
 function pgFluxo() {
-  const its = S.itens.filter((i) => i.fase === 'producao' && ((i.etapa || 0) <= 2 || i.aprovacao === 'enviado') && (S.dono || S.admin || meu(i) || ['Vitória', S.nome].includes(CH[i.canal].rot)));
-  const ord = (a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9');
-  const grupos = [
-    ['Títulos esperando a Livia', (i) => tituloSt(i) === 'pendente'],
-    ['Ajuste no título', (i) => tituloSt(i) === 'ajustes'],
-    ['Roteiros esperando a Livia', (i) => tituloSt(i) === 'aprovado' && i.aprovacao === 'enviado'],
-    ['Ajustes no roteiro', (i) => tituloSt(i) === 'aprovado' && i.aprovacao === 'ajustes'],
-    ['Fazer o roteiro', (i) => tituloSt(i) === 'aprovado' && !['enviado', 'ajustes', 'aprovado'].includes(i.aprovacao) && (i.etapa || 0) <= 1],
-    ['Roteiro aprovado', (i) => i.aprovacao === 'aprovado' && (i.etapa || 0) <= 2]
-  ];
-  if (!S.sel || !its.find((i) => i.id === S.sel)) S.sel = (its.find((i) => (S.dono ? tituloSt(i) === 'pendente' || i.aprovacao === 'enviado' : tituloSt(i) === 'aprovado' && !i.roteiro)) || its[0] || {}).id || null;
-  const sel = S.itens.find((i) => i.id === S.sel);
+  const sel = S.sel ? S.itens.find((i) => i.id === S.sel && i.fase === 'producao') : null;
+  if (!sel) { S.sel = null; return pgAndamento(); }
+  const a = andamento(sel); const c = CH[sel.canal] || {};
   return [
-    cabecalho('Título aprovado → roteiro e recursos com o Gemini → a Livia aprova', 'Roteiros'),
-    h('div', { style: 'display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start' },
-      h('aside', { class: 'panel', style: 'flex:1 1 260px;max-width:100%;display:flex;flex-direction:column;gap:12px' },
-        its.length ? grupos.map(([nome, fn]) => { const g = its.filter(fn).sort(ord); return g.length ? [h('span', { class: 'sub', style: 'font-size:12px' }, nome + ' · ' + g.length), g.map((it) => h('button', { class: 'vrow' + (it.id === S.sel ? ' on' : ''), style: 'text-align:left', onclick: () => { S.sel = it.id; render(); } }, h('div', { class: 'row', style: 'gap:6px' }, chipC(it.canal), h('span', { class: 'sub' }, it.dataPost ? fmtDia(it.dataPost) : '')), h('b', { style: 'font-size:13px;line-height:1.35' }, it.titulo)))] : null; })
-          : h('span', { class: 'empty' }, 'Nada aqui ainda. Crie um título na tela Títulos.')),
-      h('div', { style: 'flex:999 1 600px;display:flex;flex-direction:column;gap:16px' }, sel ? (tituloSt(sel) === 'aprovado' ? [painelGemini(sel), editor(sel, 'pagina')] : painelTitulo(sel)) : h('div', { class: 'panel empty' }, 'Escolha um item na lista.')))
+    h('button', { class: 'back', onclick: () => { S.sel = null; render(); window.scrollTo(0, 0); } }, ic('left', 16), 'Todos os roteiros'),
+    h('section', { class: 'panel stack', style: `gap:16px;border-color:${c.cor}55` },
+      h('div', { class: 'row', style: 'justify-content:space-between;gap:12px' },
+        h('div', { class: 'row', style: 'gap:8px' }, chipC(sel.canal), h('span', { class: 'tag2 ' + a.est }, TAG_EST[a.est]), h('span', { class: 'sub' }, (sel.dataPost ? 'Postar ' + fmtDia(sel.dataPost) : 'Sem data') + ((sel.pessoa || sel.criadoPor) ? ' · ' + (sel.pessoa || sel.criadoPor) : ''))),
+        h('span', { class: 'sub' }, 'Próximo passo: ', h('b', { style: 'color:var(--ink)' }, a.txt), a.quem ? ' · ' + a.quem : '')),
+      h('h2', { style: 'font-size:22px;line-height:1.3' }, sel.titulo),
+      passosEl(sel)),
+    ...(tituloSt(sel) === 'aprovado' ? [painelGemini(sel), editor(sel, 'pagina')] : [painelTitulo(sel)]),
+    linhaDoTempo(sel)
   ];
 }
 function painelTitulo(it) {
@@ -1666,30 +1766,20 @@ function painelTitulo(it) {
   const nota = h('textarea', { rows: 2, placeholder: 'O que ajustar (aparece para quem enviou)', value: '' });
   const pend = tituloSt(it) === 'pendente';
   return h('section', { class: 'panel stack', style: 'gap:12px' },
-    h('div', { class: 'row', style: 'gap:6px' }, chipC(it.canal), h('span', { class: 'chip', style: pend ? 'background:#FFF1DB;color:#8A4B00' : 'background:#FDE8E8;color:#A12626' }, pend ? 'Esperando a Livia' : 'Ajuste pedido'), h('span', { class: 'sub' }, `Postar ${it.dataPost ? fmtDia(it.dataPost) : '—'} · enviado por ${it.criadoPor || it.pessoa || '—'}`)),
+    h('h2', null, pend ? (S.dono ? 'Aprovar o título' : 'Esperando a Livia aprovar') : 'Ajustar o título'), h('span', { class: 'sub' }, 'Enviado por ' + (it.criadoPor || it.pessoa || '—') + (it.tituloEnviadoEm ? ' · ' + quando(it.tituloEnviadoEm) : '')),
     h('label', { class: 'field' }, 'Título', tit), chipNota(it.titulo, it.canal, it.dataPost),
-    it.ideia ? h('div', null, h('b', null, '💡 Ideia: '), it.ideia) : null, it.consequencia ? h('div', null, h('b', null, '💥 Consequência: '), it.consequencia) : null,
+    it.ideia ? h('div', null, h('b', null, 'Ideia: '), it.ideia) : null, it.consequencia ? h('div', null, h('b', null, 'Consequência: '), it.consequencia) : null,
     it.tituloNota && !pend ? h('div', { class: 'banner' }, h('b', null, 'Ajuste pedido: '), it.tituloNota) : null,
     S.dono ? h('div', { class: 'stack', style: 'gap:8px' }, h('label', { class: 'field' }, 'Pedir ajuste (opcional)', nota),
       h('div', { class: 'row' },
-        h('button', { class: 'btn ok', onclick: () => { salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'aprovado', tituloAprovadoEm: Date.now(), tituloNota: '' }); toast('Título aprovado. A pessoa já recebeu o aviso.'); } }, '✓ Aprovar título'),
+        h('button', { class: 'btn ok', onclick: () => { salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'aprovado', tituloAprovadoEm: Date.now(), tituloNota: '' }); toast('Título aprovado. A pessoa já recebeu o aviso.'); } }, 'Aprovar título'),
         h('button', { class: 'btn warn', onclick: () => { if (!nota.value.trim()) return toast('Escreva o que ajustar.'); salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'ajustes', tituloNota: nota.value.trim() }); toast('Ajuste pedido.'); } }, 'Pedir ajuste'),
         h('button', { class: 'btn danger', onclick: () => { salvar(it.id, { fase: 'ideia', tituloStatus: 'recusado', dataPost: null }); toast('Título recusado (foi para o banco de ideias).'); } }, 'Recusar')))
-      : h('div', { class: 'row' }, h('button', { class: 'btn dark', onclick: () => { salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'pendente', tituloEnviadoEm: Date.now() }); toast('Reenviado para a Livia.'); } }, pend ? 'Salvar título' : '📤 Reenviar para a Livia'),
+      : h('div', { class: 'row' }, h('button', { class: 'btn dark', onclick: () => { salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'pendente', tituloEnviadoEm: Date.now() }); toast('Reenviado para a Livia.'); } }, pend ? 'Salvar título' : 'Reenviar para a Livia'),
         h('button', { class: 'btn', onclick: () => { const st = cria(); st.ideia = it.ideia || ''; st.conseq = it.consequencia || ''; irPara('criar'); } }, 'Gerar outros títulos com essa ideia')));
 }
-const PROMPT_ROTEIRO_PADRAO_ANTIGO = `Escreva o roteiro de narração (em inglês) de um vídeo de 24 a 30 minutos para um canal faceless de comentário sobre a família real britânica, com cortes reais de entrevistas (soundbites) a cada 30-45 segundos.
-Estrutura que segura o público:
-- Cold open de choque (sem "olá, bem-vindos"): comece com a tese mais forte e marque [SOUNDBITE: quem fala e o que diz] logo nos primeiros 20 segundos.
-- No minuto 1, a virada: desmonte a versão oficial e plante a pergunta que segura até o fim.
-- Meio: 4 mistérios menores que se conectam, cada um com datas, nomes e lugares concretos.
-- Técnica do "falso inocente": traga uma fala oficial da Meghan ou do Harry (Oprah, Netflix, Spare) e logo depois um corte de Tom Bower ou Lady C desmentindo com datas e nomes.
-- Promessas fortes do título, mas sem afirmar crime, laudo ou decisão judicial como fato: use "according to", "insiders claim", documentos e contradições.
-- Final em formato de júri: deixe a pergunta para os comentários ("Was Harry fooled, or was he complicit? Give me the brutal truth in the comments").
-Marque os cortes assim: [SOUNDBITE: pessoa — o que diz]. Sem marcações de câmera, só narração e cortes.`;
 const PROMPT_ROTEIRO_PADRAO = `Use o passo 4 da skill (esqueleto longo sem minutagem: Modelo A ou B, Opening + 6 a 7 capítulos + Closing com pergunta provocativa, tripé visual dos primeiros 60 segundos e todas as travas do roteiro) e escreva a NARRAÇÃO COMPLETA em inglês para um vídeo de 24 a 30 minutos, com cortes reais marcados assim: [SOUNDBITE: pessoa — o que diz]. Atribua tudo às autoridades ou insiders citados.`;
 const PROMPT_RECURSOS_PADRAO = `Use o passo 3 da skill: pesquise no YouTube 8 vídeos REAIS de autoridades que aparecem em câmera (nada de canal faceless ou narrado por IA), priorizando os canais da lista da skill. Não invente link: se você não conseguir confirmar o link exato, deixe "url" vazio e escreva o canal e o título do vídeo para a equipe buscar.`;
-const PROMPT_RECURSOS_PADRAO_ANTIGO2 = `Liste os recursos que a editora precisa buscar para montar este vídeo: falas reais (soundbites) de autoridades e entrevistas, imagens, vídeos de apoio (b-roll) e documentos/manchetes. Para cada um, diga o que é, de onde provavelmente vem e o termo exato para buscar no YouTube ou no Google.`;
 const cfgTxt = (k, padrao) => (((S.config || {})[k] || {}).texto || '').trim() || padrao;
 function painelGemini(it) {
   S.gem = S.gem || {}; const g = S.gem[it.id] || {};
@@ -1732,13 +1822,13 @@ function painelGemini(it) {
     } catch (e) { S.gem[it.id] = { erro: e.message === 'Cancelado.' ? '' : e.message }; }
     render();
   };
-  const ic = { fala: '🎙️', imagem: '🖼️', video: '🎬', documento: '📄' };
+  const ic = { fala: '', imagem: '', video: '', documento: '' };
   return h('section', { class: 'panel stack', style: 'gap:12px;border-color:#B9A6F0' },
-    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, '✨ Gemini'), h('span', { class: 'sub' }, it.dataPost ? 'Postar ' + fmtDia(it.dataPost) : '')),
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Roteiro e recursos com IA'), h('span', { class: 'sub' }, it.dataPost ? 'Postar ' + fmtDia(it.dataPost) : '')),
     h('div', { class: 'row' },
-      h('button', { class: 'btn dark', disabled: !!g.rodando, onclick: gerarRoteiro }, g.confirma ? 'Sim, gerar de novo (o atual fica guardado)' : it.roteiro ? '↻ Gerar o roteiro de novo' : '📝 Gerar o roteiro'),
-      h('button', { class: 'btn', disabled: !!g.rodando, onclick: buscarRecursos }, '🔎 Buscar 8 vídeos de autoridades (recursos)')),
-    g.rodando ? h('span', { class: 'sub' }, '⏳ ' + g.rodando) : null, g.ok ? h('span', { class: 'sub', style: 'color:#2B8A3E' }, '✓ ' + g.ok) : null, g.erro ? h('span', { class: 'sub', style: 'color:#C92A2A' }, g.erro) : null,
+      h('button', { class: 'btn dark', disabled: !!g.rodando, onclick: gerarRoteiro }, g.confirma ? 'Sim, gerar de novo (o atual fica guardado)' : it.roteiro ? 'Gerar o roteiro de novo' : 'Gerar o roteiro'),
+      h('button', { class: 'btn', disabled: !!g.rodando, onclick: buscarRecursos }, 'Buscar 8 vídeos de autoridades (recursos)')),
+    g.rodando ? h('span', { class: 'sub' }, '' + g.rodando) : null, g.ok ? h('span', { class: 'sub', style: 'color:#2B8A3E' }, '' + g.ok) : null, g.erro ? h('span', { class: 'sub', style: 'color:#C92A2A' }, g.erro) : null,
     it.esqueleto ? h('details', null, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Esqueleto, tripé dos 60 segundos e thumb'),
       h('div', { class: 'stack', style: 'gap:6px;margin-top:8px;font-size:14px' }, it.esqueleto.modelo ? h('div', null, h('b', null, 'Modelo: '), it.esqueleto.modelo) : null,
         (it.esqueleto.tripe || []).length ? h('div', null, h('b', null, 'Primeiros 60 segundos: '), it.esqueleto.tripe.join(' · ')) : null,
@@ -1756,11 +1846,191 @@ function painelConfigGemini() {
   const area = (k, padrao, nome, ajuda) => { const t = h('textarea', { rows: 8, value: ((S.config || {})[k] || {}).texto || padrao, style: 'font-size:13px' });
     return h('label', { class: 'field' }, nome, h('span', { class: 'sub', style: 'font-weight:400' }, ajuda), t, h('div', { class: 'row' }, h('button', { class: 'btn sm dark', onclick: () => { salvarDoc('config/' + k, { texto: t.value, em: Date.now(), por: eu() }); toast('Salvo.'); } }, 'Salvar'), h('button', { class: 'btn sm', onclick: () => { t.value = padrao; } }, 'Voltar ao padrão'))); };
   const modo = ((S.config || {}).gemini || {}).modo || 'auto';
-  return h('section', { class: 'panel stack', style: 'gap:14px' }, h('h2', null, '✨ Gemini: skill de títulos e prompts'),
+  return h('section', { class: 'panel stack', style: 'gap:14px' }, h('h2', null, 'Gemini: skill de títulos e prompts'),
     h('div', { class: 'row' }, h('span', { class: 'sub' }, 'Como rodar:'), [['auto', 'Automático (ligado direto)'], ['manual', 'Copiar e colar (só se o automático falhar)']].map(([k, n]) => h('button', { class: 'pill' + (modo === k ? ' on' : ''), onclick: () => { salvarDoc('config/gemini', { modo: k }); S.geminiSemChave = false; } }, n))),
     area('skill_titulos', SKILL_PADRAO, 'Skill royal-youtube-strategist', 'É a sua habilidade do Gemini. Vai em todo pedido: títulos, roteiro, recursos e thumb. Se mudar a habilidade lá, cole a nova versão aqui.'),
     area('prompt_roteiro', PROMPT_ROTEIRO_PADRAO, 'Prompt de roteiro', 'Usado no botão "Gerar o roteiro".'),
     area('prompt_recursos', PROMPT_RECURSOS_PADRAO, 'Prompt de recursos', 'Usado no botão "Buscar recursos".'));
+}
+
+/* ---------- v4: ícones, saudação, andamento, notificações ---------- */
+const ICONS = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+  flow: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h5M7 13h10M7 17h7"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>',
+  bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  up: '<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/>',
+  right: '<path d="M5 12h14M13 5.5 19.5 12 13 18.5"/>',
+  left: '<path d="M19 12H5M11 5.5 4.5 12l6.5 6.5"/>',
+  send: '<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/>',
+  logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  film: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  play: '<path d="M7 4.5v15l12-7.5z"/>',
+  flask: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+  shuffle: '<path d="M3 7h3.5c2 0 3.2 1 4.3 2.7l2.4 4.6C14.3 16 15.5 17 17.5 17H21M3 17h3.5c1.3 0 2.2-.4 3-1.2M14 8.2c.9-.8 2-1.2 3.5-1.2H21M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+  angle: '<path d="M4 20 20 4M4 20h10M4 20V10"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  dots: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  sunset: '<path d="M17 18a5 5 0 0 0-10 0M12 3v6M4.2 10.2l1.4 1.4M2 18h2M20 18h2M18.4 11.6l1.4-1.4M22 22H2M8 6l4-4 4 4"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'
+};
+function ic(nome, tam) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true');
+  if (tam) { s.style.width = tam + 'px'; s.style.height = tam + 'px'; }
+  s.innerHTML = ICONS[nome] || ''; return s;
+}
+document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
+
+/* saudação e frase do período (muda de manhã, à tarde e à noite, e todo dia) */
+const FRASES = {
+  manha: ['Cada vídeo publicado é um ativo que trabalha por você enquanto você dorme.', 'A riqueza começa no hábito de fazer o simples todos os dias.', 'Comece pelo título que pode mudar o mês.', 'Quem planta consistência colhe prosperidade.', 'O dinheiro segue a atenção. Ganhe a atenção primeiro.', 'Hoje é dia de construir o que vai render amanhã.', 'Prosperidade é decisão repetida até virar rotina.', 'Um bom gancho vale mais que mil horas de edição.', 'O dia rende para quem começa com intenção.', 'A abundância gosta de quem aparece todo dia.', 'Pense grande, publique hoje, ajuste amanhã.', 'O que você cria esta manhã pode pagar o seu ano.', 'Disciplina é o atalho mais curto para a liberdade financeira.', 'Seu próximo recorde está a um clique de distância.', 'Riqueza é feita de pequenas vitórias empilhadas.', 'Comece com clareza e termine com resultado.', 'O sucesso adora agenda cheia de propósito.', 'Uma ideia forte hoje, uma renda forte amanhã.', 'Prosperar é melhorar um pouco a cada vídeo.', 'Acorde, crie, publique, multiplique.', 'A sorte encontra quem já está trabalhando.'],
+  tarde: ['Metade do dia feita: a outra metade decide o resultado.', 'Constância transforma views em patrimônio.', 'O mercado premia quem entrega no prazo.', 'Mais um título aprovado, mais um passo rumo à liberdade.', 'Foco no que gera valor; o resto é ruído.', 'Riqueza é paciência com ação.', 'Cada roteiro bem feito é uma semente de renda.', 'A tarde é para transformar ideias em entregas.', 'Quem mede, melhora. Quem melhora, prospera.', 'O próximo vídeo pode ser o que muda o canal.', 'Trabalhe em silêncio e deixe os números falarem.', 'Prosperidade é a soma de boas decisões.', 'Entregue hoje o que o público vai querer amanhã.', 'Produtividade é fazer primeiro o que mais rende.', 'O dinheiro acompanha quem resolve o problema do público.', 'Persistência vence talento que desiste.', 'Seu esforço de agora é o seu conforto de depois.', 'Grandes canais são feitos de dias comuns bem usados.', 'Continue: o resultado está mais perto do que parece.', 'A abundância cresce onde existe método.', 'Faça o que precisa ser feito, mesmo sem vontade.'],
+  noite: ['Descanse com orgulho: o que você criou hoje já está trabalhando.', 'Amanhã a colheita começa pelo que você planejou agora.', 'Riqueza também é saber parar e recomeçar mais forte.', 'Feche o dia com um plano e acorde com uma vantagem.', 'Os vídeos de hoje são os rendimentos de amanhã.', 'Grandes resultados nascem de noites bem planejadas.', 'Gratidão pelo dia, ambição para amanhã.', 'O que você construiu hoje ninguém tira de você.', 'Prosperidade é dormir sabendo que o trabalho continua rendendo.', 'Revise, ajuste, descanse. Amanhã tem mais.', 'Cada noite planejada é um dia ganho.', 'A paz financeira se constrói um vídeo por vez.', 'Sonhe alto, mas deixe a agenda de amanhã pronta.', 'O descanso também faz parte da estratégia.', 'O sucesso de amanhã começa na lista de hoje.', 'Você está mais perto da meta do que ontem.', 'Abundância é colher o que foi plantado com constância.', 'Encerre o dia leve: o trabalho bem feito fala por você.', 'Durma com a certeza de que o canal está crescendo.', 'A noite organiza o que o dia conquistou.', 'Amanhã é mais uma chance de bater o recorde.']
+};
+function periodo() { const hr = new Date().getHours(); return hr >= 5 && hr < 12 ? 'manha' : hr >= 12 && hr < 18 ? 'tarde' : 'noite'; }
+function saudacao() { return { manha: 'Bom dia', tarde: 'Boa tarde', noite: 'Boa noite' }[periodo()]; }
+function fraseDoMomento() {
+  const p = periodo(); const d = new Date(); const dia = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+  const lista = FRASES[p]; return lista[(dia * 7 + { manha: 0, tarde: 3, noite: 5 }[p]) % lista.length];
+}
+const CORES_PESSOA = ['linear-gradient(135deg,#FF5C8A,#7A5CFF)', 'linear-gradient(135deg,#5C88FF,#3DD6C6)', 'linear-gradient(135deg,#FF8A3D,#FF5C8A)', 'linear-gradient(135deg,#3DD68C,#5C88FF)'];
+function corPessoa(nome) { let s = 0; for (const ch of String(nome || '')) s = (s + ch.charCodeAt(0)) % 997; return CORES_PESSOA[s % CORES_PESSOA.length]; }
+const avatarDe = (nome, cls) => h('span', { class: cls || 'av2', style: 'background:' + corPessoa(nome), title: nome || '' }, String(nome || '?').trim().charAt(0).toUpperCase());
+
+/* andamento de cada roteiro: 8 passos, do título enviado até o vídeo postado */
+const PASSOS = ['Título', 'Aprovação', 'Roteiro', 'Revisão', 'Voz', 'Edição', 'Agendado', 'Postado'];
+function andamento(i) {
+  const ts = tituloSt(i), et = i.etapa || 0, ap = i.aprovacao;
+  if (ts === 'pendente') return { n: 1, est: 'espera', txt: 'Livia aprova o título', quem: dono() };
+  if (ts === 'ajustes') return { n: 0, est: 'ajuste', txt: 'Ajustar o título', quem: i.criadoPor || i.pessoa };
+  if (et >= 6) return { n: 8, est: 'fim', txt: 'Postado', quem: '' };
+  if (et === 5) return { n: 6, est: 'vai', txt: 'Agendado no YouTube', quem: CH[i.canal] ? CH[i.canal].ed : '' };
+  if (et === 4) return { n: 5, est: 'vai', txt: 'Em edição', quem: CH[i.canal] ? CH[i.canal].ed : '' };
+  if (et === 3 || ap === 'aprovado') return { n: 4, est: 'vai', txt: 'Gravar a voz', quem: i.pessoa || '' };
+  if (ap === 'enviado' || et === 2) return { n: 3, est: 'espera', txt: 'Livia revisa o roteiro', quem: dono() };
+  if (ap === 'ajustes') return { n: 2, est: 'ajuste', txt: 'Ajustar o roteiro', quem: i.pessoa || i.criadoPor };
+  return { n: 2, est: 'vai', txt: (i.roteiro || '').trim().length > 200 ? 'Terminar e enviar o roteiro' : 'Escrever o roteiro', quem: i.pessoa || i.criadoPor };
+}
+const dono = () => 'Livia';
+function passosEl(i, compacto) {
+  const a = andamento(i);
+  return h('div', { class: 'steps', role: 'img', 'aria-label': `Etapa ${Math.min(a.n + 1, 8)} de 8: ${a.txt}` }, PASSOS.map((p, k) => h('div', { class: 'st' + (k < a.n ? ' done' : k === a.n ? ' now ' + a.est : '') }, h('i'), compacto ? null : h('small', null, p))));
+}
+const TAG_EST = { espera: 'Esperando', ajuste: 'Ajuste pedido', vai: 'Em andamento', fim: 'Postado' };
+function atraso(i) {
+  if (!i.dataPost) return null; const a = andamento(i); const falta = -idadeDe(i.dataPost);
+  if (a.n < 8 && falta < 0) return 'Passou do dia';
+  if (a.n <= 2 && falta <= 1) return 'Roteiro atrasado';
+  if (a.n <= 4 && falta <= 0) return 'Corre: posta hoje';
+  return null;
+}
+function cardFluxo(i) {
+  const a = andamento(i); const c = CH[i.canal] || {}; const at = atraso(i);
+  return h('div', { class: 'fcard', role: 'button', tabindex: '0', onclick: () => { S.sel = i.id; irPara('roteiro'); }, onkeydown: (e) => { if (e.key === 'Enter') { S.sel = i.id; irPara('roteiro'); } } },
+    h('span', { class: 'cbar', style: 'background:' + (c.cor || '#666') }),
+    h('div', { class: 'ft' }, h('b', null, i.titulo || 'Sem título'),
+      h('span', null, chipC(i.canal), i.dataPost ? [ic('cal', 14), fmtDia(i.dataPost)] : 'sem data', (i.pessoa || i.criadoPor) ? [avatarDe(i.pessoa || i.criadoPor), i.pessoa || i.criadoPor] : null)),
+    passosEl(i),
+    h('div', { class: 'nx' }, h('div', { class: 'row', style: 'gap:6px;justify-content:flex-end' }, at ? h('span', { class: 'tag2 ajuste' }, at) : null, h('span', { class: 'tag2 ' + a.est }, TAG_EST[a.est])), h('span', null, a.txt), a.quem && !a.txt.includes(a.quem) ? h('span', { class: 'sub', style: 'font-size:12px' }, 'com ' + a.quem) : null));
+}
+function pgAndamento() {
+  const base = S.itens.filter((i) => i.fase === 'producao' && (S.dono || S.admin || meu(i) || ['Vitória', S.nome].includes((CH[i.canal] || {}).rot)));
+  const ativos = base.filter((i) => (i.etapa || 0) < 6 && ['pendente', 'ajustes', 'aprovado'].includes(tituloSt(i)));
+  const recentes = base.filter((i) => (i.etapa || 0) >= 6 && i.dataPost && idadeDe(i.dataPost) <= 3);
+  const ord = (a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9');
+  const minha = (i) => { const a = andamento(i); return S.dono ? a.quem === dono() : (a.est === 'ajuste' || a.txt.startsWith('Escrever') || a.txt.startsWith('Terminar')) && meu(i); };
+  const agora = ativos.filter(minha).sort(ord), resto = ativos.filter((i) => !minha(i)).sort(ord);
+  const f = S.flFiltro || 'Todos';
+  const filt = (l) => l.filter((i) => f === 'Todos' || i.canal === f);
+  const cont = (fn) => ativos.filter(fn).length;
+  return [
+    cabecalho('Cada roteiro, do título enviado até o vídeo no ar', 'Roteiros', h('div', { class: 'row' }, ['Todos', ...CANAIS.map((c) => c.id)].map((x) => h('button', { class: 'pill' + (f === x ? ' on' : ''), onclick: () => { S.flFiltro = x; render(); } }, x)))),
+    h('div', { class: 'kpis' },
+      h('div', { class: 'kpi' }, h('b', null, cont((i) => andamento(i).quem === dono() && andamento(i).est === 'espera')), h('span', null, 'Esperando a Livia')),
+      h('div', { class: 'kpi' }, h('b', null, cont((i) => andamento(i).n === 2)), h('span', null, 'Roteiros sendo escritos')),
+      h('div', { class: 'kpi' }, h('b', null, cont((i) => andamento(i).n >= 4 && andamento(i).n < 8)), h('span', null, 'Na voz, edição ou agendados')),
+      h('div', { class: 'kpi' }, h('b', null, cont((i) => andamento(i).est === 'ajuste')), h('span', null, 'Com ajuste pedido'))),
+    filt(agora).length ? h('section', { class: 'stack', style: 'gap:10px' }, h('span', { class: 'passo' }, S.dono ? 'PRECISA DE VOCÊ' : 'SUA VEZ'), h('div', { class: 'flow' }, filt(agora).map(cardFluxo))) : null,
+    h('section', { class: 'stack', style: 'gap:10px' }, h('span', { class: 'passo' }, 'EM ANDAMENTO'), filt(resto).length ? h('div', { class: 'flow' }, filt(resto).map(cardFluxo)) : h('div', { class: 'panel empty' }, 'Nenhum roteiro em andamento. Crie um título no Início.')),
+    filt(recentes).length ? h('section', { class: 'stack', style: 'gap:10px' }, h('span', { class: 'passo' }, 'NO AR NOS ÚLTIMOS 3 DIAS'), h('div', { class: 'flow' }, filt(recentes).sort((a, b) => ord(b, a)).map(cardFluxo))) : null
+  ];
+}
+
+/* histórico de cada roteiro (alimenta a linha do tempo e as notificações) */
+function eventosDe(campos, it) {
+  const ev = [];
+  if ('tituloStatus' in campos && campos.tituloStatus !== (it || {}).tituloStatus) ev.push({ pendente: 'titulo_enviado', aprovado: 'titulo_aprovado', ajustes: 'titulo_ajuste', recusado: 'titulo_recusado' }[campos.tituloStatus]);
+  if ('aprovacao' in campos && campos.aprovacao !== (it || {}).aprovacao) ev.push({ enviado: 'roteiro_enviado', aprovado: 'roteiro_aprovado', ajustes: 'roteiro_ajuste' }[campos.aprovacao]);
+  if ('etapa' in campos && (campos.etapa || 0) >= 3 && campos.etapa !== (it || {}).etapa) ev.push('etapa_' + campos.etapa);
+  return ev.filter(Boolean).map((e) => ({ e, em: Date.now(), por: eu(), nota: campos.tituloNota || '' }));
+}
+const EV_TXT = { titulo_enviado: 'enviou o título para aprovar', titulo_aprovado: 'aprovou o título', titulo_ajuste: 'pediu ajuste no título', titulo_recusado: 'recusou o título', roteiro_enviado: 'enviou o roteiro para revisão', roteiro_aprovado: 'aprovou o roteiro', roteiro_ajuste: 'pediu ajustes no roteiro', etapa_3: 'passou para a voz', etapa_4: 'passou para a edição', etapa_5: 'agendou o vídeo', etapa_6: 'marcou como postado' };
+function quando(ms) { const m = Math.round((Date.now() - ms) / 60000); if (m < 1) return 'agora'; if (m < 60) return `há ${m} min`; const hh = Math.round(m / 60); if (hh < 24) return `há ${hh} h`; const d = Math.round(hh / 24); return d === 1 ? 'ontem' : `há ${d} dias`; }
+function linhaDoTempo(i) {
+  const hs = [...(i.hist || [])].reverse(); if (!hs.length) return null;
+  return h('details', { class: 'panel', open: true }, h('summary', { style: 'cursor:pointer;font-weight:700' }, 'Linha do tempo'),
+    h('div', { class: 'hist', style: 'margin-top:12px' }, hs.slice(0, 12).map((x) => h('div', null, h('b', null, x.por), ' ', EV_TXT[x.e] || x.e, x.nota ? ': ' + x.nota : '', h('small', null, quando(x.em))))));
+}
+
+/* notificações: o que é para mim (ação) + o que aconteceu nos meus roteiros */
+function notificacoes() {
+  const vistos = +(lsGet('central-vistas') || 0);
+  const acoes = avisos().map((a) => ({ i: a.i, tipo: a.tipo === 'ajuste' ? 'aj' : 'es', txt: a.txt, em: (a.i.hist || []).slice(-1).map((x) => x.em)[0] || a.i.atualizado || 0 }));
+  const meusIt = S.itens.filter((i) => i.fase !== 'substituida' && (S.dono || meu(i)));
+  const evs = meusIt.flatMap((i) => (i.hist || []).filter((x) => x.por !== eu() && Date.now() - x.em < 14 * 864e5).map((x) => ({ i, tipo: /aprovado|etapa/.test(x.e) ? 'ok' : /ajuste|recusado/.test(x.e) ? 'aj' : 'es', txt: `${x.por} ${EV_TXT[x.e] || x.e}`, em: x.em, novo: x.em > vistos })))
+    .sort((a, b) => b.em - a.em).slice(0, 25);
+  return { acoes, evs, novos: evs.filter((x) => x.novo).length + acoes.length };
+}
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sem storage */ } }
+function marcarSino() {
+  const b = document.getElementById('sino'); if (!b || !S.carregado) return;
+  const n = notificacoes().novos; let d = b.querySelector('.dotn');
+  if (!n) { if (d) d.remove(); return; } if (!d) { d = h('span', { class: 'dotn' }); b.append(d); } d.textContent = n > 9 ? '9+' : n;
+}
+function abrirNotificacoes() {
+  const velho = document.getElementById('pop'); if (velho) { velho.remove(); return; }
+  const { acoes, evs } = notificacoes();
+  const item = (x) => h('div', { class: 'nt ' + x.tipo + (x.novo ? ' novo' : ''), onclick: () => { pop.remove(); S.sel = x.i.id; irPara('roteiro'); } },
+    h('span', { class: 'ic' }, ic(x.tipo === 'ok' ? 'check' : x.tipo === 'aj' ? 'edit' : 'clock', 16)),
+    h('span', { class: 'tx' }, h('b', null, x.txt), h('span', null, (x.i.titulo || '').slice(0, 90)), h('small', null, [x.i.canal, x.em ? quando(x.em) : ''].filter(Boolean).join(' · '))));
+  const pop = h('div', { class: 'pop', id: 'pop', role: 'dialog', 'aria-label': 'Notificações' },
+    h('div', { class: 'row', style: 'justify-content:space-between;padding:4px 6px 4px 10px' }, h('h3', { style: 'padding:0' }, 'Notificações'),
+      'Notification' in window && Notification.permission === 'default' ? h('button', { class: 'btn sm', onclick: async () => { await Notification.requestPermission(); pop.remove(); abrirNotificacoes(); } }, ic('monitor', 15), 'Avisar no computador') : null),
+    acoes.length ? [h('div', { class: 'passo', style: 'padding:8px 10px 2px' }, 'PARA FAZER'), acoes.map(item)] : null,
+    h('div', { class: 'passo', style: 'padding:12px 10px 2px' }, 'RECENTES'), evs.length ? evs.map(item) : h('div', { class: 'empty', style: 'padding:10px' }, 'Nada novo por aqui.'));
+  document.body.append(pop); lsSet('central-vistas', String(Date.now())); setTimeout(marcarSino, 50);
+  setTimeout(() => document.addEventListener('click', function fora(e) { if (!pop.contains(e.target) && !e.target.closest('#sino')) { pop.remove(); document.removeEventListener('click', fora); } }), 0);
+}
+function avisarComputador(txt) { try { if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification('Central de Roteiros', { body: txt }); } catch (e) { /* sem notificação */ } }
+
+/* barra lateral: roteiros em andamento */
+function marcarRecentes() {
+  const el = document.getElementById('recentes'); if (!el || !S.carregado) return;
+  const l = S.itens.filter((i) => i.fase === 'producao' && (i.etapa || 0) < 6 && ['pendente', 'ajustes', 'aprovado'].includes(tituloSt(i)) && (S.dono || S.admin || meu(i))).sort((a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9')).slice(0, 7);
+  el.replaceChildren(...l.map((i) => { const c = CH[i.canal] || {}; const a = andamento(i);
+    return h('div', { class: 'rec', onclick: () => { S.sel = i.id; irPara('roteiro'); } }, h('span', { class: 'sq', style: `background:linear-gradient(135deg,${c.cor || '#555'},${c.cor || '#555'}88)` }, i.canal),
+      h('span', { class: 'tx' }, h('b', null, i.titulo), h('span', null, (i.dataPost ? fmtDia(i.dataPost) + ' · ' : '') + PASSOS[Math.min(a.n, 7)]))); }));
+  if (!l.length) el.append(h('div', { class: 'sub', style: 'padding:4px 10px;font-weight:500' }, 'Nada em andamento.'));
 }
 
 /* ---------- navegação ---------- */
@@ -1779,7 +2049,7 @@ function paginaPermitida(p) {
   return !({ metricas: !pode('metricas'), mensal: !pode('metricas'), temas: !pode('estrategia'), relatorio: !(pode('estrategia') || pode('relatorio')), comentarios: !pode('comentarios'), ideias: !(S.dono || S.admin || pode('estrategia')), config: !(S.dono || S.admin), equipe: !S.admin })[p];
 }
 function irPara(p) { if (GRUPOS[p] && !PAGES.includes(p)) p = (S.ultimaSub || {})[p] || GRUPOS[p].map(([k]) => k).find(paginaPermitida); S.page = PAGES.includes(p) && paginaPermitida(p) ? p : 'criar'; S.ultimaSub = { ...(S.ultimaSub || {}), [grupoDe(S.page)]: S.page }; if (location.hash !== '#' + S.page) history.replaceState(null, '', '#' + S.page); render(); window.scrollTo(0, 0); }
-document.getElementById('nav').addEventListener('click', (e) => { const a = e.target.closest('a[data-g]'); if (a) irPara(a.dataset.g); });
+document.getElementById('nav').addEventListener('click', (e) => { const a = e.target.closest('a[data-g]'); if (a) { if (a.dataset.g === 'roteiro') S.sel = null; irPara(a.dataset.g); } });
 window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if ((PAGES.includes(p) || GRUPOS[p]) && p !== S.page) irPara(p); });
 
 function filtros(onPick, lista) {
@@ -1865,21 +2135,6 @@ function painelEstrategia(mesFixo) {
   }));
 }
 /* alerta das 48h: vídeo de 1 a 5 dias com CTR abaixo de 8,5% → trocar título e thumb agora */
-function painelAlertas() {
-  const lst = S.itens.filter((i) => i.fase === 'producao' && i.metricas && i.metricas.ctr != null && i.metricas.ctr < 8.5 && idadeDe(i.dataPost) >= 1 && idadeDe(i.dataPost) <= 5 && !i.alertaVisto);
-  if (!lst.length) return null;
-  return h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px;border-left:4px solid #E03131' },
-    h('h2', null, 'Alerta: clique baixo nas primeiras horas'),
-    h('span', { class: 'sub', style: 'font-weight:400' }, 'CTR abaixo de 8,5% até 5 dias depois de postar. Trocar título e thumb agora costuma salvar o vídeo (o conteúdo fica igual).' + (dicaTrocas('Todos') ? ' ' + dicaTrocas('Todos') : '')),
-    lst.map((i) => {
-      const t = radar(i.canal).find((t) => normT(t.nome) === normT(i.subnicho || '')) || { nome: i.subnicho || 'Sem tema', st: 'Em teste', list: [i], validados: [] };
-      const box = h('div');
-      return h('div', { style: 'border-top:1px solid var(--line);padding-top:8px' }, h('div', { class: 'row', style: 'flex-wrap:nowrap;gap:10px' }, chipC(i.canal),
-        h('span', { style: 'flex:1;font-size:13px' }, h('b', null, i.titulo || 'Sem título'), h('span', { style: 'color:var(--mute)' }, ` · ${fmtDia(i.dataPost)} · CTR ${pctTxt(i.metricas.ctr)} · ${fmtK(vw(i))} views`)),
-        h('button', { class: 'btn sm dark', onclick: () => abrirSlot(i.canal, i.dataPost, { tipo: 'Funciona', tema: t, ref: i, alerta: true }) }, 'Gerar título e thumb novos'),
-        h('button', { class: 'btn sm', onclick: () => box.replaceChildren(formTroca(i, () => box.replaceChildren())) }, 'Já troquei')), box);
-    }));
-}
 function pgAgenda() {
   const d0 = new Date(); d0.setDate(1); d0.setMonth(d0.getMonth() + (S.mesAg || 0));
   const mes = iso(d0).slice(0, 7); const mapa = planoCompleto();
@@ -1917,7 +2172,7 @@ function notaVideo(it) {
   const c = classeVideo(it); const m = it.metricas;
   if (!pode('metricas')) return c ? h('span', { class: 'nota', style: 'color:' + cl(NOTA[c][1]) }, h('b', null, NOTA[c][0])) : null;
   const extra = [fmtK(vw(it)) + ' views', m.ctr != null ? 'CTR ' + pctTxt(m.ctr) : null, m.ret != null ? pctTxt(m.ret) + ' assistido' : null].filter(Boolean).join(' · ');
-  const inc = it.incidente ? h('span', { style: 'display:block;color:var(--mute)' }, '⚠ ' + it.incidente) : null;
+  const inc = it.incidente ? h('span', { style: 'display:block;color:var(--mute)' }, 'Atenção: ' + it.incidente) : null;
   if (!c) return h('span', { class: 'nota', style: 'color:var(--mute)' }, h('b', null, 'Aguardando 24h'), ' · ' + extra, inc);
   const prev = !it.classeManual && ehPrevia(it) && vw(it) < faixa(it.canal).bom && projecaoVideo(it) ? ` (prévia: rumo a ~${fmtK(projecaoVideo(it))})` : '';
   return h('span', { class: 'nota', style: 'color:' + cl(NOTA[c][1]) }, h('b', null, NOTA[c][0] + (it.classeManual ? ' (marcado pela Livia)' : '') + prev), ' · ' + extra, inc);
@@ -1984,74 +2239,7 @@ function comentariosRecentes(canal) {
   S.itens.filter((i) => (!canal || i.canal === canal) && Array.isArray(i.comentarios) && idadeDe(i.dataPost) <= 21).forEach((i) => i.comentarios.forEach((c) => out.push({ ...c, it: i })));
   return out.sort((a, b) => (b.l + 2 * (b.r || 0)) - (a.l + 2 * (a.r || 0)));
 }
-async function ideiasDosComentarios(canal, btn) {
-  const cs = comentariosRecentes(canal).slice(0, 120); if (!cs.length) return toast('Ainda não há comentários deste canal.');
-  if (btn) { btn.disabled = true; btn.textContent = 'Lendo comentários…'; }
-  try {
-    const top = S.itens.filter((i) => i.canal === canal && vw(i)).sort((a, b) => vw(b) - vw(a)).slice(0, 8).map(resumoVideo);
-    const error = null; const data = await iaPedir({ modo: 'comentarios', quantidade: 8, canal: CH[canal].nome, tema: '', topCanal: top, analise: analiseCanal(canal), comentarios: cs.map((c) => ({ video: c.it.titulo, likes: c.l, texto: c.t })) });
-    if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) { /* mantém */ } throw new Error(m); }
-    let n = 0;
-    for (const s of (data.ideias || [])) {
-      if (S.itens.some((i) => i.fase === 'ideia' && normT(i.titulo || '') === normT(s.titulo))) continue;
-      await criar({ fase: 'ideia', canal, tipo: tipoItem(/remodel/i.test(s.tipo) ? 'Funciona' : 'Teste'), subnicho: s.tema || '', titulo: s.titulo, angulo: s.angulo || '', thumb: [s.thumb, s.cena].filter(Boolean).join(' — '), gancho: s.gancho || '', pessoa: CH[canal].rot, origemIA: data.provedor || '', origemPublico: { tipo: s.tipo || '', de: s.origem || '' } }); n++;
-    }
-    salvarDoc('ia/comentarios_' + canal, { em: Date.now(), n });
-    toast(n ? `${n} ideias novas do público no banco de ideias.` : 'Nenhuma ideia nova.');
-  } catch (e) { toast(e.message); }
-  if (btn) { btn.disabled = false; btn.textContent = 'Gerar ideias com a IA'; }
-}
-function painelPublico() {
-  if (!pode('comentarios')) return null;
-  const canal = S.filtroPub || 'TDS';
-  const cs = comentariosRecentes(canal);
-  const perguntas = cs.filter((c) => /\?/.test(c.t)).slice(0, 6);
-  const pedidos = cs.filter((c) => !/\?/.test(c.t) && /(please|pls|make a video|do a video|talk about|cover|what about|next video|part 2)/i.test(c.t)).slice(0, 4);
-  const virar = (c, tipo) => criar({ fase: 'ideia', canal, tipo: tipoItem('Teste'), subnicho: c.it.subnicho || '', titulo: '', angulo: `${tipo} do público: "${c.t.slice(0, 220)}" (${c.l} curtidas, no vídeo "${c.it.titulo}")`, pessoa: CH[canal].rot, origemPublico: { tipo, de: c.t.slice(0, 300) } }).then(() => toast('Foi para o banco de ideias.'));
-  const linha = (c, tipo) => h('div', { class: 'com' }, h('span', { class: 'sub', style: 'flex:none' }, '♥ ' + fmtN(c.l)), h('span', { style: 'flex:1' }, c.t), h('button', { class: 'btn sm', onclick: () => virar(c, tipo) }, 'Virar ideia'));
-  const ult = ((S.iaDocs || {})['comentarios_' + canal] || {}).em;
-  return h('details', { class: 'panel fold' }, h('summary', null, h('h2', null, 'O que o público pede'), h('span', { class: 'sub' }, cs.length ? `${cs.length} comentários dos vídeos das últimas 3 semanas` : 'sem comentários ainda')),
-    h('div', { class: 'row', style: 'justify-content:space-between' }, filtrosLocal(['TDS', 'TCW'], canal, (v) => { S.filtroPub = v; refresh(); }),
-      cs.length ? h('button', { class: 'btn sm dark', onclick: (e) => ideiasDosComentarios(canal, e.target) }, 'Gerar ideias com a IA') : null),
-    !cs.length ? h('span', { class: 'sub' }, 'Os comentários chegam pela sincronização com o YouTube (Métricas › Métricas automáticas do YouTube).') : null,
-    ult ? h('span', { class: 'sub' }, 'Última leitura da IA: ' + new Date(ult).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '. As ideias ficam no banco de ideias, marcadas como "do público".') : null,
-    perguntas.length ? h('div', { class: 'stack' }, h('b', { style: 'font-size:13px' }, 'Dúvidas fortes (boas para vídeo-resposta)'), perguntas.map((c) => linha(c, 'Dúvida'))) : null,
-    pedidos.length ? h('div', { class: 'stack' }, h('b', { style: 'font-size:13px' }, 'Pedidos'), pedidos.map((c) => linha(c, 'Pedido'))) : null);
-}
 /* ---------- faceless parecidos com os nossos, explodindo agora ---------- */
-function facelessEmAlta() {
-  const vs = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal)) && v.tipo_canal !== 'authority');
-  const por = {};
-  vs.forEach((v) => { (por[v.canal] = por[v.canal] || []).push(v); });
-  return Object.entries(por).map(([canal, l]) => ({ canal, l: l.sort((a, b) => (b.vph || 0) - (a.vph || 0)), max: Math.max(...l.map((v) => v.vph || 0)), soma: l.reduce((s, v) => s + (v.views || 0), 0) }))
-    .sort((a, b) => b.max - a.max).slice(0, 8);
-}
-async function testeParecido(canal, v, btn, janela, silencioso) {
-  const old = btn.textContent; btn.disabled = true; btn.textContent = 'Criando…';
-  try {
-    const r = radar(canal); const bons = r.filter((t) => (t.validados || []).length).map((t) => t.nome).slice(0, 8).join(', ');
-    const instrucao = `Crie 3 ideias de TESTE inspiradas neste vídeo que está explodindo agora num canal faceless parecido com o nosso: [${v.canal}] "${v.titulo}" (${fmtK(v.views)} views, ${fmtN(Math.round(v.vph || 0))} views/h). NÃO copie o título nem a premissa: entenda o gatilho que fez ele explodir e traga para o NOSSO universo, misturando com o que valida no canal (${bons || 'sem histórico'}).${canal === 'TCW' ? ' No TCW, pelo menos 1 das 3 vem do PASSADO dela (antes do Harry ou segredo do casamento).' : ''} Muita polêmica, premissa chocante, consequência pesada. No "porque", diga qual gatilho do vídeo original você aproveitou e com qual tema nosso misturou.`;
-    const res = await gerarIA({ canal, modo: 'teste', tipo: 'Teste', instrucao });
-    let n = 0;
-    for (const s of (res.ideias || []).slice(0, 3)) {
-      if (S.itens.some((i) => normT(i.titulo || '') === normT(s.titulo))) continue;
-      await criar({ fase: 'ideia', canal, tipo: 'Teste', subnicho: s.tecnica || s.tema || '', titulo: s.titulo, angulo: s.angulo || '', justificativa: s.porque || '', fontes: [{ canal: v.canal, titulo: v.titulo, views: v.views, dia: v.publicado ? fmtDia(String(v.publicado).slice(0, 10)) : '' }], thumb: [s.thumb, s.cena].filter(Boolean).join(' — '), gancho: s.gancho || '', pessoa: CH[canal].rot, origemIA: res.provedor || '', bancoTeste: true, passado: /^passado|casamento/i.test(s.tecnica || ''), ...(janela ? { janela } : {}) }); n++;
-    }
-    if (!silencioso) toast(n ? `${n} testes no banco do ${canal}, inspirados no ${v.canal}.` : 'A IA não trouxe ideias novas.');
-  } catch (e) { if (silencioso) throw e; toast(e.message); }
-  btn.disabled = false; btn.textContent = old;
-}
-function painelFaceless() {
-  if (!pode('estrategia')) return null;
-  const lst = facelessEmAlta();
-  return h('details', { class: 'panel fold' }, h('summary', null, h('h2', null, 'Faceless explodindo agora'), h('span', { class: 'sub' }, 'canais parecidos com os nossos, ordenados pelo vídeo que mais cresce (views por hora), últimos 7 dias')),
-    !lst.length ? h('span', { class: 'sub' }, 'Sem dados do garimpo agora.') : lst.map((c) => h('div', { class: 'com', style: 'flex-direction:column;gap:6px' },
-      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, c.canal), h('span', { class: 'sub' }, `${c.l.length} vídeo(s) · ${fmtK(c.soma)} views · pico ${fmtN(Math.round(c.max))}/h`)),
-      c.l.slice(0, 2).map((v) => h('div', { class: 'row', style: 'flex-wrap:nowrap;gap:8px' },
-        h('span', { style: 'flex:1;font-size:13px' }, v.url ? h('a', { href: v.url, target: '_blank', rel: 'noopener', style: 'color:inherit' }, v.titulo) : v.titulo, h('span', { class: 'sub' }, ` · ${fmtK(v.views)} · ${fmtN(Math.round(v.vph || 0))}/h`)),
-        ['TDS', 'TCW'].map((cn) => h('button', { class: 'btn sm', title: 'Criar 3 testes parecidos, trazidos para o universo do ' + cn, onclick: (e) => testeParecido(cn, v, e.currentTarget) }, 'Teste parecido ' + cn)))))),
-    h('span', { class: 'sub' }, 'O garimpo do Editorial decide quais canais entram aqui. Canais que ainda não aparecem (Star Spotlight, por exemplo) precisam ser adicionados ao garimpo.'));
-}
 /* ---------- garimpo de comentários: nossos, concorrentes faceless e autoridades ---------- */
 const STOPSET = new Set('nobody everybody anybody somebody mentions mention asking asked actually literally totally another first last next soon this that with have from they their them there what when where which will would could should about been were your just like dont doesnt didnt cant wont isnt arent really very much more than then into over also only even because while after before being does said says know think people thing things make made going want need right good well time years year still never always every here other these those some such sure yeah thank thanks video videos channel watch watching news story today please everyone someone something nothing anything need lady harry meghan markle markles prince princess royal royals family king queen charles william kate catherine duke duchess sussex sussexes archie lilibet palace britain british couple woman wife husband article love hate believe true truth whole look looks seen saying talk talking happen happened happening person point world life back come came gonna wanna'.split(' '));
 async function carregarComentarios() {
@@ -2110,7 +2298,7 @@ function painelGarimpo() {
   const cs = todosComentarios();
   const ouro = aba === 'ouro' ? ouroDosComentarios() : [];
   const lista = (orig) => cs.filter((c) => !orig || c.origem === orig).sort((a, b) => (b.l || 0) - (a.l || 0)).slice(0, 12);
-  const linha = (c) => h('div', { class: 'com' }, h('span', { class: 'sub', style: 'flex:none;width:64px' }, '♥ ' + fmtN(c.l || 0)), h('span', { style: 'flex:1' }, c.t, h('span', { class: 'sub', style: 'display:block' }, `${c.canal} · ${String(c.titulo || '').slice(0, 80)}`)));
+  const linha = (c) => h('div', { class: 'com' }, h('span', { class: 'sub', style: 'flex:none;width:64px' }, fmtN(c.l || 0) + ' curtidas'), h('span', { style: 'flex:1' }, c.t, h('span', { class: 'sub', style: 'display:block' }, `${c.canal} · ${String(c.titulo || '').slice(0, 80)}`)));
   const abas = [['ouro', 'Ouro: ninguém fez ainda'], ['duvidas', 'Dúvidas fortes'], ['faceless', 'Concorrentes faceless'], ['autoridade', 'Autoridades'], ['nosso', 'Nossos vídeos']];
   const qtd = { faceless: (S.comNicho || []).filter((v) => v.origem === 'faceless').length, autoridade: (S.comNicho || []).filter((v) => v.origem === 'autoridade').length };
   return h('details', { class: 'panel fold' }, h('summary', null, h('h2', null, 'Garimpo de comentários'), h('span', { class: 'sub' }, cs.length ? `${fmtN(cs.length)} comentários de ${qtd.faceless} vídeos faceless, ${qtd.autoridade} de autoridades e dos nossos` : 'ainda sem comentários coletados')),
@@ -2120,13 +2308,12 @@ function painelGarimpo() {
     aba === 'ouro' && cs.length ? [h('span', { class: 'sub', style: 'font-weight:400' }, 'Assuntos que o público repete em vários vídeos (pesando as curtidas) e que nenhum título do nicho nem nosso usou. É aqui que mora o tema que os concorrentes ainda não perceberam.'),
       !ouro.length ? h('span', { class: 'sub' }, 'Nada fora do radar por enquanto.') : ouro.map((a) => h('div', { class: 'opt' },
         h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', { style: 'font-size:15px' }, '"' + a.t + '"'), h('span', { class: 'sub' }, `${a.n} comentários · ${a.vids.size} vídeos · ${[...a.origens].join(', ')}`)),
-        a.ex.slice(0, 2).map((c) => h('span', { style: 'font-size:13px' }, `♥ ${fmtN(c.l || 0)} — ${c.t.slice(0, 220)}`, h('span', { class: 'sub', style: 'display:block' }, `${c.canal} · ${String(c.titulo || '').slice(0, 70)}`))),
+        a.ex.slice(0, 2).map((c) => h('span', { style: 'font-size:13px' }, `${fmtN(c.l || 0)} curtidas — ${c.t.slice(0, 220)}`, h('span', { class: 'sub', style: 'display:block' }, `${c.canal} · ${String(c.titulo || '').slice(0, 70)}`))),
         h('div', { class: 'row', style: 'gap:6px' }, ['TDS', 'TCW'].map((cn) => h('button', { class: 'btn sm', onclick: (e) => ouroParaIdeias(cn, a, e.currentTarget) }, 'Virar 3 ideias ' + cn)))))] : null,
     aba === 'duvidas' ? cs.filter((c) => /\?/.test(c.t)).sort((a, b) => (b.l || 0) - (a.l || 0)).slice(0, 12).map(linha) : null,
     ['faceless', 'autoridade', 'nosso'].includes(aba) ? lista(aba).map(linha) : null);
 }
 
-const filtrosLocal = (lista, atual, on) => h('div', { class: 'row', style: 'gap:6px' }, lista.map((x) => h('button', { class: 'btn sm' + (x === atual ? ' dark' : ''), onclick: () => on(x) }, x)));
 /* ---------- equipe e permissões (só a admin) ---------- */
 async function pgEquipeCarregar() { const { data, error } = await sb.rpc('kgd_roteiros_equipe'); S.equipe = error ? { erro: error.message } : data || []; refresh(); }
 function pgEquipe() {
@@ -2144,67 +2331,6 @@ function pgEquipe() {
 
 /* ---------- Hoje: só o que pede ação ---------- */
 function aberto(el) { if (el && el.tagName === 'DETAILS') el.open = true; return el; }
-const rotDia = (d) => d === hoje() ? 'Hoje' : d === addDias(hoje(), 1) ? 'Amanhã' : fmtDia(d);
-function tituloSlot(s) { return s.ideia ? s.ideia.titulo : s.ref ? s.ref.titulo : s.tema ? s.tema.nome + (s.temaB ? ' + ' + s.temaB : '') : s.evento ? s.evento.nome : 'Teste do dia'; }
-function linhaHoje(meta, titulo, status, cls, onclick) {
-  return h('div', { class: 'hlin', style: 'flex-direction:column;align-items:stretch;gap:4px' + (onclick ? ';cursor:pointer' : ''), onclick },
-    h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, meta, status ? h('b', { class: cls, style: 'font-size:12px;margin-left:auto;white-space:nowrap' }, status) : null),
-    h('span', { style: 'font-size:14px;line-height:1.35' }, titulo));
-}
-function pgHoje() {
-  const hj = hoje(), am = addDias(hj, 1); const mapa = planoCompleto();
-  const prod = S.itens.filter((i) => i.fase === 'producao' || i.fase === 'validada');
-  const card = (titulo, sub, corpo, acao) => h('section', { class: 'panel hcard' }, h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, titulo), acao || null), sub ? h('span', { class: 'sub', style: 'font-weight:400' }, sub) : null, corpo);
-  // 1. posta hoje e amanhã
-  const post = [];
-  [hj, am].forEach((d) => CANAIS.forEach((c) => {
-    const its = prod.filter((i) => i.canal === c.id && i.dataPost === d);
-    if (its.length) its.forEach((i) => { const e = i.etapa || 0; post.push(linhaHoje([h('span', { class: 'sub' }, rotDia(d)), chipC(c.id)], i.titulo || 'Sem título', e >= 6 ? 'Postado' : e === 5 ? 'Pronto' : ETAPAS[e], e >= 5 ? 'ok' : 'at', () => abrir(i.id))); });
-    else if (!c.novo && mapa[c.id + '|' + d]) { const s = mapa[c.id + '|' + d]; post.push(linhaHoje([h('span', { class: 'sub' }, rotDia(d)), chipC(c.id), chipSlot(s.tipo)], tituloSlot(s), 'Não começou', 'ru', () => abrirSlot(c.id, d, s))); }
-  }));
-  // 2. teste do dia (próximo dia de teste com as 3 ideias)
-  const testes = [];
-  ['TDS', 'TCW'].forEach((cn) => {
-    const k = Object.keys(mapa).filter((k) => k.startsWith(cn + '|') && (mapa[k].opcoes || []).length && k.split('|')[1] >= hj).sort()[0];
-    if (!k) return; const s = mapa[k]; const d = k.split('|')[1];
-    testes.push(h('div', { class: 'hlin', style: 'flex-direction:column;align-items:stretch;gap:6px' }, h('div', { class: 'row', style: 'gap:8px' }, chipC(cn), h('b', null, rotDia(d)), h('button', { class: 'btn sm dark', style: 'margin-left:auto', onclick: () => abrirSlot(cn, d, s) }, 'Escolher 1 de 3')),
-      s.opcoes.map((i) => h('span', { style: 'font-size:13px' }, '• ' + i.titulo))));
-  });
-  // 3. aprovação
-  const revisao = prod.filter((i) => (i.etapa || 0) === 2);
-  const ideiasNovas = S.itens.filter((i) => i.fase === 'ideia' && !i.bancoTeste).length;
-  // 4. minha fila (equipe)
-  const minha = prod.filter((i) => (i.etapa || 0) < 5 && (i.pessoa === S.nome || (CH[i.canal] && (CH[i.canal].ed === S.nome || CH[i.canal].rot === S.nome)))).sort((a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9')).slice(0, 8);
-  // 5. meta da semana
-  const seg = segunda(0); const verRev = pode('receita');
-  const meta = pode('relatorio') ? CANAIS.filter((c) => !c.novo).map((c) => { const a = numerosSemana(c.id, seg); const mv = +(((S.config || {})[c.id]) || {}).metaViewsSemana || 0; const mr = verRev ? +((((S.fin || {})['meta:' + c.id] || {}).extra || {}).rev || 0) : 0; const r = (v) => a.passados < 7 ? v / a.passados * 7 : v;
-    return h('div', { class: 'hlin' }, chipC(c.id), h('span', { style: 'flex:1' }, fmtN(a.views) + ' views' + (verRev && a.rev != null ? ' · ' + brl(a.rev) : '')), mv ? h('b', { class: r(a.views) >= mv ? 'ok' : 'ru', style: 'font-size:12px' }, Math.round(r(a.views) / mv * 100) + '% da meta') : h('span', { class: 'sub' }, 'sem meta'), mr && a.rev != null ? h('b', { class: r(a.rev) >= mr ? 'ok' : 'ru', style: 'font-size:12px' }, ' · faturamento ' + Math.round(r(a.rev) / mr * 100) + '%') : null); }) : null;
-  const leit = leituraSemana().slice(0, 4);
-  const alerta = pode('metricas') ? painelAlertas() : null;
-  const jan = pode('estrategia') ? janela24h() : []; if (jan.length) autoJanela();
-  const conf = painelConflitos(true);
-  return [
-    cabecalho(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }), 'Hoje'),
-    alerta,
-    h('div', { class: 'hoje' },
-      card('Posta hoje e amanhã', 'O que está agendado e o que ainda não começou.', post.length ? post : h('span', { class: 'sub' }, 'Nada agendado para hoje e amanhã.'), h('button', { class: 'btn sm', onclick: () => irPara('semana') }, 'Ver semana')),
-      testes.length ? card('Teste do dia', 'Escolha 1 das 3 ideias: 2 mesclas novas e 1 do que já funcionou.', testes, h('button', { class: 'btn sm', onclick: () => irPara('testes') }, 'Ver todos')) : null,
-      S.dono ? card('Espera a sua aprovação', null, [revisao.length ? revisao.slice(0, 5).map((i) => linhaHoje([chipC(i.canal), h('span', { class: 'sub' }, i.pessoa || '')], i.titulo || 'Sem título', i.dataPost ? rotDia(i.dataPost) : '', 'at', () => abrir(i.id))) : h('span', { class: 'sub' }, 'Nenhum roteiro em revisão.'), h('span', { class: 'sub' }, `${ideiasNovas} ideias no banco esperando avaliação.`)], h('button', { class: 'btn sm', onclick: () => irPara('roteiro') }, 'Abrir')) : null,
-      !S.admin ? card('Minha fila', 'O que está com você, pela data de postagem.', minha.length ? minha.map((i) => linhaHoje([h('span', { class: 'sub' }, i.dataPost ? rotDia(i.dataPost) : '—'), chipC(i.canal)], i.titulo || 'Sem título', ETAPAS[i.etapa || 0], 'at', () => abrir(i.id))) : h('span', { class: 'sub' }, 'Nada pendente com você.')) : null,
-      jan.length ? card('Janela de 24h', 'Faceless que disparou agora. O título de fusão sai na nossa forma que mais valida.', painelJanela(true), h('button', { class: 'btn sm', onclick: () => irPara('titulos') }, 'Títulos')) : null,
-      conf ? card('Parecidos demais', 'Um vídeo pode roubar o clique do outro.', conf, h('button', { class: 'btn sm', onclick: () => irPara('titulos') }, 'Ver')) : null,
-      meta ? card('Meta da semana', 'No ritmo dos dias que já passaram.', meta, h('button', { class: 'btn sm', onclick: () => irPara('relatorio') }, 'Relatório')) : null,
-      leit.length ? card('O que mudou nos temas', null, leit.map(([cn, cor, txt]) => h('div', { class: 'hlin' }, chipC(cn), h('span', { style: 'font-size:13px;color:' + cl(cor) }, txt))), h('button', { class: 'btn sm', onclick: () => irPara('temas') }, 'Radar')) : null)
-  ];
-}
-function pgTestes() {
-  const mapa = planoCompleto();
-  const ks = Object.keys(mapa).filter((k) => (mapa[k].opcoes || []).length && k.split('|')[1] >= hoje() && k.split('|')[1] <= addDias(hoje(), 14)).sort((a, b) => a.split('|')[1].localeCompare(b.split('|')[1]));
-  return [cabecalho('Cada dia de teste traz 3 ideias: 2 mesclas novas e 1 do que já funcionou no canal. Próximos 14 dias.', 'Testes do dia'),
-    !ks.length ? h('div', { class: 'empty' }, 'Nenhum dia de teste nos próximos 14 dias.') : h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:0' }, ks.map((k) => { const [cn, d] = k.split('|'); const s = mapa[k];
-      return h('div', { class: 'hlin', style: 'flex-direction:column;align-items:stretch;gap:6px;padding:12px 0' }, h('div', { class: 'row', style: 'gap:8px' }, chipC(cn), h('b', null, rotDia(d)), s.prov ? h('span', { class: 'sub' }, 'provável') : null, h('button', { class: 'btn sm dark', style: 'margin-left:auto', onclick: () => abrirSlot(cn, d, s) }, 'Abrir e escolher')),
-        s.opcoes.map((i) => h('span', { style: 'font-size:13px' }, (i.passado ? '★ ' : '• ') + i.titulo))); }))];
-}
 function pgRelatorio() {
   const leit = leituraSemana();
   return [cabecalho('Views e faturamento contra a meta, e a estratégia de cada canal.', 'Relatório e estratégia'),
@@ -2318,23 +2444,6 @@ function parecidosDe(titulo, canal, dia, ignorarId) {
   return S.itens.filter((i) => i.id !== ignorarId && i.titulo && (i.fase === 'producao' || i.fase === 'validada') && i.dataPost && Math.abs(difDias(i.dataPost, base)) <= 10)
     .map((i) => ({ i, ...similaridade(titulo, i.titulo) })).filter((x) => x.comuns.length >= 2 && x.s >= 0.5).sort((a, b) => b.s - a.s).slice(0, 3);
 }
-function conflitosAgenda() {
-  const hj = hoje(); const its = S.itens.filter((i) => i.titulo && (i.fase === 'producao' || i.fase === 'validada') && i.dataPost && difDias(i.dataPost, hj) >= -3 && difDias(i.dataPost, hj) <= 14);
-  const out = [];
-  its.forEach((a, x) => its.slice(x + 1).forEach((b) => {
-    const dd = Math.abs(difDias(a.dataPost, b.dataPost)); if (dd > 7) return;
-    const sim = similaridade(a.titulo, b.titulo);
-    const mesmoTema = a.canal !== b.canal && a.subnicho && b.subnicho && normT(a.subnicho) === normT(b.subnicho) && dd <= 3;
-    if ((sim.comuns.length >= 2 && sim.s >= 0.5) || mesmoTema) out.push({ a, b, dd, sim, mesmoTema });
-  }));
-  return out.sort((p, q) => (p.a.dataPost < q.a.dataPost ? -1 : 1)).slice(0, 12);
-}
-function dicaAngulo(a, b) {
-  const cs = [a.canal, b.canal];
-  if (cs.includes('TDS') && cs.includes('TCW')) return 'Divida o ângulo: o TCW fica com o passado da Meghan (antes do Harry ou segredo do casamento) e o TDS fica com o fato de agora e a consequência no casamento.';
-  if (a.canal === b.canal) return 'Mesmo canal: afaste os dois em 4+ dias ou troque a premissa de um deles.';
-  return 'Troque a premissa de um dos dois (outra pessoa no centro ou outra consequência) ou afaste em 4+ dias.';
-}
 /* 3. nota do título */
 function notaTitulo(titulo, canal, dia, ignorarId) {
   const t = String(titulo || '').trim(); if (!t) return null;
@@ -2367,49 +2476,10 @@ function painelNotaTitulo(titulo, canal, dia, id) {
   const c = corNota(n.nota);
   return h('div', { class: 'stack', style: 'gap:8px' },
     h('div', { class: 'row', style: 'gap:8px' }, chip(c[0], c[1], `Nota ${n.nota}/10`), h('span', { class: 'sub' }, 'Forma: ' + n.est)),
-    h('div', { class: 'row', style: 'gap:6px' }, n.itens.map(([l, ok]) => chip(ok ? '#E6F4EA' : '#FDE8E8', ok ? '#24642F' : '#A12626', (ok ? '✓ ' : '✗ ') + l))),
+    h('div', { class: 'row', style: 'gap:6px' }, n.itens.map(([l, ok]) => chip(ok ? '#E6F4EA' : '#FDE8E8', ok ? '#24642F' : '#A12626', l))),
     n.itens.filter((x) => !x[1] && x[2]).map((x) => h('span', { style: 'font-size:12.5px' }, h('b', null, x[0] + ': '), x[2])));
 }
 /* 5. janela de 24h: faceless que disparou nas últimas 36 h */
-function janela24h() {
-  const vs = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal)) && v.tipo_canal !== 'authority' && v.publicado && (Date.now() - Date.parse(v.publicado)) / 36e5 <= 36);
-  if (!vs.length) return [];
-  const todos = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal)) && v.tipo_canal !== 'authority').map((v) => v.vph || 0).sort((a, b) => a - b);
-  const corte = Math.max(300, todos[Math.floor(todos.length * 0.75)] || 0);
-  return vs.filter((v) => (v.vph || 0) >= corte).sort((a, b) => (b.vph || 0) - (a.vph || 0)).slice(0, 3).map((v) => {
-    const receita = ['TDS', 'TCW'].map((cn) => {
-      const todos = radar(cn).filter((t) => (t.validados || []).length); const vivos = todos.filter((t) => t.st !== 'Saturado' && t.st !== 'Descansando'); const r = vivos.length ? vivos : todos;
-      const tv = tConteudo(v.titulo);
-      const casa = r.map((t) => ({ t, n: [...tConteudo(t.nome + ' ' + t.list.slice(0, 4).map((i) => i.titulo).join(' '))].filter((w) => tv.has(w)).length })).sort((a, b) => b.n - a.n || b.t.validados.length - a.t.validados.length)[0];
-      const est = estruturasCanal(cn).find((e) => e.top);
-      return { canal: cn, tema: casa ? casa.t.nome : null, casou: casa && casa.n > 0, estrutura: est ? est.k : null, feitos: S.itens.filter((i) => i.janela === (v.video_id || v.url || v.titulo) && i.canal === cn) };
-    });
-    return { v, horas: Math.round((Date.now() - Date.parse(v.publicado)) / 36e5), receita };
-  });
-}
-async function fusaoJanela(canal, v, btn) {
-  const chave = v.video_id || v.url || v.titulo; const antes = S.itens.length;
-  await testeParecido(canal, v, btn, chave);
-  return S.itens.length - antes;
-}
-function painelJanela(compacto) {
-  const lst = janela24h();
-  const corpo = lst.length ? lst.map(({ v, horas, receita }) => h('div', { class: 'opt' },
-    h('div', { class: 'row', style: 'gap:6px' }, chip('#FDE8E8', '#A12626', `${fmtN(Math.round(v.vph || 0))} views/h`), h('span', { class: 'sub' }, `${v.canal} · há ${horas} h · ${fmtK(v.views)} views`)),
-    h('b', { style: 'font-size:14px;line-height:1.35' }, v.url ? h('a', { href: v.url, target: '_blank', rel: 'noopener', style: 'color:inherit' }, v.titulo) : v.titulo),
-    receita.map((r) => h('div', { class: 'stack', style: 'gap:4px;padding-top:6px;border-top:1px solid var(--line)' },
-      h('span', { style: 'font-size:12.5px' }, chipC(r.canal), ' Mistura com ', h('b', null, r.tema || 'um tema que valida'), r.casou ? ' (tem a ver com o assunto)' : ' (o mais forte do canal)', r.estrutura ? [' · forma: ', h('i', null, r.estrutura)] : null),
-      r.feitos.length ? r.feitos.map((i) => h('span', { style: 'font-size:13px;cursor:pointer', onclick: () => abrir(i.id) }, '→ ', h('b', null, i.titulo), ' ', chipNota(i.titulo, i.canal))) : null,
-      !r.feitos.length ? h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: (e) => fusaoJanela(r.canal, v, e.currentTarget) }, 'Criar 3 títulos de fusão ' + r.canal) : null)))) : [h('span', { class: 'sub' }, 'Nenhum faceless disparou nas últimas 36 horas.')];
-  if (compacto) return corpo;
-  return h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Janela de 24h'),
-    h('span', { class: 'sub', style: 'font-weight:400' }, 'Faceless que dispararam nas últimas 36 horas (views por hora acima do normal do nicho). Os títulos de fusão já saem na nossa forma que mais valida e vão para o banco de testes.'), corpo);
-}
-async function autoJanela() {
-  if (!S.admin || S._autoJanela) return; S._autoJanela = true;
-  const ps = await provedores(); if (!ps.length) return;
-  for (const { v, receita } of janela24h().slice(0, 2)) for (const r of receita) if (!r.feitos.length) { try { await testeParecido(r.canal, v, h('button'), v.video_id || v.url || v.titulo, true); } catch (e) { /* tenta na próxima abertura */ } }
-}
 /* 6. trocas de título: antes × depois */
 function registrarTroca(it, novo, thumb) {
   const de = it.titulo || ''; if (!novo || novo.trim() === de.trim()) return null;
@@ -2442,79 +2512,6 @@ function analiseTrocas(canal) {
 function dicaTrocas(canal) {
   const a = analiseTrocas(canal); const b = a.tipos.find((x) => x.n >= 2 && x.delta > 0);
   return b ? `O que mais salvou até agora: ${b.k.toLowerCase()} (+${String(Math.round(b.delta * 10) / 10).replace('.', ',')} pts de CTR em ${b.n} troca${b.n > 1 ? 's' : ''}).` : null;
-}
-function formTroca(it, aoFim) {
-  const inp = h('input', { type: 'text', value: it.titulo || '', class: 'sel', style: 'flex:1 1 320px', 'aria-label': 'Título novo' });
-  const th = h('input', { type: 'checkbox', checked: true });
-  const nota = h('div'); const pinta = () => nota.replaceChildren(painelNotaTitulo(inp.value, it.canal, it.dataPost, it.id)); pinta();
-  inp.addEventListener('input', () => { clearTimeout(inp._t); inp._t = setTimeout(pinta, 250); });
-  return h('div', { class: 'stack', style: 'gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-top:6px' },
-    h('div', { class: 'row', style: 'gap:8px' }, inp, h('label', { class: 'perm' }, th, 'troquei a thumb também')),
-    nota,
-    h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: async () => {
-      const tr = registrarTroca(it, inp.value, th.checked);
-      await salvar(it.id, { alertaVisto: true, ...(tr ? { trocas: tr, titulo: inp.value.trim() } : {}) });
-      toast(tr ? 'Troca guardada. Em 1 dia a Central compara o CTR de antes e depois.' : 'Marcado como visto.'); aoFim ? aoFim() : render();
-    } }, 'Guardar troca'), h('button', { class: 'btn sm', onclick: () => aoFim ? aoFim() : render() }, 'Cancelar')));
-}
-function painelTrocas(f) {
-  const a = analiseTrocas(f);
-  return h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Trocas de título: o que salva o vídeo'),
-    h('span', { class: 'sub', style: 'font-weight:400' }, 'Toda troca de título de vídeo já publicado fica guardada com o CTR de antes. Um dia depois, a Central compara com o CTR novo.'),
-    a.tipos.length ? h('table', { class: 'rel' }, h('tr', null, ['Tipo de troca', 'Trocas', 'CTR médio', 'Salvou (+1 pt)'].map((x) => h('th', null, x))),
-      a.tipos.map((x) => h('tr', null, h('td', null, x.k), h('td', null, x.n), h('td', { class: x.delta >= 0.5 ? 'ok' : x.delta < 0 ? 'ru' : 'at' }, (x.delta >= 0 ? '+' : '') + String(Math.round(x.delta * 10) / 10).replace('.', ',') + ' pts'), h('td', null, `${x.salvou} de ${x.n}`)))) : h('span', { class: 'sub' }, a.lst.length ? 'Esperando o CTR de depois da troca (1 dia).' : 'Nenhuma troca registrada ainda. Use "Já troquei" no alerta de CTR ou edite o título de um vídeo postado.'),
-    a.lst.slice(0, 10).map(({ i, t, depois }) => h('div', { class: 'com', style: 'flex-direction:column;gap:2px' },
-      h('div', { class: 'row', style: 'gap:6px' }, chipC(i.canal), h('span', { class: 'sub' }, new Date(t.em).toLocaleDateString('pt-BR') + (t.thumb ? ' · thumb junto' : '')), h('b', { class: depois == null ? 'at' : depois - (t.ctrAntes || 0) >= 1 ? 'ok' : depois - (t.ctrAntes || 0) < 0 ? 'ru' : 'at', style: 'font-size:12px;margin-left:auto' }, `CTR ${pctTxt(t.ctrAntes)} → ${depois == null ? 'esperando' : pctTxt(depois)}`)),
-      h('span', { style: 'font-size:12.5px;color:var(--mute);text-decoration:line-through' }, t.de), h('span', { style: 'font-size:13px' }, t.para))));
-}
-function painelEstruturas(f) {
-  const canais = f === 'Todos' ? ['TDS', 'TCW', 'RC', 'PG'] : [f];
-  const num = pode('metricas');
-  return h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Estruturas que validam'),
-    h('span', { class: 'sub', style: 'font-weight:400' }, 'O esqueleto de cada título publicado, sem o assunto. As 3 primeiras de cada canal são as que toda ideia nova deve seguir (a IA já recebe essa lista).'),
-    canais.map((cn) => { const es = estruturasCanal(cn); if (!es.length) return null;
-      return h('div', { class: 'stack', style: 'gap:4px' }, h('div', { class: 'row', style: 'gap:6px;margin-top:6px' }, chipC(cn), h('b', null, CH[cn].nome)),
-        h('table', { class: 'rel' }, h('tr', null, ['Forma', 'Vídeos', num ? 'Mediana' : null, num ? 'Bons (50k+)' : null, 'Melhor exemplo'].filter(Boolean).map((x) => h('th', null, x))),
-          es.slice(0, 8).map((e) => h('tr', null, h('td', null, e.top ? chip('#E6F4EA', '#24642F', 'Use') : null, ' ', e.k), h('td', null, e.n), num ? h('td', null, fmtK(e.med)) : null, num ? h('td', null, Math.round(e.pBom * 100) + '%') : null, h('td', { style: 'font-size:12.5px;color:var(--mute)' }, e.melhor.titulo + (num ? ' · ' + fmtK(vw(e.melhor)) : ''))))));
-    }));
-}
-function painelDesgaste(f) {
-  const canais = f === 'Todos' ? ['TDS', 'TCW'] : [f];
-  const ST_P = { cansada: ['Cansada', '#FDE8E8', '#A12626'], olho: ['De olho', '#FFF1DB', '#8A4B00'], forte: ['Forte', '#E6F4EA', '#24642F'], ok: ['Normal', '#F1F2F4', '#3B3F48'] };
-  return h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Desgaste de palavras'),
-    h('span', { class: 'sub', style: 'font-weight:400' }, 'Palavra usada 3+ vezes em 7 dias (antes e depois de hoje) com views abaixo da mediana fica Cansada e descansa uma semana. A Central sugere outra com a mesma força.'),
-    canais.map((cn) => { const l = desgasteCanal(cn).sort((a, b) => ['cansada', 'olho', 'forte', 'ok'].indexOf(a.st) - ['cansada', 'olho', 'forte', 'ok'].indexOf(b.st) || b.usos - a.usos); if (!l.length) return null;
-      return h('div', { class: 'stack', style: 'gap:6px' }, h('div', { class: 'row', style: 'gap:6px;margin-top:6px' }, chipC(cn)),
-        h('div', { class: 'row', style: 'gap:8px' }, l.slice(0, 18).map((x) => { const s = ST_P[x.st]; const sub = (x.st === 'cansada' || x.st === 'olho') ? substitutaDe(cn, x.w, l) : null;
-          const el = h('span', { class: 'chip', style: `background:light-dark(${s[1]},${s[2]}33);color:${cl(s[2])};height:auto;padding:4px 10px;line-height:1.3` }, h('b', null, x.w.toUpperCase()), ` · ${s[0]} · ${x.usos} em 7 dias` + (x.ratio != null && pode('metricas') ? ` · ${fmtX(x.ratio)} a mediana` : '') + (sub ? ` → ${sub.toUpperCase()}` : '') + (x.volta ? ` · volta ${fmtDia(x.volta)}` : ''));
-          return el; })));
-    }));
-}
-function painelConflitos(compacto) {
-  const l = conflitosAgenda();
-  const corpo = l.length ? l.map(({ a, b, sim, mesmoTema }) => h('div', { class: 'opt', style: 'gap:4px' },
-    h('span', { style: 'font-size:12px;color:var(--mute)' }, mesmoTema ? 'Mesmo tema em canais diferentes, perto demais' : 'Títulos parecidos demais' + (sim.comuns.length ? ' (' + sim.comuns.slice(0, 4).join(', ') + ')' : '')),
-    [a, b].map((i) => h('span', { style: 'font-size:13px;cursor:pointer', onclick: () => abrir(i.id) }, chipC(i.canal), ' ', h('b', null, fmtDia(i.dataPost)), ' · ', i.titulo)),
-    h('span', { style: 'font-size:12.5px' }, h('b', null, 'Sugestão: '), dicaAngulo(a, b)))) : [h('span', { class: 'sub' }, 'Nada parecido demais nos próximos 14 dias.')];
-  if (compacto) return l.length ? corpo : null;
-  return h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' }, h('h2', null, 'Parecidos demais (os 4 canais)'),
-    h('span', { class: 'sub', style: 'font-weight:400' }, 'Compara os títulos dos últimos 3 dias e dos próximos 14, em todos os canais, para um vídeo não roubar o clique do outro.'), corpo);
-}
-function pgTitulos() {
-  const f = S.filtro === 'Todos' || CH[S.filtro] ? S.filtro : 'Todos';
-  const cn = h('select', { class: 'sel', 'aria-label': 'Canal' }, CANAIS.map((c) => h('option', { value: c.id, selected: (f !== 'Todos' ? c.id === f : c.id === 'TCW') ? true : null }, c.id)));
-  const inp = h('input', { type: 'text', class: 'sel', style: 'flex:1 1 360px', placeholder: 'Cole um título para ver a nota, a forma e se repete algo', 'aria-label': 'Título para testar' });
-  const out = h('div', { style: 'margin-top:6px' });
-  const pinta = () => out.replaceChildren(inp.value.trim() ? painelNotaTitulo(inp.value, cn.value) : h('span'));
-  inp.addEventListener('input', () => { clearTimeout(inp._t); inp._t = setTimeout(pinta, 250); }); cn.addEventListener('change', pinta);
-  return [cabecalho('Estruturas que validam, palavras cansadas, nota, parecidos, janela de 24h e trocas.', 'Títulos'),
-    h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:8px' }, h('h2', null, 'Testar um título'), h('div', { class: 'row', style: 'gap:8px' }, cn, inp), out),
-    filtros(),
-    painelJanela(),
-    painelConflitos(),
-    painelEstruturas(f),
-    painelDesgaste(f),
-    pode('metricas') ? painelTrocas(f) : null];
 }
 /* o que vai para a IA junto com cada pedido */
 function regrasTituloIA(canal) {
@@ -2624,16 +2621,6 @@ function painelVoltar(f) {
         h('td', { style: 'white-space:nowrap;font-size:12px' }, naAgenda(x.canal, (v) => v.ref && v.ref.id === x.video.id)))))))
     : h('span', { class: 'empty' }, 'Nenhum vídeo validado esperando para voltar.'));
 }
-async function agendar(canal, tipo, extra) {
-  const seg = segunda(0); const dias = [...Array(13)].map((_, i) => { const d = new Date(seg); d.setDate(d.getDate() + i); return iso(d); }).filter((d) => d >= hoje() && parse(d).getDay() !== 0);
-  const sugs = sugestoesSemana(dias);
-  const livre = (d) => !S.itens.some((x) => x.canal === canal && x.dataPost === d && (x.fase === 'producao' || x.fase === 'validada')) && !((S.agenda || {})[agendaKey(canal, d)] || {}).tipo;
-  const alvo = tipo === 'Teste' ? 'Teste' : 'Funciona';
-  const dia = dias.find((d) => livre(d) && sugs[canal + '|' + d] && (sugs[canal + '|' + d].tipo === tipo || sugs[canal + '|' + d].tipo === alvo)) || dias.find(livre);
-  if (!dia) return toast('Não achei dia livre nas próximas 2 semanas.');
-  await salvarAgenda(canal, dia, { tipo, tema: extra.tema || null, ref: extra.ref || null, nicho: null, por: eu(), em: Date.now() });
-  toast(`Marcado no ${canal} em ${fmtDia(dia)}. Abra o dia na Semana para gerar os títulos.`); render();
-}
 function pgTemas() {
   const f = S.filtro === 'Todos' || CH[S.filtro] ? S.filtro : 'Todos';
   const r = radar(f);
@@ -2698,55 +2685,6 @@ async function testarNicho(v) {
   await salvarAgenda(canal, dia, { tipo: 'Teste', tema: null, nicho: v, por: eu(), em: Date.now() });
   toast(`Teste marcado no ${canal} em ${fmtDia(dia)}. Abra o dia na Semana para gerar os títulos.`);
 }
-async function carregarEditorial() {
-  S.editorialCarregando = true; render();
-  let lista = null;
-  try { const { data, error } = await sb.rpc('kgd_roteiros_editorial_titulos', { p_limite: 60 }); if (!error && Array.isArray(data)) lista = data; } catch (e) { /* tenta direto */ }
-  if (!lista) {
-    try {
-      const { data, error } = await sb.from('kgd_editorial_lab_sessions').select('id,content,updated_at').order('updated_at', { ascending: false }).limit(20);
-      if (!error && Array.isArray(data)) {
-        lista = [];
-        data.forEach((s) => ((s.content && s.content.versions) || []).forEach((ver) => ((ver && ver.ideas) || []).forEach((i) => {
-          if (!i || !i.title || i.status === 'rejected') return;
-          lista.push({ sessao: s.id, modo: ver.input && ver.input.mode, canal: ver.input && ver.input.channel, titulo: String(i.title).slice(0, 220), angulo: String(i.angle || '').slice(0, 600), thumb: String(i.thumbnail_text || '').slice(0, 60), motivo: String(i.editorial_reason || '').slice(0, 600), criado: ver.created_at });
-        })));
-        lista.sort((a, b) => String(b.criado || '').localeCompare(String(a.criado || '')));
-      }
-    } catch (e) { /* sem acesso */ }
-  }
-  S.editorial = lista; S.editorialCarregando = false; render();
-}
-async function reescreverLab(t, btn) {
-  const canal = CH[t.canal] ? t.canal : 'TDS'; const old = btn.textContent; btn.disabled = true; btn.textContent = 'Reescrevendo…';
-  try {
-    const instrucao = `Reescreva esta ideia do Laboratório no PADRÃO DO CANAL. Mantenha a história, troque o formato: nada de pergunta, nada de "alleged", "could", "claim". Estrutura: [Harry/Meghan] [EMOÇÃO EM CAPS] As [quem revela] [verbo forte] [objeto concreto] — [consequência pesada]. Ideia original: "${t.titulo}". Ângulo: ${t.angulo || '—'}. Thumb original: ${t.thumb || '—'}. Gere 3 versões.`;
-    const res = await gerarIA({ canal, modo: 'reformular', tipo: 'Funciona', instrucao });
-    let n = 0;
-    for (const s of (res.ideias || []).slice(0, 3)) {
-      await criar({ fase: 'ideia', canal, tipo: 'Teste', subnicho: s.tecnica || '', titulo: s.titulo, angulo: s.angulo || '', justificativa: (s.porque || '') + ' (Reescrito do Laboratório: "' + t.titulo + '")', thumb: [s.thumb, s.cena].filter(Boolean).join(' — '), gancho: s.gancho || '', pessoa: CH[canal].rot, origemIA: res.provedor || '', origem: 'editorial' }); n++;
-    }
-    toast(n + ' versões no padrão foram para o banco de ideias.');
-  } catch (e) { toast(e.message); }
-  btn.disabled = false; btn.textContent = old;
-}
-function painelEditorial() {
-  const MODO = { fusion: 'Fusão', angle: 'Ângulo', variation: 'Variação' };
-  const ja = new Set(S.itens.map((i) => normT(i.titulo)));
-  return h('details', { class: 'panel', ontoggle: (e) => { if (e.target.open && S.editorial === undefined && !S.editorialCarregando) carregarEditorial(); }, open: S.editorial !== undefined ? true : null },
-    h('summary', { style: 'cursor:pointer;font-weight:700;font-family:Space Grotesk,sans-serif' }, 'Títulos do Laboratório do Editorial (KGD Cloud) · fora do padrão do canal'),
-    h('div', { class: 'banner', style: 'margin-top:12px' }, 'Estes títulos vêm do Laboratório do KGD Cloud, que escreve em formato de pergunta e com "alleged". Use como ponto de partida: "Reescrever no padrão" pede para a IA refazer no estilo do canal (emoção em CAPS, quem revela, objeto e consequência pesada) antes de ir para o banco.'),
-    h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:12px' },
-      S.editorialCarregando ? h('span', { class: 'empty' }, 'Carregando…')
-      : S.editorial === null ? h('span', { class: 'empty' }, 'O Laboratório do Editorial ainda não está liberado para esta conta.')
-      : (S.editorial || []).length ? S.editorial.slice(0, 40).map((t) => h('div', { class: 'vrow', style: 'cursor:default' },
-          h('div', { class: 'row', style: 'gap:6px' }, t.canal && CH[t.canal] ? chipC(t.canal) : null, MODO[t.modo] ? chip('#F1F2F4', '#3B3F48', MODO[t.modo]) : null, t.thumb ? h('span', { style: 'font-size:12px;color:var(--mute)' }, 'Thumb: ' + t.thumb) : null),
-          h('b', { style: 'font-size:14px' }, t.titulo), t.angulo ? h('span', { style: 'font-size:12px;color:var(--mute)' }, t.angulo) : null,
-          ja.has(normT(t.titulo)) ? h('span', { class: 'sub', style: 'font-size:12px' }, '✓ já está na Central')
-          : h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: (e) => reescreverLab(t, e.currentTarget) }, 'Reescrever no padrão'), h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: async () => { await criar({ fase: 'ideia', titulo: t.titulo, canal: CH[t.canal] ? t.canal : 'TDS', subnicho: '', angulo: t.angulo || '', thumb: t.thumb || '', tipo: 'Teste', pessoa: CH[CH[t.canal] ? t.canal : 'TDS'].rot, origem: 'editorial' }); toast('Trazido para o banco de ideias.'); render(); } }, 'Trazer como está'))))
-      : h('span', { class: 'empty' }, 'Nenhum título salvo no Laboratório ainda.')));
-}
-
 /* Retrato do radar gravado para o KGD Cloud ler (kgd_roteiros_docs, caminho radar/<canal>). */
 let ultimoRadar = '';
 function publicarRadar() {
@@ -2801,7 +2739,7 @@ function pgIdeias() {
           h('span', { class: 't', style: 'font-size:14px;cursor:pointer', onclick: () => abrir(it.id) }, it.titulo || 'Sem título'),
           it.justificativa ? h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer;font-size:12px' }, 'Por que este tema'), h('span', { style: 'font-size:12px;display:block;margin-top:4px' }, it.justificativa), (it.fontes || []).map((f) => h('span', { style: 'font-size:11px;color:var(--mute);display:block' }, `${f.canal} · ${fmtK(f.views)} — ${f.titulo}`))) : null,
           h('span', { class: 'm' }, 'Por ' + (it.criadoPor || '—') + (it.referencia && /^https:\/\//.test(it.referencia) ? ' · ' : ''), it.referencia && /^https:\/\//.test(it.referencia) ? h('a', { href: it.referencia, target: '_blank', rel: 'noopener', style: 'color:light-dark(#1864AB,#A7C4DF)' }, 'referência') : null),
-          n > 0 ? h('div', { class: 'row', style: 'gap:6px' }, ['Título', 'Thumb', 'Gancho'].map((l, j) => chip(ok[j] ? '#E6F4EA' : '#FFF1DB', ok[j] ? '#24642F' : '#8A4B00', (ok[j] ? '✓ ' : '○ ') + l))) : null,
+          n > 0 ? h('div', { class: 'row', style: 'gap:6px' }, ['Título', 'Thumb', 'Gancho'].map((l, j) => chip(ok[j] ? '#E6F4EA' : '#FFF1DB', ok[j] ? '#24642F' : '#8A4B00', (ok[j] ? '' : '○ ') + l))) : null,
           h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, acoes),
           h('button', { class: 'btn sm', style: 'align-self:flex-start;border:none;background:none;padding:0;color:var(--mute)', onclick: () => abrir(it.id) }, 'Abrir e editar'));
       }));
@@ -2848,7 +2786,7 @@ function editor(it, ondeFica) {
   };
 
   return h('div', { style: 'display:flex;flex-direction:column;gap:18px' },
-    h('header', { class: 'head' },
+    ondeFica === 'pagina' ? null : h('header', { class: 'head' },
       h('div', { style: 'display:flex;flex-direction:column;gap:8px' },
         h('div', { class: 'row', style: 'gap:6px' }, chipC(it.canal), chipT(it.tipo), h('span', { class: 'sub' }, `${it.fase === 'producao' ? ETAPAS[it.etapa || 0] : it.fase} · ${it.pessoa || '—'} · post ${fmtDia(it.dataPost)}`)),
         h('h1', { style: 'font-size:clamp(24px,2.6vw,32px)' }, it.titulo || 'Sem título')),
@@ -2943,22 +2881,6 @@ function registrarMetricas(it, m) {
 }
 
 /* ---------- Roteiro ---------- */
-function pgRoteiro() {
-  const mesa = S.itens.filter((i) => i.fase === 'producao' && (i.etapa === 1 || i.etapa === 2 || (i.etapa === 0)) && (S.filtro === 'Todos' || i.canal === S.filtro))
-    .sort((a, b) => (b.etapa || 0) - (a.etapa || 0) || (a.dataPost || '9').localeCompare(b.dataPost || '9'));
-  if (!S.sel || !S.itens.find((i) => i.id === S.sel)) S.sel = (mesa.find((i) => i.aprovacao === 'enviado') || mesa[0] || {}).id || null;
-  const sel = S.itens.find((i) => i.id === S.sel);
-  const grupos = [['Aguardando a Livia', (i) => i.aprovacao === 'enviado'], ['Ajustes pedidos', (i) => i.aprovacao === 'ajustes'], ['Escrevendo', (i) => i.etapa === 1 && !['enviado', 'ajustes'].includes(i.aprovacao)], ['A fazer', (i) => i.etapa === 0 && !['enviado', 'ajustes'].includes(i.aprovacao)]];
-  return [
-    cabecalho('Na mesa: roteiros a fazer, escrevendo e em revisão', 'Roteiro e aprovação', filtros()),
-    h('div', { style: 'display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start' },
-      h('aside', { class: 'panel', style: 'flex:1 1 240px;max-width:100%;display:flex;flex-direction:column;gap:12px' },
-        mesa.length ? grupos.map(([nome, fn]) => { const its = mesa.filter(fn); return its.length ? [h('span', { class: 'sub', style: 'font-size:12px;text-transform:none' }, nome + ' · ' + its.length), its.map((it) => h('button', { class: 'vrow', style: 'text-align:left;' + (it.id === S.sel ? 'border-color:var(--ink);border-width:2px' : ''), onclick: () => { S.sel = it.id; render(); } }, h('div', { class: 'row', style: 'gap:6px' }, chipC(it.canal), chipT(it.tipo)), h('span', { style: 'font-size:13px;font-weight:600' }, it.titulo || 'Sem título'), h('span', { class: 'm', style: 'font-size:12px;color:var(--mute)' }, (it.pessoa || '—') + ' · ' + fmtDia(it.dataPost))))] : null; })
-          : h('span', { class: 'empty' }, 'Nenhum roteiro na mesa. Mande ideias validadas para a semana.')),
-      h('div', { style: 'flex:999 1 600px' }, sel ? editor(sel, 'pagina') : h('div', { class: 'panel empty' }, 'Escolha um roteiro na lista.')))
-  ];
-}
-
 /* ---------- Importar CSV do YouTube Studio ---------- */
 const norm = (s) => (s || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const normT = (s) => norm(s).replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ');
@@ -3276,12 +3198,14 @@ function render() {
   const kids = subs.length > 1 ? [h('div', { class: 'subtabs', role: 'tablist' }, subs.map(([k, n]) => h('button', { class: 'subtab' + (k === S.page ? ' on' : ''), role: 'tab', 'aria-selected': k === S.page ? 'true' : 'false', onclick: () => irPara(k) }, n)))] : [];
   /* aviso forte quando o Google derruba a conexão do canal: sem isso os vídeos e números novos param de entrar sem ninguém perceber */
   const caidos = ((S.yt || {}).canais || []).filter((c) => /recusou|conecte/i.test(c.erro || ''));
-  if (caidos.length && (S.admin || S.dono)) kids.push(h('div', { class: 'banner', style: 'background:light-dark(#FDECEC,#3A1F1F);border-color:light-dark(#E9B4B4,#6B3434)' },
+  if (caidos.length && (S.admin || S.dono)) kids.push(h('div', { class: 'banner erro row', style: 'justify-content:space-between' },
     h('b', null, `YouTube desconectado (${caidos.map((c) => c.canal).join(', ')}) desde ${caidos.map((c) => fmtDia(String(c.ultimo_sync || '').slice(0, 10))).sort()[0]}. `),
     'Vídeos e números novos pararam de entrar. ', h('button', { class: 'btn sm dark', onclick: () => { S.page = 'metricas'; render(); } }, 'Reconectar agora')));
-  try { kids.push(...pg()); } catch (e) { kids.push(h('div', { class: 'banner' }, 'Algo deu errado nesta tela: ' + e.message)); }
+  try { kids.push(...pg()); } catch (e) { console.error(e); kids.push(h('div', { class: 'banner erro' }, 'Algo deu errado nesta tela: ' + e.message)); }
+  const novaTela = S._telaAnt !== S.page + '|' + (S.page === 'roteiro' ? S.sel || '' : ''); S._telaAnt = S.page + '|' + (S.page === 'roteiro' ? S.sel || '' : '');
   main.replaceChildren(...kids.filter((k) => k != null && k !== false));
-  marcarNav();
+  if (novaTela) { main.classList.remove('entrar'); void main.offsetWidth; main.classList.add('entrar'); clearTimeout(S._tEntrar); S._tEntrar = setTimeout(() => main.classList.remove('entrar'), 900); }
+  marcarNav(); marcarSino(); marcarRecentes();
   if (S.aberto) { const it = S.itens.find((i) => i.id === S.aberto); if (it && !sheet.contains(document.activeElement)) { const y = sheet.scrollTop; abrir(S.aberto); sheet.scrollTop = y; } }
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (S.pend && !editando()) render(); }, 300));
@@ -3331,21 +3255,35 @@ function criarDb() {
 }
 
 function telaLogin(msg) {
-  document.getElementById('nav').style.display = 'none';
+  document.getElementById('nav').style.display = 'none'; main.style.marginLeft = '0';
+  let modo = 'entrar';
+  const nome = h('input', { type: 'text', autocomplete: 'name', placeholder: 'Como a equipe te chama' });
   const email = h('input', { type: 'email', id: 'l-email', autocomplete: 'username', required: true });
-  const senha = h('input', { type: 'password', id: 'l-senha', autocomplete: 'current-password', required: true });
-  const aviso = h('span', { class: 'sub', role: 'alert', style: 'color:light-dark(#C92A2A,#EAAEAE);font-weight:600;min-height:20px' }, msg || '');
-  const botao = h('button', { class: 'btn dark', type: 'submit', style: 'width:100%' }, 'Entrar');
-  main.replaceChildren(h('div', { style: 'flex:1;display:flex;align-items:center;justify-content:center;min-height:80vh' },
-    h('form', { class: 'panel', style: 'width:min(400px,100%);display:flex;flex-direction:column;gap:14px;padding:28px', onsubmit: async (e) => {
-      e.preventDefault(); botao.disabled = true; botao.textContent = 'Entrando…'; aviso.textContent = '';
+  const senha = h('input', { type: 'password', id: 'l-senha', autocomplete: 'current-password', required: true, minlength: 6 });
+  const aviso = h('span', { class: 'sub', role: 'alert', style: 'color:#FFB4B4;min-height:20px' }, msg || '');
+  const botao = h('button', { class: 'btn dark', type: 'submit', style: 'width:100%;height:46px' }, 'Entrar');
+  const campoNome = h('label', { class: 'field', hidden: true }, 'Seu nome', nome);
+  const troca = h('button', { type: 'button', class: 'btn sm', style: 'align-self:center;background:transparent;border-color:transparent;color:var(--mute)' }, 'Sou nova na equipe: criar conta');
+  troca.onclick = () => { modo = modo === 'entrar' ? 'criar' : 'entrar'; campoNome.hidden = modo === 'entrar'; botao.textContent = modo === 'entrar' ? 'Entrar' : 'Criar minha conta'; troca.textContent = modo === 'entrar' ? 'Sou nova na equipe: criar conta' : 'Já tenho conta: entrar'; senha.autocomplete = modo === 'entrar' ? 'current-password' : 'new-password'; aviso.textContent = ''; };
+  main.replaceChildren(h('div', { class: 'login' },
+    h('form', { class: 'panel', onsubmit: async (e) => {
+      e.preventDefault(); botao.disabled = true; aviso.textContent = '';
+      if (modo === 'criar') {
+        botao.textContent = 'Criando…';
+        const { error } = await sb.auth.signUp({ email: email.value.trim(), password: senha.value, options: { data: { name: nome.value.trim(), full_name: nome.value.trim() } } });
+        botao.disabled = false; botao.textContent = 'Criar minha conta';
+        if (error) { aviso.textContent = error.message; return; }
+        aviso.style.color = '#9EEBC4'; aviso.textContent = 'Conta criada. Se chegar um e-mail de confirmação, confirme. Depois peça para a Livia aprovar seu acesso.'; return;
+      }
+      botao.textContent = 'Entrando…';
       const { error } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: senha.value });
       if (error) { aviso.textContent = /invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message; botao.disabled = false; botao.textContent = 'Entrar'; return; }
-      iniciar();
+      main.style.marginLeft = ''; iniciar();
     } },
-    h('h1', { style: 'font-size:28px' }, 'Central de Roteiros'),
-    h('span', { class: 'sub', style: 'font-weight:400' }, 'Entre com o mesmo e-mail e senha do KGD Cloud.'),
-    h('label', { class: 'field' }, 'E-mail', email), h('label', { class: 'field' }, 'Senha', senha), aviso, botao)));
+    h('div', { style: 'display:flex;align-items:center;gap:10px;font-size:24px;font-weight:800;letter-spacing:-.04em' }, h('i', { style: 'width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,#5A86FF,#FF8A3D);box-shadow:0 0 14px rgba(90,134,255,.8)' }), 'central'),
+    h('h1', { style: 'font-size:26px' }, `${saudacao()}! Bora criar.`),
+    h('span', { class: 'sub', style: 'font-weight:500' }, 'Entre com o mesmo e-mail e senha do KGD Cloud.'),
+    campoNome, h('label', { class: 'field' }, 'E-mail', email), h('label', { class: 'field' }, 'Senha', senha), aviso, botao, troca)));
   email.focus();
 }
 
@@ -3356,12 +3294,13 @@ async function iniciar() {
   if (!data.session) return telaLogin();
   const { data: euInfo, error } = await sb.rpc('kgd_roteiros_eu');
   if (error) return telaLogin('Não consegui verificar sua conta: ' + error.message);
-  if (!euInfo || !euInfo.membro) { await sb.auth.signOut(); return telaLogin('Sua conta do KGD Cloud ainda não está aprovada. Fale com o Samuel.'); }
+  if (!euInfo || !euInfo.membro) { await sb.auth.signOut(); return telaLogin('Sua conta ainda não foi aprovada. Peça para a Livia (ou o Samuel) liberar seu acesso no KGD Cloud.'); }
   S.nome = euInfo.nome || 'Equipe'; S.dono = !!euInfo.aprovador; S.admin = !!euInfo.admin; S.perms = euInfo.perms || {}; S.podeEscrever = true; aplicarPermissoesNav(); carregarFin();
-  document.getElementById('nav').style.display = '';
+  document.getElementById('nav').style.display = ''; main.style.marginLeft = '';
   const me = document.getElementById('me');
-  const temaBtn = h('button', { class: 'btn sm', style: 'margin-top:8px;margin-right:6px;background:#22252B;border-color:#2E3138;color:#C9CCD4', onclick: () => { const atual = document.documentElement.dataset.theme || 'auto'; const prox = { auto: 'dark', dark: 'light', light: 'auto' }[atual]; aplicarTema(prox); temaBtn.textContent = rotuloTema(prox); } }, rotuloTema(document.documentElement.dataset.theme || 'auto'));
-  me.replaceChildren(h('div', null, 'Você: ' + S.nome + (S.dono ? ' (aprova roteiros)' : '')), h('div', null, temaBtn, S.admin ? h('button', { class: 'btn sm', title: 'Equipe e permissões', 'aria-label': 'Equipe e permissões', style: 'margin-top:8px;margin-right:6px;background:#22252B;border-color:#2E3138;color:#C9CCD4', onclick: () => irPara('equipe') }, '⚙ Equipe') : null, h('button', { class: 'btn sm', style: 'margin-top:8px;background:#22252B;border-color:#2E3138;color:#C9CCD4', onclick: sair }, 'Sair')));
+  me.replaceChildren(h('div', { class: 'mecard' }, avatarDe(S.nome, 'av'), h('span', { class: 'tx' }, h('b', null, S.nome), h('span', null, S.dono ? 'Gerente geral' : 'Roteirista')),
+    h('button', { class: 'icobtn', title: 'Sair', 'aria-label': 'Sair', onclick: sair }, ic('logout', 17))));
+  document.getElementById('sino').onclick = (e) => { e.stopPropagation(); abrirNotificacoes(); };
   S.db = criarDb();
   main.replaceChildren(h('div', { class: 'empty' }, 'Carregando os dados da equipe…'));
   const fim = setTimeout(() => { if (!S.carregado) { S.carregado = true; render(); } }, 10000);
