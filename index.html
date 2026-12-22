@@ -37,6 +37,9 @@ a{color:#A9BFFF}
 svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:10px;border:2px solid transparent;background-clip:padding-box}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.field .falta, input.falta, textarea.falta { border-color:#FF8A3D !important; box-shadow:0 0 0 1px #FF8A3D inset; }
+.obr { font-size:11px; font-weight:600; color:var(--mute); }
+.field:has(.falta) .obr { color:#FF8A3D; }
 </style>
 </head>
 <body>
@@ -516,6 +519,12 @@ const fmtN = (n) => Number(n).toLocaleString('pt-BR');
 const fmtX = (x) => x == null ? '—' : x.toFixed(1).replace('.', ',') + '×';
 const median = (a) => { const s = [...a].sort((x, y) => x - y); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const palavras = (t) => ((t || '').trim().match(/\S+/g) || []).length;
+/* narração sem cabeçalhos: tira "Modelo Utilizado", "VOICEOVER", Opening/Closing/Chapter N e linhas de título de capítulo */
+const ehCabecalho = (l) => { const x = l.trim(); if (!x) return false;
+  if (/^(modelo utilizado|voiceover\b|opening\b|closing\b|chapter\s*\d+|cap[ií]tulo\s*\d+|#+\s)/i.test(x)) return true;
+  return x.split(/\s+/).length <= 12 && !/[.!?…"”'’)\]]$/.test(x); };
+const narracao = (t) => String(t || '').split('\n').filter((l) => !ehCabecalho(l)).map((l) => l.trim()).filter(Boolean).join('\n');
+const charsNarracao = (t) => narracao(t).replace(/\n/g, '').length;
 const eu = () => S.nome || 'Equipe';
 function toast(msg) { const t = h('div', { class: 'toast', role: 'status' }, msg); document.body.append(t); setTimeout(() => t.remove(), 3200); }
 
@@ -2861,6 +2870,27 @@ function travasRoteiro(txt) {
   const n4 = conta(/look at (the|this) (screen|photo|picture)|look right here/gi); if (n4) out.push(`Comando visual ("look at the screen…") aparece ${n4}×. A narração tem que ser só áudio.`);
   return out;
 }
+/* Depois do roteiro: preenche só os campos do briefing que estão vazios. O que não der fica em branco. */
+async function preencherCampos(it, partes, E, rec) {
+  const atual = S.itens.find((x) => x.id === it.id) || it; const vazio = (k) => !String(atual[k] || '').trim();
+  const c = {};
+  const abertura = (partes.find((p) => p.nome === 'Opening') || partes[0] || {}).txt || '';
+  if (vazio('gancho') && abertura) { const ws = narracao(abertura).split(/\s+/); let g2 = ws.slice(0, 40).join(' '); const fimFrase = g2.search(/[.!?…][^.!?…]*$/); if (fimFrase > 80) g2 = g2.slice(0, fimFrase + 1); c.gancho = g2; }
+  if (vazio('thumb') && E.thumb && (E.thumb.esquerda || E.thumb.direita || E.thumb.lower)) c.thumb = [E.thumb.lower, E.thumb.esquerda && 'Esquerda: ' + E.thumb.esquerda, E.thumb.direita && 'Direita: ' + E.thumb.direita].filter(Boolean).join('\n');
+  if (vazio('referencia') && rec[0] && rec[0].url) c.referencia = rec[0].url;
+  if (vazio('fontes') && rec.length) c.fontes = rec.map((r) => `${r.canal} — ${r.titulo} — ${r.url}`).join('\n');
+  if (vazio('subnicho') || vazio('angulo')) {
+    try {
+      const temas = [...new Set(S.itens.filter((i) => i.canal === atual.canal).map((i) => (i.subnicho || '').trim()).filter(Boolean))].slice(0, 40);
+      const r = lerJSON(await gemini(`Título do vídeo: ${atual.titulo || ''}\nEsqueleto: ${E.modelo}; capítulos: ${E.capitulos.map((x) => x.titulo).join(' | ')}\nTemas que o canal já usa: ${temas.join(', ') || '(nenhum)'}\n\nResponda SÓ com JSON {"tema":"...","angulo":"..."}: tema = 1 a 3 palavras, de preferência um dos temas que o canal já usa; angulo = em português, uma frase curta dizendo o que é novo neste vídeo (a premissa).`, { json: true, max: 400 }));
+      if (vazio('subnicho') && r.tema) c.subnicho = String(r.tema).slice(0, 60);
+      if (vazio('angulo') && r.angulo) c.angulo = String(r.angulo).slice(0, 200);
+    } catch (e) { /* fica em branco */ }
+  }
+  if (Object.keys(c).length) salvar(it.id, c);
+  const nomes = { gancho: 'gancho', thumb: 'conceito da thumb', subnicho: 'tema', angulo: 'ângulo', referencia: 'vídeo de referência', fontes: 'fontes' };
+  return Object.keys(nomes).filter((k) => vazio(k) && !c[k]).map((k) => nomes[k]);
+}
 function painelGemini(it) {
   S.gem = S.gem || {}; const g = S.gem[it.id] || {};
   const c = CH[it.canal]; const rec = it.rec2 || []; const esq = it.esq2 || null;
@@ -2939,7 +2969,9 @@ Responda SÓ com JSON: {"modelo":"Modelo A - Dossie Investigativo | Modelo B - C
       }
       const final = `Modelo Utilizado: ${E.modelo}\nVOICEOVER\n\n` + partes.map((p) => `${p.nome}\n${p.txt}`).join('\n\n');
       salvar(it.id, { roteiro: final, roteiroV2: true, roteiroGeradoEm: Date.now(), ...((it.etapa || 0) < 1 ? { etapa: 1 } : {}), ...(it.roteiro ? { roteiroAnterior: it.roteiro } : {}) });
-      fim('Roteiro pronto. Confira a revisão final abaixo e envie para a Livia.');
+      status('Preenchendo os outros campos…');
+      const vazios = await preencherCampos(it, partes, E, rec).catch(() => null);
+      fim('Roteiro pronto' + (vazios && vazios.length ? `. Não consegui preencher: ${vazios.join(', ')} (ficaram em branco).` : ' e campos preenchidos.') + ' Confira a revisão final abaixo e envie para a Livia.');
     } catch (e) { if (partes.length) salvar(it.id, { roteiro: `Modelo Utilizado: ${E.modelo}\nVOICEOVER\n\n` + partes.map((p) => `${p.nome}\n${p.txt}`).join('\n\n') }); fim('', (e.message === 'Cancelado.' ? '' : e.message) + (partes.length ? ` (salvei as ${partes.length} partes que ficaram prontas)` : '')); }
   };
   /* ---------- tela ---------- */
@@ -2954,7 +2986,7 @@ Responda SÓ com JSON: {"modelo":"Modelo A - Dossie Investigativo | Modelo B - C
   const E = it.esq2;
   const campo = (obj, k, rot, linhas) => h('label', { class: 'field' }, rot, h('textarea', { rows: linhas || 2, value: obj[k] || '', oninput: (e) => { obj[k] = e.target.value; }, onchange: salvarEsq }));
   const rev = it.roteiro ? travasRoteiro(it.roteiro.replace(/Princess Catherine/g, '')) : [];
-  const chars = it.roteiro ? it.roteiro.replace(/^Modelo Utilizado:.*\n?VOICEOVER\n?/i, '').length : 0; const alvo = ALVO_ROTEIRO();
+  const chars = it.roteiro ? charsNarracao(it.roteiro) : 0; const alvo = ALVO_ROTEIRO();
   const usados = it.roteiro && E ? rec.filter((r) => E.capitulos.some((c2) => (c2.base || []).includes(r.id))) : [];
   return h('section', { class: 'panel stack', style: 'gap:14px;border-color:#B9A6F0' },
     h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Roteiro com IA'), h('span', { class: 'sub' }, it.dataPost ? 'Postar ' + fmtDia(it.dataPost) : '')),
@@ -3062,7 +3094,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22z';
+const VERSAO = '2026-12-22za';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -4141,17 +4173,21 @@ function pgIdeias() {
 function campoTitulo(it) {
   const postado = it.fase === 'producao' && ((it.etapa || 0) >= 6 || (it.dataPost && it.dataPost < hoje() && it.metricas));
   const nota = h('div', { style: 'margin-top:4px' }); const pinta = (t) => nota.replaceChildren(painelNotaTitulo(t, it.canal, it.dataPost, it.id));
-  const inp = h('input', { type: 'text', value: it.titulo || '', oninput: (e) => { clearTimeout(inp._t); inp._t = setTimeout(() => pinta(e.target.value), 250); },
+  const inp = h('input', { type: 'text', class: (it.titulo || '').trim() ? '' : 'falta', value: it.titulo || '', oninput: (e) => { inp.classList.toggle('falta', !e.target.value.trim()); clearTimeout(inp._t); inp._t = setTimeout(() => pinta(e.target.value), 250); },
     onchange: (e) => { const v = e.target.value; const tr = postado ? registrarTroca(it, v, false) : null; salvar(it.id, { titulo: v, ...(tr ? { trocas: tr } : {}) }); if (tr) toast('Troca de título guardada com o CTR de antes.'); } });
   pinta(it.titulo || '');
-  return h('div', { class: 'stack', style: 'gap:4px' }, h('label', { class: 'field' }, 'Título' + (postado ? ' (vídeo publicado: trocar aqui fica no histórico)' : ''), inp), h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer;font-size:12px' }, 'Nota do título'), nota));
+  return h('div', { class: 'stack', style: 'gap:4px' }, h('label', { class: 'field' }, h('span', null, 'Título' + (postado ? ' (vídeo publicado: trocar aqui fica no histórico)' : ''), ' ', h('span', { class: 'obr' }, 'obrigatório')), inp), h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer;font-size:12px' }, 'Nota do título'), nota));
 }
 function editor(it, ondeFica) {
   const up = (campo) => (e) => salvar(it.id, { [campo]: e.target.type === 'number' ? (e.target.value === '' ? null : +e.target.value) : e.target.value });
-  const campo = (label, k, tipo, extra) => h('label', { class: 'field' }, label, h(tipo === 'area' ? 'textarea' : 'input', { type: tipo === 'area' ? null : (tipo || 'text'), value: it[k] || '', onchange: up(k), rows: tipo === 'area' ? 2 : null, ...extra }));
+  const OBRIG = { thumb: 1, gancho: 1 };
+  const marca = (el, v) => el.classList.toggle('falta', !String(v || '').trim());
+  const campo = (label, k, tipo, extra) => { const el = h(tipo === 'area' ? 'textarea' : 'input', { type: tipo === 'area' ? null : (tipo || 'text'), value: it[k] || '', onchange: up(k), rows: tipo === 'area' ? 2 : null, ...(OBRIG[k] ? { oninput: (e) => marca(e.target, e.target.value) } : {}), ...extra });
+    if (OBRIG[k]) marca(el, it[k]);
+    return h('label', { class: 'field' }, OBRIG[k] ? h('span', null, label, ' ', h('span', { class: 'obr' }, 'obrigatório')) : label, el); };
   const status = APROV[it.aprovacao || 'rascunho'];
   const cont = h('span', { class: 'sub', style: 'color:var(--ink);font-weight:600' });
-  const atualizaCont = (t) => { const w = palavras(t); cont.textContent = `${w} palavras · ≈ ${(w / 150).toFixed(1).replace('.', ',')} min de vídeo`; };
+  const atualizaCont = (t) => { const nar = narracao(t); const w = palavras(nar); cont.textContent = `${fmtN(nar.replace(/\n/g, '').length)} caracteres · ${w} palavras · ≈ ${(w / 150).toFixed(1).replace('.', ',')} min de vídeo`; cont.title = 'Conta só a narração: sem títulos de capítulo, Opening/Closing, "Modelo Utilizado" e VOICEOVER.'; };
   let timer;
   const texto = h('textarea', { id: 'roteiro-' + it.id, value: it.roteiro || '', placeholder: 'Escreva ou cole o roteiro aqui. O contador estima a duração (≈ 150 palavras por minuto).', style: 'min-height:440px;font-size:16px',
     oninput: (e) => { atualizaCont(e.target.value); clearTimeout(timer); const v = e.target.value; timer = setTimeout(() => salvar(it.id, { roteiro: v }), 1500); },
