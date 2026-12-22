@@ -1635,8 +1635,8 @@ ${lst(e.top)}
 O QUE NÃO FUNCIONOU (não repita o formato nem o ângulo):
 ${lst(e.ruins)}
 
-CAMINHOS INDIRETOS (em vez de dizer a frase direta da esquerda, conte o fato da direita: o público conclui sozinho e parece notícia nova):
-${rotulosDoCanal(canal).slice(0, 14).map((r) => `- "${r.original}" → "${r.novo}"`).join('\n')}
+A MESMA IDEIA CONTADA DE OUTROS JEITOS (varie entre essas formas para a história parecer nova):
+${rotulosDoCanal(canal).slice(0, 14).map((r) => `- "${r.original}" = ${(r.novos && r.novos.length ? r.novos : [r.novo]).map((t) => '"' + t + '"').join(' = ')}`).join('\n')}
 
 PEDIDO:
 ${pedido}
@@ -2313,68 +2313,53 @@ function consequenciasDoCanal(canal) {
     .filter((c) => c.n).sort((a, b) => (b.x * Math.min(1, b.n / 3)) - (a.x * Math.min(1, a.n / 3)));
 }
 const ROTULOS_BASE = [
-  { original: 'A Meghan não é a mãe de Archie e Lili', novo: 'Archie e Lili são meio-irmãos ("Half-Siblings")', por_que: 'Se são meio-irmãos, têm mães diferentes: o público conclui sozinho. Validou no TDS.' },
-  { original: 'A Meghan usou barriga de aluguel', novo: 'O Harry doou o DNA para gerar o filho', por_que: 'Se foi preciso o Harry doar o DNA, a Meghan não gerou a criança.' },
+  { original: 'A Meghan não é a mãe', novos: ['Archie e Lili são meio-irmãos ("Half-Siblings")', 'O Harry doou o DNA', 'Ninguém viu a Meghan grávida', 'A barriga dela era falsa'], novo: 'Archie e Lili são meio-irmãos', por_que: '' },
+  { original: 'O Harry tem uma nova namorada', novos: ['O Harry pediu o divórcio', 'O Harry apareceu com uma mulher misteriosa', 'O Harry quer uma mulher mais nova que a Meghan'], novo: 'O Harry pediu o divórcio', por_que: '' },
 ];
 function rotulosDoCanal(canal) { const meus = (((S.config || {}).rotulos || {}).lista) || []; const extra = (((S.iaDocs || {}).rotulos_ia || {}).lista) || []; const ia = (dossie(canal) || {}).rotulos || []; const vistos = new Set(); return [...ROTULOS_BASE, ...meus, ...extra, ...ia].filter((r) => r && r.original && r.novo && !vistos.has(normT(r.novo)) && vistos.add(normT(r.novo))); }
 /* "Mesmo sentido, contexto diferente": em vez de trocar a palavra, conta um OUTRO FATO que leva o público à mesma conclusão sozinho.
    Ex.: "a Meghan não é a mãe" → "Archie e Lili são meio-irmãos" (se são meio-irmãos, têm mães diferentes).
         "barriga de aluguel" → "Harry doou o DNA" (se ele doou, ela não gerou). */
 const PROMPT_INDIRETO = (base, top, temas, n) => `Você é o roteirista mais criativo do nicho da família real britânica (Harry e Meghan) no YouTube.
-Sua tarefa NÃO é achar sinônimo nem trocar palavra. É achar o CAMINHO INDIRETO: um OUTRO FATO, em OUTRO CONTEXTO, que faz o público chegar SOZINHO à mesma conclusão polêmica, sem que a gente diga a frase direta. O público "descobre" a história, e por isso parece notícia nova.
+Tarefa: para cada IDEIA CENTRAL polêmica do canal, crie VÁRIAS formas diferentes de contar a mesma coisa. Não é sinônimo: cada forma é um contexto diferente que leva o público à mesma conclusão.
 
-COMO FUNCIONA (exemplos reais que validaram):
-1) Afirmação direta: "A Meghan não é a mãe de Archie e Lili."
-   Caminho indireto: "Archie e Lili são meio-irmãos (Half-Siblings)."
-   Por que leva lá: se são meio-irmãos, têm mães diferentes — logo a Meghan não pode ser a mãe dos dois. Ninguém disse "ela não é a mãe", o público conclui.
-2) Afirmação direta: "A Meghan usou barriga de aluguel."
-   Caminho indireto: "O Harry doou o DNA para gerar o filho."
-   Por que leva lá: se foi preciso o Harry DOAR o DNA, a criança não foi gerada pela Meghan. O foco sai dela e vai para um ato dele.
+O ESPÍRITO (exemplos da dona do canal):
+- "A Meghan não é a mãe" = "Archie e Lili são meio-irmãos" = "o Harry doou o DNA" = "ninguém viu a Meghan grávida" = "a barriga dela era falsa".
+- "O Harry tem uma nova namorada" = "o Harry pediu o divórcio" = "o Harry apareceu com uma mulher misteriosa" = "o Harry quer uma mulher mais nova que a Meghan".
 
-O QUE NÃO SERVE (é só trocar palavra no mesmo contexto):
-- "Barriga de aluguel" → "Moonbump Fraud" / "Fraude da barriga falsa" (mesma acusação, só outro nome)
-- "Brigas por dinheiro" → "Auditoria financeira" (mesma coisa com cara séria)
-- "Crise no casamento" → "Plano de separação de emergência" (mesmo contexto)
+REGRAS:
+- Frases CURTAS, simples e amplas, de 4 a 12 palavras, no nível de manchete de fofoca. O público (mulheres de 45 a 75+ anos) entende em 1 segundo.
+- NADA específico demais ou inventado: sem nomes de hotéis, números de quarto, cidades, médicos, documentos técnicos, datas exatas. Pense "o Harry apareceu com uma mulher misteriosa", não "o Harry reservou o quarto 302 do hotel Goring".
+- Nada técnico: impostos, contratos, registros, leis, burocracia. É drama de família: amor, traição, ciúme, filhos, mãe, pai, irmãos, dinheiro, família real, vingança, solidão, humilhação.
+- Cada forma precisa ser uma porta de entrada diferente: outra pessoa, outro gesto, outra consequência, outro ponto de vista (do Harry, da Meghan, do Rei, do William, da Kate, das crianças, da Doria, do Thomas).
+- As ideias centrais saem das HISTÓRIAS que mais validaram nos títulos abaixo.
 
-TÉCNICAS para achar o caminho indireto (use várias, sempre no mundo do drama de família):
-- Parentesco que só fecha se a história for verdade (meio-irmãos, "o verdadeiro pai", a avó que não reconhece o neto, o padrinho escolhido).
-- Um gesto ou ato de OUTRA pessoa que só faz sentido se a história for verdade (Harry doou o DNA, Kate se recusou a abraçar, o Rei não mandou presente, Doria se mudou, a babá pediu demissão).
-- Um objeto do dia a dia que entrega tudo (a aliança sumiu, a foto foi apagada, o cartão de Natal veio sem o nome dele, a carta voltou fechada, o quarto das crianças vazio).
-- Uma ausência que grita (ninguém viu, nunca há foto, ele não apareceu no aniversário, o nome dela sumiu da lista de convidados).
-- Uma reação que denuncia (o Harry chorou ao ver, a Meghan saiu da sala, o William sorriu, a plateia ficou em silêncio).
-- Um comportamento das crianças ou dos funcionários (Archie chama outra pessoa de mãe, os seguranças trocaram de lado, a funcionária foi demitida no dia seguinte).
-- Uma data ou idade que não fecha (meses, viagens, a barriga na foto).
-
-Caminhos que já usamos (não repita):
+Já temos (não repita):
 ${base}
 
-O NOSSO NICHO (leia TODOS antes de criar; é daqui que os caminhos saem). Títulos reais dos nossos canais, do que mais deu views para o menos:
+O NOSSO NICHO (títulos reais, do que mais deu views para o menos):
 ${top}
-
-REGRA DE OURO: os caminhos têm que nascer das HISTÓRIAS desses títulos e falar a língua deles. Nosso público são mulheres de 45 a 75+ anos do Reino Unido, EUA, Canadá e Austrália, que amam drama de família, segredo, traição, filhos, casamento, dinheiro e a família real. Elas entendem na hora: fotos, anel, aliança, carta, bilhete, mensagem, presente, aniversário, Natal, batizado, escola das crianças, babá, funcionários, vizinhos de Montecito, Doria, Thomas Markle, Samantha, William, Kate, o Rei, a Rainha, Diana, Lady C, Tom Bower.
-PROIBIDO (não tem nada a ver com o canal e ninguém clica): impostos, domicílio fiscal, patentes, registro de marcas, numeração consular, curadoria, ducado e finanças técnicas, trusts, burocracia, linguagem de advogado ou contador. Se a ideia precisa de explicação técnica, ela está errada.
-Cada caminho deve partir de UM título nosso (diga qual em "baseado_em") e mostrar outra porta de entrada emocional para a mesma conclusão.
 
 Temas do canal:
 ${temas}
 
-Crie ${n} caminhos indiretos novos, espalhados por temas diferentes (filhos e DNA, casamento e divórcio, dinheiro, família Markle, família real e títulos, passado da Meghan, Harry). Escreva "original" e "novo" em PORTUGUÊS, de forma concreta (o "novo" pode ter o termo em inglês entre aspas, como "Half-Siblings"). Respeite os limites: nada de crime, tribunal ou exame de laboratório apresentado como fato consumado; nada sexual; nada de doença ou morte.
-Responda SÓ com JSON: {"rotulos":[{"baseado_em":"o título nosso de onde saiu","original":"a afirmação direta que NÃO vamos dizer","novo":"o fato indireto, em outro contexto, simples e emocional","como_leva":"se [novo], então [original] — em 1 frase","exemplo_titulo":"um título em inglês no MESMO estilo dos nossos títulos, usando o caminho indireto"}]}`;
+Crie ${n} ideias centrais diferentes, cada uma com 5 formas. Tudo em português.
+Responda SÓ com JSON: {"rotulos":[{"original":"a ideia central polêmica, curta","novos":["forma 1","forma 2","forma 3","forma 4","forma 5"],"exemplo_titulo":"um título em inglês no estilo dos nossos usando uma das formas","baseado_em":"o título nosso que inspirou"}]}`;
 async function gerarRotulos(canal) {
   if (S.rotCarregando) return; S.rotCarregando = true; render();
   try {
-    const base = rotulosDoCanal(canal).map((r) => `- "${r.original}" → "${r.novo}"`).join('\n');
+    const base = rotulosDoCanal(canal).map((r) => `- "${r.original}" = ${(r.novos && r.novos.length ? r.novos : [r.novo]).map((t) => '"' + t + '"').join(' = ')}`).join('\n');
     const todosT = S.itens.filter((i) => i.fase === 'producao' && i.titulo && vw(i) && ['TDS', 'TCW', canal].includes(i.canal)).sort((a, b) => vw(b) - vw(a));
     const top = [...new Map(todosT.map((i) => [normT(i.titulo), i])).values()].slice(0, 140).map((i) => `- [${i.canal}] ${i.titulo} (${fmtK(vw(i))})`).join('\n');
     const temas = radar(canal).map((t) => '- ' + t.nome + ' (' + t.st + ')').join('\n');
-    const p = PROMPT_INDIRETO(base, top, temas, 14);
+    const p = PROMPT_INDIRETO(base, top, temas, 10);
     const r = lerJSON(await iaLivre(p, { json: true, max: 6000 }));
     const PROIB = /impost|fiscal|tribut|patente|marca registrada|registro de marca|consular|curadoria|ducado|duchy|trust|domic[ií]lio|contador|auditor|cart[oó]rio/i;
-    const novos = (r.rotulos || []).filter((x) => x && x.original && x.novo && !PROIB.test(x.novo + ' ' + (x.como_leva || ''))).map((x) => ({ base: String(x.baseado_em || '').slice(0, 160), original: String(x.original).slice(0, 160), novo: String(x.novo).slice(0, 200), por_que: String(x.como_leva || x.por_que || '').slice(0, 260), titulo: String(x.exemplo_titulo || '').slice(0, 140), ia: true, prov: S.ultimoProv || '' }));
+    const novos = (r.rotulos || []).filter((x) => x && x.original && (x.novo || (x.novos || []).length)).map((x) => ({ ...x, novos: (x.novos || []).filter((t) => t && !PROIB.test(t)).slice(0, 6), novo: x.novo || ((x.novos || []).filter((t) => t && !PROIB.test(t))[0] || '') })).filter((x) => x.novo).map((x) => ({ novos: x.novos.map((t) => String(t).slice(0, 140)), base: String(x.baseado_em || '').slice(0, 160), original: String(x.original).slice(0, 160), novo: String(x.novo).slice(0, 200), por_que: String(x.como_leva || x.por_que || '').slice(0, 260), titulo: String(x.exemplo_titulo || '').slice(0, 140), ia: true, prov: S.ultimoProv || '' }));
     if (!novos.length) throw new Error('A IA não trouxe novos caminhos. Tente de novo.');
     const lista = novos; /* cada geração substitui a anterior da IA (os seus e os de base ficam) */
     S.iaDocs = { ...(S.iaDocs || {}), rotulos_ia: { lista, em: Date.now() } }; await salvarDoc('ia/rotulos_ia', { lista, em: Date.now() });
-    toast(`${novos.length} outros nomes novos${S.ultimoProv ? ' (' + S.ultimoProv + ')' : ''}.`);
+    toast(`${novos.length} ideias com novas formas${S.ultimoProv ? ' (' + S.ultimoProv + ')' : ''}.`);
   } catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
   S.rotCarregando = false; render();
 }
@@ -2437,9 +2422,12 @@ function laboratorio(canal) {
   } else if (aba === 'rotulos') {
     const rs = rotulosDoCanal(canal); const o = h('input', { type: 'text', placeholder: 'Como todo mundo fala (ex.: barriga de aluguel)' }); const n = h('input', { type: 'text', placeholder: 'O outro nome (ex.: Harry doou o DNA)' });
     corpo = h('div', { class: 'stack', style: 'gap:12px' },
-      h('div', { class: 'row', style: 'justify-content:space-between;gap:10px;flex-wrap:wrap' }, h('span', { class: 'sub', style: 'font-weight:400' }, 'Mesmo sentido, contexto diferente: um outro fato que faz o público chegar sozinho à conclusão (meio-irmãos → ela não é a mãe; Harry doou o DNA → ela não gerou). A IA usa esta lista nos títulos.'),
-        h('button', { class: 'btn sm dark', disabled: !!S.rotCarregando, onclick: () => gerarRotulos(canal) }, ic('spark', 14), S.rotCarregando ? 'Pensando fora da caixa…' : 'Criar 14 caminhos indiretos')),
-      h('div', { class: 'stack', style: 'gap:6px' }, rs.map((r) => h('div', { class: 'rot' }, h('span', { style: 'color:var(--mute);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.25)' }, r.original), ic('right', 14), h('b', null, r.novo), r.por_que ? h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;flex-basis:100%' }, r.por_que) : null, r.titulo ? h('span', { style: 'font-size:12.5px;flex-basis:100%;color:#C9B8FF' }, r.titulo) : null, r.base ? h('span', { class: 'sub', style: 'font-weight:400;font-size:11.5px;flex-basis:100%' }, 'Saiu de: ' + r.base) : null,
+      h('div', { class: 'row', style: 'justify-content:space-between;gap:10px;flex-wrap:wrap' }, h('span', { class: 'sub', style: 'font-weight:400' }, 'A mesma ideia contada de outro jeito: "nova namorada" = "pediu o divórcio" = "mulher misteriosa" = "quer uma mais nova". Clique numa forma para usar. A IA dos títulos também usa esta lista.'),
+        h('button', { class: 'btn sm dark', disabled: !!S.rotCarregando, onclick: () => gerarRotulos(canal) }, ic('spark', 14), S.rotCarregando ? 'Pensando fora da caixa…' : 'Criar 10 ideias com 5 formas cada')),
+      h('div', { class: 'stack', style: 'gap:6px' }, rs.map((r) => (r.novos && r.novos.length > 1) ? h('div', { class: 'rot', style: 'flex-direction:column;align-items:flex-start' },
+        h('b', { style: 'font-size:14.5px' }, r.original), h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, r.novos.map((t) => h('button', { class: 'cchip', style: 'flex-direction:row;gap:6px', title: 'Usar esta forma na caixa', onclick: () => usarCriativo(canal, { ideia: t }, 'Mesma ideia: ' + r.original) }, '= ' + t))),
+        r.titulo ? h('span', { style: 'font-size:12.5px;color:#C9B8FF' }, r.titulo) : null, r.base ? h('span', { class: 'sub', style: 'font-weight:400;font-size:11.5px' }, 'Saiu de: ' + r.base) : null)
+        : h('div', { class: 'rot' }, h('span', { style: 'color:var(--mute);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.25)' }, r.original), ic('right', 14), h('b', null, r.novo), r.por_que ? h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;flex-basis:100%' }, r.por_que) : null, r.titulo ? h('span', { style: 'font-size:12.5px;flex-basis:100%;color:#C9B8FF' }, r.titulo) : null, r.base ? h('span', { class: 'sub', style: 'font-weight:400;font-size:11.5px;flex-basis:100%' }, 'Saiu de: ' + r.base) : null,
         h('button', { class: 'btn sm', style: 'margin-left:auto', onclick: () => usarCriativo(canal, { ideia: r.novo + ' (a história de "' + r.original + '" com outro nome)' }, 'Outro nome: ' + r.original) }, 'Usar')))),
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, o, n, h('button', { class: 'btn sm dark', onclick: () => { if (!o.value.trim() || !n.value.trim()) return toast('Preencha os dois.'); const lista = [...((((S.config || {}).rotulos || {}).lista) || []), { original: o.value.trim(), novo: n.value.trim(), por: eu() }]; salvarDoc('config/rotulos', { lista, em: Date.now() }); toast('Guardado. A IA passa a usar.'); } }, 'Adicionar')));
   } else if (aba === 'testar') {
@@ -2757,7 +2745,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22n';
+const VERSAO = '2026-12-22o';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
