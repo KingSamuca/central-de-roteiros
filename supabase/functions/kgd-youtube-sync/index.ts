@@ -307,7 +307,15 @@ async function atualizarReddit(forcar: boolean) {
     for (const t of ['day', 'week']) {
       try {
         const r = await fetch(`https://www.reddit.com/r/${sub}/top.json?t=${t}&limit=25&raw_json=1`, { headers: { 'User-Agent': 'web:central-de-roteiros:1.0 (by /u/kgd_central)' } });
-        if (!r.ok) { falhas.push(`${sub}:${r.status}`); break; }
+        if (!r.ok) { /* o JSON costuma ser bloqueado para servidores: tenta o feed RSS público */
+          const rr = await fetch(`https://www.reddit.com/r/${sub}/top/.rss?t=${t}&limit=25`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; central-de-roteiros/1.0)' } });
+          if (!rr.ok) { falhas.push(`${sub}:${r.status}/${rr.status}`); break; }
+          const xml = await rr.text(); const ents = xml.split('<entry>').slice(1);
+          const tira = (x: string, tag: string) => { const m = x.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`)); return m ? m[1] : ''; };
+          const limpa = (x: string) => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          ents.forEach((e, k) => { const link = (e.match(/<link href="([^"]+)"/) || [])[1] || ''; posts.push({ sub, id: link || sub + k, titulo: limpa(tira(e, 'title')).slice(0, 300), texto: limpa(tira(e, 'content')).slice(0, 400), score: 25 - k, coms: 0, url: link, criado: Date.parse(tira(e, 'updated')) || 0, periodo: t }); });
+          break;
+        }
         const j = await r.json();
         for (const c of j?.data?.children || []) { const d = c.data || {}; if (d.stickied || d.over_18) continue;
           posts.push({ sub, id: d.id, titulo: String(d.title || '').slice(0, 300), texto: String(d.selftext || '').slice(0, 400), score: d.score || 0, coms: d.num_comments || 0, url: 'https://www.reddit.com' + (d.permalink || ''), criado: (d.created_utc || 0) * 1000, periodo: t }); }
@@ -317,7 +325,7 @@ async function atualizarReddit(forcar: boolean) {
   }
   const uniq: Record<string, any> = {}; posts.forEach((p) => { if (!uniq[p.id]) uniq[p.id] = p; });
   const lista = Object.values(uniq).sort((a: any, b: any) => (b.coms * 3 + b.score) - (a.coms * 3 + a.score)).slice(0, 80);
-  if (lista.length) await admin.from('kgd_roteiros_docs').upsert({ path: 'ia/reddit', data: { em: Date.now(), posts: lista, falhas } });
+  await admin.from('kgd_roteiros_docs').upsert({ path: 'ia/reddit', data: { em: Date.now(), posts: lista.length ? lista : (ja?.data?.posts || []), falhas } });
   return { n: lista.length, falhas };
 }
 

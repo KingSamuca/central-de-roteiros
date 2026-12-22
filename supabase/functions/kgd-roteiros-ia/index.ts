@@ -175,6 +175,20 @@ Deno.serve(async (req) => {
     catch (e) { return json({ erro: `${PROV[pv].nome}: ${(e as Error).message}`.slice(0, 300), limite }, 502); }
   }
 
+  if (b?.acao === 'livre') {
+    // pedido livre num provedor escolhido (Claude ou GPT para tarefas que não precisam do Gemini; cai no próximo se faltar a chave)
+    const prompt = String(b.prompt || '').slice(0, 120000);
+    if (!prompt) return json({ erro: 'Pedido vazio.' }, 400);
+    const ls = disponiveis(); const ordem = [...(Array.isArray(b.ordem) ? b.ordem : [b.provedor]), 'claude', 'gpt', 'gemini'].filter((p: any, i: number, a: any[]) => ls.includes(p) && a.indexOf(p) === i) as Prov[];
+    if (!ordem.length) return json({ erro: 'Nenhuma chave de IA configurada no Supabase.' }, 503);
+    let ultimoErro = '';
+    for (const pv of ordem) {
+      try { return json({ provedor: pv, texto: await chamar(pv, prompt, b.json !== false, Math.min(Math.max(+b.max || 8192, 512), 32768)) }); }
+      catch (e) { ultimoErro = `${PROV[pv].nome}: ${(e as Error).message}`; }
+    }
+    return json({ erro: ultimoErro.slice(0, 300), limite }, 502);
+  }
+
   const lista = disponiveis();
   if (!lista.length) return json({ erro: 'Nenhuma chave de IA configurada no Supabase (ANTHROPIC_API_KEY, OPENAI_API_KEY ou GEMINI_API_KEY).' }, 503);
   const p: Prov = lista.includes(b.provedor) ? b.provedor : lista[0];
