@@ -9,7 +9,8 @@ export const ST: Record<string, [string, string, number, number]> = { // emoji, 
   upload: ['📦', 'Editado, falta o upload', 0x5865f2, 3], nao_listado: ['🔒', 'Não listado, falta a capa', 0xeb459e, 4],
   agendado: ['📅', 'Agendado', 0x23a55a, 5], publicado: ['🚀', 'Publicado', 0x23a55a, 5],
 };
-type E = any; type Arq = { nome: string; texto: string };
+import { ehParte, paragrafos, word } from './word.ts';
+type E = any; type Arq = { nome: string; texto?: string; dados?: Uint8Array };
 export const nome = (e: E) => `${e.canal} ${e.numero}${e.teste ? ' (teste)' : ''}`;
 export const quando = (d: string | number, f = 't') => `<t:${Math.floor((typeof d === 'number' ? d : Date.parse(d)) / 1000)}:${f}>`;
 export const dura = (s: number) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; };
@@ -59,7 +60,10 @@ export function linksDoItem(d: any): string[] {
 }
 // Arquivo do editor no padrão dos Google Docs da equipe: título, links e roteiro, sem as marcas internas do modelo.
 export function montaRoteiro(titulo: string, links: string[], roteiro: string): string {
-  const corpo = roteiro.replace(/\r/g, '').split('\n').filter((l) => !/^\s*\[?\s*(modelo utilizado\b.*|voiceover)\s*:?\s*\]?\s*$/i.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const linhas = roteiro.replace(/\r/g, '').split('\n').filter((l) => !/^\s*\[?\s*(modelo utilizado\b.*|voiceover)\s*:?\s*\]?\s*$/i.test(l));
+  // O nome de cada parte fica sempre igual: uma linha vazia antes e nenhuma depois.
+  const junta = linhas.filter((l, i) => l.trim() || !ehParte(linhas.slice(0, i).reverse().find((x) => x.trim()) || '')).join('\n');
+  const corpo = paragrafos(junta).replace(/\n{3,}/g, '\n\n').trim();
   const temTitulo = corpo.startsWith(titulo.trim()); const faltam = links.filter((u) => !corpo.includes(u) && !corpo.includes(encurta(u).replace('youtu.be/', 'watch?v=')));
   if (temTitulo) return faltam.length ? corpo.replace(titulo.trim(), () => titulo.trim() + '\n\n' + faltam.join('\n')) : corpo;
   return [titulo.trim(), faltam.join('\n'), corpo].filter(Boolean).join('\n\n');
@@ -68,7 +72,7 @@ export function montaRoteiro(titulo: string, links: string[], roteiro: string): 
 const temRoteiro = (e: E) => !!e.iniciado_em && ['producao', 'pausado', 'problema', 'upload'].includes(e.status);
 export function anexos(e: E): Arq[] {
   const a: Arq[] = [];
-  if (temRoteiro(e)) a.push({ nome: `${e.canal}_${e.numero}_roteiro.txt`, texto: '\ufeff' + e.roteiro });
+  if (temRoteiro(e)) a.push({ nome: `${e.canal}_${e.numero}_roteiro.docx`, dados: word(e.roteiro) }); // Word: o Auto Editor só lê .docx
   // Tudo do upload em um arquivo: serve no celular e quando o texto não cabe na mensagem.
   if (e.status === 'upload') a.push({ nome: `${e.canal}_${e.numero}_upload.txt`, texto: `\ufeffTÍTULO\n\n${e.titulo}\n\n\nDESCRIÇÃO\n\n${e.descricao || '(não preenchida)'}\n\n\nCOMENTÁRIO COM OS CRÉDITOS\n\n${creditos(e.creditos) || '(sem links)'}\n` });
   return a;

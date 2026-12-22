@@ -196,6 +196,12 @@ const COMANDOS = [{ name: 'painel', description: 'Mostra quem está produzindo o
 async function interno(b: any) {
   if (b.acao === 'entregar') return await entregar(b);
   if (b.acao === 'central') return await central(b.pedido, null);
+  if (b.acao === 'reenviar') { // manda de novo o arquivo ao editor, trocando a mensagem anterior; a etapa e o tempo não mudam
+    const [e] = await db(`kgd_bot_entregas?id=eq.${b.id}`); if (!e) throw new Error('entrega não encontrada');
+    e.roteiro = montaRoteiro(e.titulo, linksDoItem({ roteiro: e.roteiro }), e.roteiro);
+    await db(`kgd_bot_entregas?id=eq.${e.id}`, { method: 'PATCH', body: JSON.stringify({ roteiro: e.roteiro }) });
+    await renova(e, String(b.recado)); return { msg: e.msg_id, arquivos: anexos(e).map((x) => [x.nome, x.dados?.length ?? x.texto?.length]) };
+  }
   if (b.acao === 'lembrar') return await lembrar();
   if (b.acao === 'limpar_testes') return await limpar();
   if (b.acao === 'comandos') return (await discord('PUT', `/applications/${(await config()).app_id}/commands`, COMANDOS)).map((x: any) => x.name);

@@ -24,14 +24,14 @@ export async function quemPede(sessao: string): Promise<string | null> {
   return p ? id : null;
 }
 
-export async function discord(method: string, path: string, body?: any, arquivos: { nome: string; texto: string }[] = []) {
+export async function discord(method: string, path: string, body?: any, arquivos: { nome: string; texto?: string; dados?: Uint8Array }[] = []) {
   for (let i = 0; ; i++) {
     const headers: Record<string, string> = { authorization: `Bot ${Deno.env.get('DISCORD_BOT_TOKEN')}` };
     let b: BodyInit | undefined;
     if (arquivos.length) {
       const f = new FormData();
       f.append('payload_json', JSON.stringify({ ...body, attachments: arquivos.map((a, id) => ({ id, filename: a.nome })) }));
-      arquivos.forEach((a, n) => f.append(`files[${n}]`, new Blob([a.texto], { type: 'text/plain; charset=utf-8' }), a.nome));
+      arquivos.forEach((a, n) => f.append(`files[${n}]`, new Blob([(a.dados ?? a.texto) as BlobPart], { type: a.dados ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'text/plain; charset=utf-8' }), a.nome));
       b = f;
     } else if (body !== undefined) { headers['content-type'] = 'application/json'; b = JSON.stringify(body); }
     const r = await fetch(API + path, { method, headers, body: b });
