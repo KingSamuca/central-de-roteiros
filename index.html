@@ -2872,14 +2872,22 @@ function painelGemini(it) {
   /* 1. resources reais: a IA cria as buscas, a Central busca no YouTube só nos canais de autoridade e a IA escolhe */
   const buscarCandidatos = async (pedido) => {
     const q = lerJSON(await gemini(`SKILL royal-resources-skeleton:\n${skillRecursos()}\n\n---\n${ctx}${pedido ? '\nPEDIDO EXTRA DE RESOURCES: ' + pedido + '\n' : ''}\nCrie 4 buscas curtas EM INGLÊS para achar no YouTube vídeos de autoridades (Lady C, Dan Wootton, Tom Bower, Angela Levin, Kinsey Schofield, Neil Sean, Paula M etc.) que sustentem este vídeo${pedido ? ', focando no PEDIDO EXTRA' : ''}. Responda SÓ com JSON: {"buscas":["...","...","...","..."]}`, { json: true, max: 800 }));
-    const r = await yt('recursos', { buscas: (q.buscas || []).slice(0, 4) });
+    const r = await fnRecursos((q.buscas || []).slice(0, 4));
     return (r.videos || []).filter((v) => !rec.some((x) => x.id === v.id));
   };
+  const misturarCanais = (lista) => { const g = {}; lista.forEach((v) => (g[v.canal] = g[v.canal] || []).push(v)); const filas = Object.values(g).map((f) => f.slice(0, 6)); const out = []; for (let i = 0; filas.some((f) => f[i]); i++) filas.forEach((f) => f[i] && out.push(f[i])); return out; };
   const escolher = async (cands, n, pedido) => {
     if (!cands.length) throw new Error('A busca não achou vídeos de autoridades sobre isso. Tente outro pedido ou adicione um link à mão.');
-    const r = lerJSON(await gemini(`SKILL royal-resources-skeleton:\n${skillRecursos()}\n\n---\n${ctx}${pedido ? 'PEDIDO EXTRA: ' + pedido + '\n' : ''}${rec.length ? '\nJÁ ESCOLHIDOS:\n' + rec.map(linhaRec).join('\n') + '\n' : ''}\nVÍDEOS REAIS ENCONTRADOS (só pode escolher destes, pelo id):\n${cands.slice(0, 40).map(linhaRec).join('\n')}\n\nEscolha os ${n} melhores (autoridade com rosto, mais forte e mais recente para este título; varie os canais). Para cada um, diga em português o USO: em qual parte do roteiro entra e o que ele prova ou traz de emoção. Responda SÓ com JSON: {"recursos":[{"id":"...","uso":"..."}]}`, { json: true, max: 3000 }));
+    const r = lerJSON(await gemini(`SKILL royal-resources-skeleton:\n${skillRecursos()}\n\n---\n${ctx}${pedido ? 'PEDIDO EXTRA: ' + pedido + '\n' : ''}${rec.length ? '\nJÁ ESCOLHIDOS:\n' + rec.map(linhaRec).join('\n') + '\n' : ''}\nVÍDEOS REAIS ENCONTRADOS (só pode escolher destes, pelo id):\n${misturarCanais(cands).slice(0, 48).map(linhaRec).join('\n')}\n\nEscolha os ${n} melhores (autoridade com rosto, mais forte e mais recente para este título). REGRA: no máximo 2 vídeos do MESMO canal, contando os já escolhidos; use o máximo de comentaristas diferentes (Neil Sean, Mark Dolan, Paula M, Kinsey Schofield, Maureen Callahan, Link Lauren, Lady C, Dan Wootton etc.). Para cada um, diga em português o USO: em qual parte do roteiro entra e o que ele prova ou traz de emoção. Responda SÓ com JSON: {"recursos":[{"id":"...","uso":"..."}]}`, { json: true, max: 3000 }));
     const porId = Object.fromEntries(cands.map((v) => [v.id, v]));
-    return (r.recursos || []).filter((x) => porId[x.id]).slice(0, n).map((x) => ({ ...porId[x.id], uso: String(x.uso || '').slice(0, 400) }));
+    // no máximo 2 por canal (contando os que já estão escolhidos); completa com outros canais se faltar
+    const conta = {}; rec.forEach((x) => { conta[x.canal] = (conta[x.canal] || 0) + 1; });
+    const cabe = (v) => (conta[v.canal] || 0) < 2 && !rec.some((x) => x.id === v.id);
+    const out = [];
+    for (const x of (r.recursos || [])) { const v = porId[x.id]; if (v && cabe(v) && !out.some((o) => o.id === v.id) && out.length < n) { out.push({ ...v, uso: String(x.uso || '').slice(0, 400) }); conta[v.canal] = (conta[v.canal] || 0) + 1; } }
+    for (const v of cands) { if (out.length >= n) break; if (cabe(v) && !out.some((o) => o.id === v.id)) { out.push({ ...v, uso: 'Escolhido para variar os comentaristas: ' + (v.titulo || '') }); conta[v.canal] = (conta[v.canal] || 0) + 1; } }
+    for (const v of cands) { if (out.length >= n) break; if ((conta[v.canal] || 0) < 3 && !rec.some((x) => x.id === v.id) && !out.some((o) => o.id === v.id)) { out.push({ ...v, uso: 'Poucos comentaristas falaram disso; entra para completar: ' + (v.titulo || '') }); conta[v.canal] = (conta[v.canal] || 0) + 1; } }
+    return out;
   };
   const buscarRecursos = async (pedido) => {
     status(pedido ? 'Buscando mais resources…' : 'Buscando resources reais de autoridades…');
@@ -3054,7 +3062,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22y';
+const VERSAO = '2026-12-22z';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -4374,6 +4382,11 @@ async function aplicarImport() {
   S.imp = null; S.importando = false; toast(`${n} vídeos atualizados${novos ? `, ${novos} novos cadastrados` : ''}.`); render();
 }
 /* ---------- sincronização automática com o YouTube ---------- */
+async function fnRecursos(buscas) {
+  const { data, error } = await sb.functions.invoke('kgd-recursos', { body: { buscas } });
+  if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) { /* mantém a mensagem */ } throw new Error(m); }
+  return data;
+}
 async function yt(acao, extra) {
   const { data, error } = await sb.functions.invoke('kgd-youtube-sync', { body: { acao, ...(extra || {}) } });
   if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) { /* mantém a mensagem */ } throw new Error(m); }
