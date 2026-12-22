@@ -115,6 +115,7 @@ async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000, busc
       break;
     }
   }
+  console.error('gemini falhou:', fila.join(','), '| prompt', prompt.length, 'chars | max', max, '|', ultimo.slice(0, 400));
   throw new Error(/quota|exhausted|rate/i.test(ultimo) ? 'A cota gratuita do Gemini acabou por hoje. Ela volta amanhã.' : ultimo);
 }
 

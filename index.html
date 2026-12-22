@@ -2370,7 +2370,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22c';
+const VERSAO = '2026-12-22d';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -2820,40 +2820,47 @@ const TIPO_TOP = { Teoria: ['rgba(150,110,255,.16)', '#CDBBFF'], Pergunta: ['rgb
 async function analisarComentarios(btn) {
   const todosQ = comentariosQuentes(); const nossosQ = todosQ.filter((c) => c.origem === 'nosso').slice(0, 60);
   const base = [...nossosQ, ...todosQ.filter((c) => c.origem !== 'nosso').slice(0, 280 - nossosQ.length)]; if (base.length < 10) return toast('Ainda há poucos comentários com discussão. Clique em "Coletar comentários" primeiro.');
-  if (btn) { btn.disabled = true; btn.textContent = 'Lendo os comentários…'; } S.topCarregando = true; refresh();
+  if (btn) { btn.disabled = true; btn.textContent = 'Lendo os comentários…'; } S.topCarregando = true; S.topProgresso = ''; refresh();
   const nossos = S.itens.filter((i) => i.ytId && idadeDe(i.dataPost) <= 45).map((i) => '- ' + (i.tituloYT || i.titulo)).slice(0, 60).join('\n');
-  const lista = base.map((c, k) => `#${k} [${c.origem}] (${c.r || 0} respostas, ${c.l || 0} curtidas) vídeo: "${String(c.titulo || '').slice(0, 80)}"\n${String(c.t).replace(/\s+/g, ' ').slice(0, 320)}${(c.rp || []).length ? '\n  respostas: ' + c.rp.map((x) => String(x).replace(/\s+/g, ' ').slice(0, 140)).join(' | ') : ''}`).join('\n');
-  const prompt = `Você é analista de audiência dos canais de YouTube sobre a família real britânica (Harry e Meghan). Abaixo estão os comentários que MAIS GERARAM DISCUSSÃO (respostas e curtidas) nos NOSSOS vídeos [nosso], nos concorrentes faceless [faceless] e nas autoridades [autoridade]. Dê atenção especial ao que o público dos NOSSOS canais está pedindo e discutindo.
-Vídeos de TEORIA são os que mais funcionam nos nossos canais. Encontre NO MÍNIMO 20 TEORIAS DA COMUNIDADE diferentes (tipo "Teoria"): suspeitas, conexões, segredos e explicações alternativas que o público está montando (ex.: quem vazou algo, o que estão escondendo, o verdadeiro motivo de uma atitude, o que vai acontecer por trás das câmeras). Cada teoria é um assunto diferente, nada de repetir a mesma teoria com outras palavras. Depois, inclua mais 4 a 8 tópicos de outros tipos (perguntas que muita gente faz, pedidos explícitos de vídeo, revoltas que geram briga, previsões). Ignore elogio, xingamento solto, spam e comentário sem assunto.
-Junte comentários parecidos no mesmo tópico. Um tópico precisa de pelo menos 2 comentários, OU de 1 comentário que gerou discussão (5 respostas ou mais). Priorize o que tem mais respostas.
-Para cada tópico diga também se já fizemos vídeo sobre isso, comparando com os nossos títulos recentes:
+  const linha = (c, k) => `#${k} [${c.origem}] (${c.r || 0} respostas, ${c.l || 0} curtidas) vídeo: "${String(c.titulo || '').slice(0, 80)}"\n${String(c.t).replace(/\s+/g, ' ').slice(0, 300)}${(c.rp || []).length ? '\n  respostas: ' + c.rp.map((x) => String(x).replace(/\s+/g, ' ').slice(0, 120)).join(' | ') : ''}`;
+  const montar = (ids, minTeo, ja) => `Você é analista de audiência dos canais de YouTube sobre a família real britânica (Harry e Meghan). Abaixo estão comentários que GERARAM DISCUSSÃO (respostas e curtidas) nos NOSSOS vídeos [nosso], nos concorrentes faceless [faceless] e nas autoridades [autoridade]. Dê atenção especial ao que o público dos NOSSOS canais está discutindo.
+Vídeos de TEORIA são os que mais funcionam nos nossos canais. Encontre ${minTeo} TEORIAS DA COMUNIDADE diferentes (tipo "Teoria"): suspeitas, conexões, segredos e explicações alternativas que o público está montando (quem vazou algo, o que estão escondendo, o verdadeiro motivo de uma atitude, o que acontece por trás das câmeras). Cada teoria é um assunto diferente. Depois inclua até 3 tópicos de outros tipos (Pergunta, Pedido, Revolta, Previsão). Ignore elogio, xingamento solto, spam e comentário sem assunto.
+Um tópico pode juntar comentários parecidos, ou vir de 1 comentário que gerou discussão. Priorize o que tem mais respostas.
+${ja ? `JÁ ENCONTRADAS (não repita nenhuma, nem com outras palavras):\n${ja}\n` : ''}Diga se já fizemos vídeo parecido, comparando com os nossos títulos recentes:
 ${nossos || '(sem títulos recentes)'}
 
 Responda SÓ com JSON:
-{"topicos":[{"tipo":"Teoria | Pergunta | Pedido | Revolta | Previsão","topico":"o tópico em português, numa frase curta e concreta (ex.: 'O público acha que a Lilibet não nasceu no hospital de Santa Bárbara')","por_que":"em português, 1 frase: por que isso está quente (o que o público discute, onde aparece)","ideia":"ideia de vídeo em português","consequencia":"consequência pesada sugerida, em português","ja_fizemos":true,"ids":[0,5,12]}]}
+{"topicos":[{"tipo":"Teoria | Pergunta | Pedido | Revolta | Previsão","topico":"o tópico em português, numa frase curta e concreta (ex.: 'O público acha que a Lilibet não nasceu no hospital de Santa Bárbara')","por_que":"em português, 1 frase: por que isso está quente","ideia":"ideia de vídeo em português","consequencia":"consequência pesada sugerida, em português","ja_fizemos":false,"ids":[0,5]}]}
 
 COMENTÁRIOS:
-${lista}`;
+${ids.map((k) => linha(base[k], k)).join('\n')}`;
+  // em 3 lotes menores: o pedido gigante estourava o limite do Gemini gratuito
+  const lotes = [[], [], []]; base.forEach((_, k) => lotes[k % 3].push(k));
+  let brutos = []; let falhas = 0; let ultimoErro = '';
+  const juntar = (arr) => { const ja = new Set(brutos.map((t) => normT(t.topico || ''))); (Array.isArray(arr) ? arr : []).forEach((t) => { if (t && t.topico && Array.isArray(t.ids) && !ja.has(normT(t.topico))) { brutos.push(t); ja.add(normT(t.topico)); } }); };
+  for (let n = 0; n < lotes.length; n++) {
+    S.topProgresso = `parte ${n + 1} de ${lotes.length}`; refresh();
+    try { juntar(lerJSON(await gemini(montar(lotes[n], 'de 8 a 10', brutos.map((t) => '- ' + t.topico).join('\n')), { json: true, max: 8000 })).topicos); }
+    catch (e) { if (e.message === 'Cancelado.') break; falhas++; ultimoErro = e.message; }
+  }
+  const nTeo = () => brutos.filter((t) => t.tipo === 'Teoria').length;
+  if (brutos.length && nTeo() < 20) { /* ainda faltam teorias: uma volta extra nos comentários mais discutidos */
+    S.topProgresso = 'buscando mais teorias'; refresh();
+    try { juntar(lerJSON(await gemini(montar(base.map((_, k) => k).slice(0, 120), `MAIS ${22 - nTeo()}`, brutos.map((t) => '- ' + t.topico).join('\n')), { json: true, max: 8000 })).topicos); } catch (_) { /* fica com o que veio */ }
+  }
   try {
-    const r = lerJSON(await gemini(prompt, { json: true, max: 14000 }));
-    let brutos = Array.isArray(r.topicos) ? r.topicos : [];
-    const nTeo = () => brutos.filter((t) => t && t.tipo === 'Teoria').length;
-    if (nTeo() < 20) { /* a IA trouxe poucas teorias: pede mais, sem repetir as que já vieram */
-      try { const r2 = lerJSON(await gemini(prompt + `\n\nJÁ ENCONTRADAS (não repita nenhuma delas, nem com outras palavras):\n${brutos.map((t) => '- ' + t.topico).join('\n')}\n\nAgora encontre MAIS ${Math.max(8, 22 - nTeo())} TEORIAS DA COMUNIDADE diferentes dessas, só do tipo "Teoria". Mesmo formato JSON.`, { json: true, max: 10000 }));
-        const ja = new Set(brutos.map((t) => normT(t.topico || '')));
-        brutos = brutos.concat((Array.isArray(r2.topicos) ? r2.topicos : []).filter((t) => t && t.topico && !ja.has(normT(t.topico)))); } catch (_) { /* fica com o que veio */ }
-    }
-    const tops = brutos.filter((t) => t && t.topico && Array.isArray(t.ids)).map((t) => {
+    const tops = brutos.map((t) => {
       const cs = t.ids.map((i) => base[+i]).filter(Boolean);
       return { tipo: TIPO_TOP[t.tipo] ? t.tipo : 'Pergunta', topico: String(t.topico).slice(0, 220), por_que: String(t.por_que || '').slice(0, 300), ideia: String(t.ideia || '').slice(0, 300), consequencia: String(t.consequencia || '').slice(0, 200), ja_fizemos: !!t.ja_fizemos,
         ex: cs.sort((a, b) => forcaCom(b) - forcaCom(a)).slice(0, 4).map((c) => ({ t: String(c.t).slice(0, 400), l: c.l || 0, r: c.r || 0, canal: c.canal || '', titulo: String(c.titulo || '').slice(0, 120), origem: c.origem, rp: (c.rp || []).slice(0, 2) })),
         n: cs.length, resp: cs.reduce((a, c) => a + (c.r || 0), 0), curt: cs.reduce((a, c) => a + (c.l || 0), 0), vids: new Set(cs.map((c) => c.vid || c.titulo)).size, origens: [...new Set(cs.map((c) => c.origem))] };
     }).filter((t) => t.n >= 1).sort((a, b) => ((b.tipo === 'Teoria') - (a.tipo === 'Teoria')) || (a.ja_fizemos - b.ja_fizemos) || ((b.resp * 6 + b.curt) - (a.resp * 6 + a.curt)));
-    if (!tops.length) throw new Error('A IA não achou tópicos. Tente de novo.');
+    if (!tops.length) throw new Error(ultimoErro || 'A IA não achou tópicos. Tente de novo.');
+    if (falhas) toast(`${falhas} parte(s) da análise falharam (${ultimoErro.slice(0, 120)}). Mostrando o que veio.`);
     await salvarDoc('ia/topicos_comentarios', { em: Date.now(), v: 3, base: base.length, topicos: tops });
     S.iaDocs = { ...(S.iaDocs || {}), topicos_comentarios: { em: Date.now(), v: 3, base: base.length, topicos: tops } };
   } catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
-  S.topCarregando = false; if (btn) { btn.disabled = false; btn.textContent = 'Analisar de novo'; } refresh();
+  S.topCarregando = false; S.topProgresso = ''; if (btn) { btn.disabled = false; btn.textContent = 'Analisar de novo'; } refresh();
 }
 async function salvarTopico(t, canal) {
   if (!topicoSalvo(t, canal)) {
@@ -2898,7 +2905,7 @@ function painelGarimpo() {
           h('span', { class: 'sub', style: 'font-weight:400' }, `A IA lê os ${fmtN(Math.min(quentes.length, 280))} comentários que mais geraram discussão e traz pelo menos 20 teorias da comunidade, mais perguntas, pedidos e revoltas. Clique no canal para salvar a ideia e já gerar os títulos no Início.`)),
         h('div', { class: 'row', style: 'gap:6px' },
           h('button', { class: 'btn sm', onclick: (e) => garimparAgora(e.currentTarget) }, ic('refresh', 14), 'Coletar comentários'),
-          h('button', { class: 'btn sm dark', disabled: !!S.topCarregando, onclick: (e) => analisarComentarios(e.currentTarget) }, ic('spark', 14), S.topCarregando ? 'Lendo os comentários…' : doc ? 'Analisar de novo' : 'Analisar agora'))),
+          h('button', { class: 'btn sm dark', disabled: !!S.topCarregando, onclick: (e) => analisarComentarios(e.currentTarget) }, ic('spark', 14), S.topCarregando ? 'Lendo os comentários' + (S.topProgresso ? ' · ' + S.topProgresso : '') + '…' : doc ? 'Analisar de novo' : 'Analisar agora'))),
       doc ? h('span', { class: 'sub' }, `Análise ${quando(doc.em)} · ${fmtN(total)} comentários coletados` + (ultColeta ? ` · coleta ${quando(ultColeta)}` : '')) : null,
       S.topCarregando && !tops.length ? h('div', { class: 'stack', style: 'gap:12px' }, h('div', { class: 'gerando' }, h('span', { class: 'orb' }), 'Lendo as discussões do público…'), h('div', { class: 'skel' }, h('i'), h('i'), h('i'))) : null,
       !total ? h('span', { class: 'empty' }, 'Nenhum comentário coletado ainda. Clique em "Coletar comentários".') : null,
