@@ -40,6 +40,10 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .field .falta, input.falta, textarea.falta { border-color:#FF8A3D !important; box-shadow:0 0 0 1px #FF8A3D inset; }
 .obr { font-size:11px; font-weight:600; color:var(--mute); }
 .field:has(.falta) .obr { color:#FF8A3D; }
+.corr { border:1px solid var(--line); border-radius:14px; padding:12px 14px; background:rgba(255,255,255,.02); }
+.cantes, .cdepois { font-size:14px; line-height:1.6; padding:8px 10px; border-radius:10px; white-space:pre-wrap; }
+.cantes { background:rgba(255,107,107,.06); border-left:3px solid #FF6B6B; }
+.cdepois { background:rgba(61,214,140,.06); border-left:3px solid #3DD68C; }
 </style>
 </head>
 <body>
@@ -521,9 +525,13 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y); const m = Math.f
 const palavras = (t) => ((t || '').trim().match(/\S+/g) || []).length;
 /* narração sem cabeçalhos: tira "Modelo Utilizado", "VOICEOVER", Opening/Closing/Chapter N e linhas de título de capítulo */
 const ehCabecalho = (l) => { const x = l.trim(); if (!x) return false;
+  if (/^\[[^\]]*\]$/.test(x)) return true;
   if (/^(modelo utilizado|voiceover\b|opening\b|closing\b|chapter\s*\d+|cap[ií]tulo\s*\d+|#+\s)/i.test(x)) return true;
   return x.split(/\s+/).length <= 12 && !/[.!?…"”'’)\]]$/.test(x); };
 const narracao = (t) => String(t || '').split('\n').filter((l) => !ehCabecalho(l)).map((l) => l.trim()).filter(Boolean).join('\n');
+/* põe entre colchetes o que não é narrado (modelo, VOICEOVER, Opening, Chapter N…, Closing) */
+const colchetes = (t) => String(t || '').split('\n').map((l) => { const x = l.trim(); if (!x || /^\[.*\]$/.test(x)) return l;
+  return /^(modelo utilizado\b.*|voiceover|opening|closing|(chapter|cap[ií]tulo)\s*\d+.*)$/i.test(x) && x.split(/\s+/).length <= 16 && !/[.!?]$/.test(x.replace(/[)"”]+$/, '')) ? '[' + x.replace(/[:\s]+$/, '') + ']' : l; }).join('\n');
 const charsNarracao = (t) => narracao(t).replace(/\n/g, '').length;
 const eu = () => S.nome || 'Equipe';
 function toast(msg) { const t = h('div', { class: 'toast', role: 'status' }, msg); document.body.append(t); setTimeout(() => t.remove(), 3200); }
@@ -1877,7 +1885,7 @@ async function checarRisco(it, onde, legenda) {
     : onde === 'roteiro' ? `TÍTULO: ${it.titulo}\n\nROTEIRO COMPLETO:\n${String(it.roteiro || '').slice(0, 60000)}`
     : `TÍTULO PUBLICADO: ${it.tituloYT || it.titulo}${it.thumb ? '\nTEXTO DA THUMB: ' + it.thumb : ''}\n\nTRANSCRIÇÃO COMPLETA DO VÍDEO PRONTO (com minutos):\n${String(legenda || '').slice(0, 90000)}`;
   const tarefa = onde === 'titulo' ? 'Avalie só o título (e o texto da thumb, se houver). Diga se ele, sozinho, tem risco real e como deixá-lo seguro mantendo o impacto.'
-    : onde === 'roteiro' ? 'Avalie o roteiro inteiro e o título juntos. Aponte só os trechos que têm risco real e diga se o roteiro entrega o que o título promete.'
+    : onde === 'roteiro' ? 'Avalie o roteiro inteiro e o título juntos. Aponte só os trechos que têm risco real e diga se o roteiro entrega o que o título promete. O que está entre [colchetes] NÃO é narrado (são anotações para o editor: modelo, VOICEOVER, nomes de capítulo): ignore, nunca aponte como problema.'
     : 'Leia a transcrição INTEIRA antes de concluir. Diga se o vídeo pronto entrega o que o título promete (e em que minuto), e aponte só os trechos com risco real, com o minuto.';
   const autTit = nichoReal().filter((v) => v.tipo_canal === 'authority' || MONITORADOS.test(v.canal || '')).sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 25).map((v) => `- ${v.canal}: ${v.titulo}`).join('\n');
   const prompt = `${REGRAS_RISCO}
@@ -1893,7 +1901,7 @@ TAREFA: ${tarefa}
 ${alvo}
 
 Responda SÓ com JSON, em português:
-{"nivel":"baixo | medio | alto","resumo":"2 frases diretas, sem alarmismo","trocas":[{"palavra":"a palavra ou expressão curta exata do título/thumb","por":["troca 1","troca 2"],"motivo":"por que (curto)"}],"titulos_ajustados":["SÓ se o nível for medio ou alto: 3 títulos PRONTOS em inglês com EXATAMENTE a mesma ideia, a mesma estrutura e a mesma força, mudando o mínimo; em vez de afirmar como fato, terminam com ?! (ex.: '... Archie Isn't His Son?!') (vazio se baixo)"],"entrega":{"cumpre":true,"explicacao":"o vídeo/roteiro trata do que o título promete? onde? (vazio se for só o título)"},"ok":["o que está tranquilo (até 3 itens curtos)"],"pontos":[{"onde":"titulo | thumb | roteiro | video","trecho":"o trecho exato (curto)","minuto":"mm:ss ou vazio","regra":"qual regra (curta)","motivo":"por que tem risco real","ajuste":"como reescrever mantendo a força"}]}
+{"nivel":"baixo | medio | alto","resumo":"2 frases diretas, sem alarmismo","trocas":[{"palavra":"a palavra ou expressão curta exata do título/thumb","por":["troca 1","troca 2"],"motivo":"por que (curto)"}],"titulos_ajustados":["SÓ se o nível for medio ou alto: 3 títulos PRONTOS em inglês com EXATAMENTE a mesma ideia, a mesma estrutura e TÃO CHOCANTES quanto o original (mesmas palavras em CAPS, mesma consequência, mesmo gatilho), mudando o mínimo; em vez de afirmar como fato, terminam com ?! (ex.: '... Archie Isn't His Son?!') (vazio se baixo)"],"entrega":{"cumpre":true,"explicacao":"o vídeo/roteiro trata do que o título promete? onde? (vazio se for só o título)"},"ok":["o que está tranquilo (até 3 itens curtos)"],"pontos":[{"onde":"titulo | thumb | roteiro | video","trecho":"o trecho exato (curto)","minuto":"mm:ss ou vazio","regra":"qual regra (curta)","motivo":"por que tem risco real","ajuste":"como reescrever mantendo a força"}]}
 Se não houver risco real, "pontos" fica vazio e o nível é "baixo".`;
   const r = lerJSON(await gemini(prompt, { json: true, max: 6000 }));
   return { titulosAjustados: (r.nivel === 'baixo' ? [] : (r.titulos_ajustados || [])).filter((t) => t && typeof t === 'string').slice(0, 3).map((t) => t.slice(0, 140)), trocas: (r.trocas || []).filter((t) => t && t.palavra && (t.por || []).length).slice(0, 5).map((t) => ({ palavra: String(t.palavra).slice(0, 60), por: (Array.isArray(t.por) ? t.por : [t.por]).slice(0, 3).map((x) => String(x).slice(0, 60)), motivo: String(t.motivo || '').slice(0, 200) })), nivel: NIVEL[r.nivel] ? r.nivel : 'baixo', resumo: String(r.resumo || ''), entrega: r.entrega || null, ok: (r.ok || []).slice(0, 4).map(String), pontos: (r.pontos || []).slice(0, 12).map((p) => ({ onde: String(p.onde || onde), trecho: String(p.trecho || '').slice(0, 400), minuto: String(p.minuto || ''), regra: String(p.regra || ''), motivo: String(p.motivo || ''), ajuste: String(p.ajuste || '') })), em: Date.now(), sobre: onde === 'titulo' ? it.titulo : onde === 'roteiro' ? String(it.roteiro || '').length : (legenda || '').length };
@@ -1921,10 +1929,75 @@ function blocoRisco(r, it, onTroca) {
       h('span', { style: 'font-size:13.5px' }, p.motivo),
       p.ajuste ? h('span', { class: 'sub', style: 'font-weight:500' }, 'Ajuste: ' + p.ajuste) : null)));
 }
+/* ---------- correção do roteiro: só os trechos apontados, com antes e depois ---------- */
+function difPalavras(a, b) {
+  const A = String(a).split(/(\s+)/), B = String(b).split(/(\s+)/); const n = A.length, m = B.length;
+  if (n * m > 400000) return { a: [[0, a]], b: [[0, b]] };
+  const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let x = n - 1; x >= 0; x--) for (let y = m - 1; y >= 0; y--) L[x][y] = A[x] === B[y] ? L[x + 1][y + 1] + 1 : Math.max(L[x + 1][y], L[x][y + 1]);
+  const ra = [], rb = []; let x = 0, y = 0;
+  while (x < n && y < m) { if (A[x] === B[y]) { ra.push([0, A[x]]); rb.push([0, B[y]]); x++; y++; } else if (L[x + 1][y] >= L[x][y + 1]) ra.push([1, A[x++]]); else rb.push([1, B[y++]]); }
+  while (x < n) ra.push([1, A[x++]]); while (y < m) rb.push([1, B[y++]]);
+  return { a: ra, b: rb };
+}
+async function corrigirRoteiro(it) {
+  const r = (it.risco || {}).roteiro; if (!r) return;
+  const original = colchetes(it.roteiro || '');
+  const pars = original.split('\n'); const idx = []; pars.forEach((p, k) => { if (p.trim() && !ehCabecalho(p)) idx.push(k); });
+  const numerado = idx.map((k, j) => `#${j + 1} ${pars[k]}`).join('\n');
+  S.corrigindo = it.id; render();
+  try {
+    const res = lerJSON(await gemini(`Você corrige roteiros de um canal de comentário sobre a família real britânica, com o mínimo de mudança.
+A checagem de risco apontou estes problemas:
+${(r.pontos || []).filter((p) => p.onde !== 'titulo' && p.onde !== 'thumb').map((p, k) => `${k + 1}. Trecho: "${p.trecho}"\n   Regra: ${p.regra}\n   Motivo: ${p.motivo}\n   Ajuste sugerido: ${p.ajuste}`).join('\n')}
+${r.entrega && r.entrega.cumpre === false ? `\nO roteiro não entrega o que o título promete: ${r.entrega.explicacao}\nTÍTULO: ${it.titulo}\nSe der para cumprir sem inventar fato, acrescente 1 ou 2 parágrafos curtos que tratam do que o título promete como alegação atribuída (insiders, Lady C, comentaristas), no ponto certo do roteiro.\n` : ''}
+REGRAS:
+- Mexa SÓ nos parágrafos necessários. Mantenha a voz, o ritmo, a força e o tamanho (troque afirmação de fato por alegação atribuída ou pergunta, sem enfraquecer o drama).
+- Nunca invente fato oficial (laudo, tribunal, documento). Nada sexual. Use "Princess Catherine", nunca "Kate". Nunca "row".
+- Escreva em inglês, como narração. Não use colchetes.
+
+ROTEIRO (parágrafos narrados numerados):
+${numerado}
+
+Responda SÓ com JSON: {"mudancas":[{"n":número do parágrafo,"tipo":"reescrito | acrescentado | removido","texto":"o parágrafo novo inteiro (para acrescentado: o parágrafo que entra DEPOIS do n; para removido: vazio)","motivo":"em português, curto: o que mudou e por quê"}]}`, { json: true, max: 12000 }));
+    const lista = []; const novo = pars.slice(); const depois = {};
+    for (const m of (res.mudancas || [])) {
+      const k = idx[(+m.n || 0) - 1]; if (k == null) continue;
+      const tipo = /acresc/.test(m.tipo) ? 'acrescentado' : /remov/.test(m.tipo) ? 'removido' : 'reescrito';
+      const txt = String(m.texto || '').trim().replace(/^#\d+\s*/, '');
+      if (tipo === 'acrescentado') { if (!txt) continue; (depois[k] = depois[k] || []).push(txt); lista.push({ tipo, antes: '', depois: txt, ref: pars[k].slice(0, 120), motivo: String(m.motivo || '') }); }
+      else if (tipo === 'removido') { if (novo[k] === null) continue; lista.push({ tipo, antes: pars[k], depois: '', motivo: String(m.motivo || '') }); novo[k] = null; }
+      else { if (!txt || txt === pars[k].trim()) continue; lista.push({ tipo, antes: pars[k], depois: txt, motivo: String(m.motivo || '') }); novo[k] = txt; }
+    }
+    if (!lista.length) throw new Error('A IA não devolveu nenhuma mudança. Tente de novo.');
+    const final = []; novo.forEach((p, k) => { if (p !== null) final.push(p); (depois[k] || []).forEach((x) => final.push('', x)); });
+    const correcao = { em: Date.now(), risco: r.em, lista, roteiroAntes: original };
+    it.correcao = correcao; it.roteiro = final.join('\n');
+    await salvar(it.id, { roteiro: it.roteiro, correcao, roteiroAnterior: original });
+    toast(`${lista.length} ${lista.length === 1 ? 'mudança' : 'mudanças'} no roteiro. Confira e clique em Checar de novo.`);
+  } catch (e) { if (e.message !== 'Cancelado.') toast('Não deu certo: ' + e.message); }
+  S.corrigindo = null; render();
+}
+function painelCorrecao(it) {
+  const c = it.correcao; const pinta = (partes, cor) => partes.map(([m, t]) => m ? h('mark', { style: `background:${cor};color:inherit;border-radius:3px;padding:0 1px` }, t) : t);
+  const rot = { reescrito: ['Reescrito', 'rgba(77,124,255,.15)', '#B4C6FF'], acrescentado: ['Acrescentado', 'rgba(61,214,140,.14)', '#8DECBD'], removido: ['Removido', 'rgba(255,107,107,.15)', '#FFA8A8'] };
+  return h('details', { class: 'corr', open: Date.now() - c.em < 30 * 60e3 },
+    h('summary', { style: 'cursor:pointer;font-weight:700' }, `O que foi corrigido (${c.lista.length}) · ${quando(c.em)}`),
+    h('div', { class: 'stack', style: 'gap:12px;margin-top:10px' },
+      ...c.lista.map((m, k) => { const d = m.tipo === 'reescrito' ? difPalavras(m.antes, m.depois) : null; const t = rot[m.tipo];
+        return h('div', { class: 'rponto' },
+          h('div', { class: 'row', style: 'gap:6px' }, h('span', { class: 'chip', style: `background:${t[1]};color:${t[2]}` }, t[0]), h('b', { style: 'font-size:13px' }, `${k + 1}. ${m.motivo}`)),
+          m.tipo === 'acrescentado' ? h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Entrou depois de: “' + m.ref + '…”') : null,
+          m.antes ? h('div', { class: 'stack', style: 'gap:3px' }, h('span', { class: 'sub', style: 'font-size:12px' }, 'Como estava'), h('div', { class: 'cantes' }, d ? pinta(d.a, 'rgba(255,107,107,.35)') : m.antes)) : null,
+          m.depois ? h('div', { class: 'stack', style: 'gap:3px' }, h('span', { class: 'sub', style: 'font-size:12px' }, m.tipo === 'acrescentado' ? 'Texto novo' : 'Como ficou'), h('div', { class: 'cdepois' }, d ? pinta(d.b, 'rgba(61,214,140,.35)') : m.depois)) : null);
+      }),
+      h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn sm', onclick: () => { if (!confirm('Voltar o roteiro para como estava antes da correção?')) return; salvar(it.id, { roteiro: c.roteiroAntes, correcao: null }); it.roteiro = c.roteiroAntes; it.correcao = null; render(); toast('Correção desfeita.'); } }, 'Desfazer a correção'))));
+}
 function painelRisco(it) {
   S.riscoRodando = S.riscoRodando || {}; const rr = it.risco || {}; const rod = S.riscoRodando[it.id];
   const rodar = async (onde, legenda) => {
     if (onde === 'roteiro' && String(it.roteiro || '').trim().length < 300) return toast('O roteiro ainda está curto para checar.');
+    if (onde === 'roteiro') { const cc = colchetes(it.roteiro); if (cc !== it.roteiro) { it.roteiro = cc; await salvar(it.id, { roteiro: cc }); } }
     S.riscoRodando[it.id] = onde; render();
     S.riscoErro = { ...(S.riscoErro || {}), [it.id + onde]: null };
     try { const r = await checarRisco(it, onde, legenda); it.risco = { ...(it.risco || {}), [onde]: r }; await salvar(it.id, { risco: it.risco, ...(legenda ? { legenda: legenda.slice(0, 120000) } : {}) }); }
@@ -1939,7 +2012,12 @@ function painelRisco(it) {
         h('div', { class: 'row', style: 'gap:8px' }, n ? h('span', { class: 'chip', style: `background:${n[1]};color:${n[2]}` }, n[0]) : null,
           rod === onde ? h('span', { class: 'gerando', style: 'font-size:13px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), 'Checando…') : acao)),
       (S.riscoErro || {})[it.id + onde] ? h('span', { style: 'color:#FFB4A0;font-size:13px' }, 'Não deu certo: ' + S.riscoErro[it.id + onde]) : null,
-      r && (S.riscoAberto || {})[it.id + onde] !== false ? blocoRisco(r, onde === 'titulo' ? it : null) : null,
+      r && (S.riscoAberto || {})[it.id + onde] !== false ? blocoRisco(r, it) : null,
+      onde === 'roteiro' && r && r.nivel !== 'baixo' && (r.pontos || []).some((p) => p.onde === 'roteiro' || p.onde === 'video') ? h('div', { class: 'row', style: 'gap:8px' },
+        S.corrigindo === it.id ? h('span', { class: 'gerando', style: 'font-size:13px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), 'Corrigindo o roteiro…')
+          : h('button', { class: 'btn sm dark', onclick: () => corrigirRoteiro(it) }, ic('spark', 13), it.correcao && it.correcao.risco === r.em ? 'Corrigir de novo' : 'Corrigir o roteiro'),
+        h('span', { class: 'sub', style: 'font-weight:400' }, 'Reescreve só os trechos apontados, com a mesma força. Você vê o antes e o depois.')) : null,
+      onde === 'roteiro' && it.correcao ? painelCorrecao(it) : null,
       r ? h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: () => { S.riscoAberto = { ...(S.riscoAberto || {}), [it.id + onde]: (S.riscoAberto || {})[it.id + onde] === false }; render(); } }, (S.riscoAberto || {})[it.id + onde] === false ? 'Mostrar a análise' : 'Esconder a análise') : null); };
   return h('section', { class: 'panel stack', style: 'gap:14px' },
     h('div', { class: 'stack', style: 'gap:4px' }, h('h2', null, 'Checagem de risco do canal'),
@@ -2967,12 +3045,12 @@ Responda SÓ com JSON: {"modelo":"Modelo A - Dossie Investigativo | Modelo B - C
         partes.push({ nome: sec.nome, txt: parte.trim().replace(/^(opening|closing|chapter \d+)[:\s-]*\n/i, '') });
         texto = partes.map((p) => p.txt).join('\n\n');
       }
-      const final = `Modelo Utilizado: ${E.modelo}\nVOICEOVER\n\n` + partes.map((p) => `${p.nome}\n${p.txt}`).join('\n\n');
+      const final = `[Modelo Utilizado: ${E.modelo}]\n[VOICEOVER]\n\n` + partes.map((p, k) => `[${p.nome}${/^Chapter/.test(p.nome) && E.capitulos[k - 1] ? ': ' + E.capitulos[k - 1].titulo : ''}]\n${p.txt}`).join('\n\n');
       salvar(it.id, { roteiro: final, roteiroV2: true, roteiroGeradoEm: Date.now(), ...((it.etapa || 0) < 1 ? { etapa: 1 } : {}), ...(it.roteiro ? { roteiroAnterior: it.roteiro } : {}) });
       status('Preenchendo os outros campos…');
       const vazios = await preencherCampos(it, partes, E, rec).catch(() => null);
       fim('Roteiro pronto' + (vazios && vazios.length ? `. Não consegui preencher: ${vazios.join(', ')} (ficaram em branco).` : ' e campos preenchidos.') + ' Confira a revisão final abaixo e envie para a Livia.');
-    } catch (e) { if (partes.length) salvar(it.id, { roteiro: `Modelo Utilizado: ${E.modelo}\nVOICEOVER\n\n` + partes.map((p) => `${p.nome}\n${p.txt}`).join('\n\n') }); fim('', (e.message === 'Cancelado.' ? '' : e.message) + (partes.length ? ` (salvei as ${partes.length} partes que ficaram prontas)` : '')); }
+    } catch (e) { if (partes.length) salvar(it.id, { roteiro: `[Modelo Utilizado: ${E.modelo}]\n[VOICEOVER]\n\n` + partes.map((p) => `[${p.nome}]\n${p.txt}`).join('\n\n') }); fim('', (e.message === 'Cancelado.' ? '' : e.message) + (partes.length ? ` (salvei as ${partes.length} partes que ficaram prontas)` : '')); }
   };
   /* ---------- tela ---------- */
   const passoEl = (n, nome) => h('span', { class: 'rpasso' + (passo === n ? ' on' : passo > n ? ' ok' : '') }, h('b', null, passo > n ? '✓' : n), nome);
@@ -3094,7 +3172,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22za';
+const VERSAO = '2026-12-22zb';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
