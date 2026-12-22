@@ -74,6 +74,8 @@ async function report(at: string, p: Record<string, string>) {
   const q = new URLSearchParams({ ids: "channel==MINE", currency: "BRL", ...p }); // receita em reais (sem isso a API devolve em dólar)
   return g("https://youtubeanalytics.googleapis.com/v2/reports?" + q, at);
 }
+// as respostas de um comentário com discussão (até 3), para a IA entender a briga
+const respostas = (x: any) => (+x.snippet?.totalReplyCount || 0) >= 2 ? (x.replies?.comments || []).slice(0, 3).map((c: any) => String(c.snippet?.textDisplay || "").slice(0, 240)).filter(Boolean) : [];
 const linhas = (r: { columnHeaders?: { name: string }[]; rows?: unknown[][] }) => {
   const cols = (r.columnHeaders || []).map((c) => c.name);
   return (r.rows || []).map((row) => Object.fromEntries(cols.map((c, i) => [c, row[i]])));
@@ -164,9 +166,9 @@ async function sincronizar(canal: string, refresh: string) {
     if (idade <= 21 && comVelho && KEY) {
       try {
         if (!KEY) throw new Error("sem chave");
-        const rc = await fetch(`https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&order=relevance&maxResults=100&textFormat=plainText&videoId=${id}&key=${KEY}`); const c = await rc.json(); if (!rc.ok) throw new Error(c?.error?.message || "comentários");
-        comentarios = (c.items || []).map((x: any) => ({ t: String(x.snippet.topLevelComment.snippet.textDisplay || '').slice(0, 400), l: +x.snippet.topLevelComment.snippet.likeCount || 0, r: +x.snippet.totalReplyCount || 0 }))
-          .sort((a: any, b: any) => (b.l + b.r * 2) - (a.l + a.r * 2)).slice(0, 40);
+        const rc = await fetch(`https://www.googleapis.com/youtube/v3/commentThreads?part=snippet,replies&order=relevance&maxResults=100&textFormat=plainText&videoId=${id}&key=${KEY}`); const c = await rc.json(); if (!rc.ok) throw new Error(c?.error?.message || "comentários");
+        comentarios = (c.items || []).map((x: any) => ({ t: String(x.snippet.topLevelComment.snippet.textDisplay || '').slice(0, 400), l: +x.snippet.topLevelComment.snippet.likeCount || 0, r: +x.snippet.totalReplyCount || 0, ...(respostas(x).length ? { rp: respostas(x) } : {}) }))
+          .sort((a: any, b: any) => (b.l + b.r * 6) - (a.l + a.r * 6)).slice(0, 40);
       } catch (_) { /* comentários desativados */ }
     }
     const itemId = ex ? ex.id : "yt" + id;
@@ -209,7 +211,7 @@ async function sincronizar(canal: string, refresh: string) {
 
 // ---------- garimpo de comentários: nossos vídeos, concorrentes faceless e autoridades ----------
 // Usa YOUTUBE_API_KEY (chave simples do Google, só leitura de dados públicos) ou, se não houver, o acesso de um canal conectado.
-async function garimparComentarios() {
+async function garimparComentarios(forcar = false) {
   const KEY = Deno.env.get("YOUTUBE_API_KEY") || "";
   const at = "";
   if (!KEY) throw new Error("Falta a chave YOUTUBE_API_KEY nos segredos do Supabase (comentários públicos só vêm com ela).");
@@ -238,11 +240,11 @@ async function garimparComentarios() {
   const recente = new Set((ja || []).filter((x: any) => Date.now() - Date.parse(x.coletado) < 20 * 3600e3).map((x: any) => x.video_id));
   let n = 0, falhas = 0; let ultimoErro = "";
   for (const v of alvo) {
-    if (recente.has(v.id)) continue;
+    if (!forcar && recente.has(v.id)) continue;
     try {
-      const c = await pegar(`https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&order=relevance&maxResults=100&textFormat=plainText&videoId=${v.id}`);
-      const coms = (c.items || []).map((x: any) => ({ t: String(x.snippet.topLevelComment.snippet.textDisplay || "").slice(0, 400), l: +x.snippet.topLevelComment.snippet.likeCount || 0, r: +x.snippet.totalReplyCount || 0 }))
-        .sort((a: any, b: any) => (b.l + b.r * 2) - (a.l + a.r * 2)).slice(0, 60);
+      const c = await pegar(`https://www.googleapis.com/youtube/v3/commentThreads?part=snippet,replies&order=relevance&maxResults=100&textFormat=plainText&videoId=${v.id}`);
+      const coms = (c.items || []).map((x: any) => ({ t: String(x.snippet.topLevelComment.snippet.textDisplay || "").slice(0, 400), l: +x.snippet.topLevelComment.snippet.likeCount || 0, r: +x.snippet.totalReplyCount || 0, ...(respostas(x).length ? { rp: respostas(x) } : {}) }))
+        .sort((a: any, b: any) => (b.l + b.r * 6) - (a.l + a.r * 6)).slice(0, 60);
       await admin.from("kgd_roteiros_comentarios").upsert({ video_id: v.id, canal_nome: v.canal, origem: v.origem, titulo: v.titulo, views: v.views, publicado: v.pub || null, comentarios: coms, coletado: new Date().toISOString() });
       n++;
     } catch (e) { falhas++; ultimoErro = (e as Error).message; }
@@ -319,7 +321,7 @@ Deno.serve(async (req) => {
   const acao = body.acao || "status";
   const configurado = !!(CID && CSECRET);
   if (acao === "garimpar_comentarios") {
-    try { return json(await garimparComentarios()); } catch (e) { return json({ erro: (e as Error).message }, 400); }
+    try { return json(await garimparComentarios(!!body.forcar)); } catch (e) { return json({ erro: (e as Error).message }, 400); }
   }
   if (acao === "nicho") {
     try { return json(await atualizarNicho(!!body.forcar)); } catch (e) { return json({ erro: (e as Error).message }, 400); }

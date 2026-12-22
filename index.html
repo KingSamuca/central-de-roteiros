@@ -301,6 +301,10 @@ input[type=checkbox]{accent-color:#5C88FF}
   .ribbon{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;width:100%;scrollbar-width:none}.rib{flex:none;padding:8px 12px}.rib b{font-size:17px}
   .rk{grid-template-columns:100px 1fr 60px}.rk small{padding-left:110px}
 }
+.topicos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:14px}
+.topico{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.06),rgba(255,255,255,.015));border:1px solid var(--line2)}
+.ideiabox{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;background:rgba(77,124,255,.08);border:1px solid rgba(77,124,255,.25)}
+.ideiabox b{font-size:14.5px;line-height:1.4}
 .login form{width:min(420px,100%);display:flex;flex-direction:column;gap:14px;padding:30px}
 </style>
 <div id="app">
@@ -2614,30 +2618,99 @@ async function ouroParaIdeias(canal, alvo, btn) {
 }
 async function garimparAgora(btn) {
   if (btn) { btn.disabled = true; btn.textContent = 'Garimpando…'; }
-  try { const r = await yt('garimpar_comentarios'); if (r.erro) toast(r.erro); else toast(`${r.coletados} vídeos com comentários novos.`); salvarDoc('ia/garimpo_comentarios', { em: Date.now() }); await carregarComentarios(); }
+  try { const r = await yt('garimpar_comentarios', btn ? { forcar: true } : {}); if (r.erro) toast(r.erro); else toast(`${r.coletados} vídeos com comentários novos.`); salvarDoc('ia/garimpo_comentarios', { em: Date.now() }); await carregarComentarios(); if (btn && !r.erro) analisarComentarios(); }
   catch (e) { toast(e.message); }
-  if (btn) { btn.disabled = false; btn.textContent = 'Garimpar agora'; }
+  if (btn) { btn.disabled = false; btn.textContent = 'Coletar comentários'; }
+}
+/* comentários que geraram discussão: respostas pesam mais que curtidas (é aí que o público briga, teoriza e pergunta) */
+const forcaCom = (c) => (c.r || 0) * 6 + (c.l || 0);
+function comentariosQuentes(orig) {
+  const vistos = new Set();
+  return todosComentarios().filter((c) => {
+    const t = String(c.t || '').trim(); if (t.length < 40 || t.length > 900) return false;
+    if (orig && c.origem !== orig) return false;
+    if ((c.r || 0) < 2 && (c.l || 0) < 25) return false;
+    const k = normT(t).slice(0, 80); if (vistos.has(k)) return false; vistos.add(k); return true;
+  }).sort((a, b) => forcaCom(b) - forcaCom(a));
+}
+const TIPO_TOP = { Teoria: ['rgba(150,110,255,.16)', '#CDBBFF'], Pergunta: ['rgba(91,140,255,.16)', '#B4C6FF'], Pedido: ['rgba(61,214,140,.14)', '#8DECBD'], Revolta: ['rgba(255,107,107,.14)', '#FFA8A8'], Previsão: ['rgba(255,181,71,.14)', '#FFCF85'] };
+async function analisarComentarios(btn) {
+  const base = comentariosQuentes().slice(0, 160); if (base.length < 10) return toast('Ainda há poucos comentários com discussão. Clique em "Coletar comentários" primeiro.');
+  if (btn) { btn.disabled = true; btn.textContent = 'Lendo os comentários…'; } S.topCarregando = true; refresh();
+  const nossos = S.itens.filter((i) => i.ytId && idadeDe(i.dataPost) <= 45).map((i) => '- ' + (i.tituloYT || i.titulo)).slice(0, 60).join('\n');
+  const lista = base.map((c, k) => `#${k} [${c.origem}] (${c.r || 0} respostas, ${c.l || 0} curtidas) vídeo: "${String(c.titulo || '').slice(0, 80)}"\n${String(c.t).replace(/\s+/g, ' ').slice(0, 320)}${(c.rp || []).length ? '\n  respostas: ' + c.rp.map((x) => String(x).replace(/\s+/g, ' ').slice(0, 140)).join(' | ') : ''}`).join('\n');
+  const prompt = `Você é analista de audiência dos canais de YouTube sobre a família real britânica (Harry e Meghan). Abaixo estão os comentários que MAIS GERARAM DISCUSSÃO (respostas e curtidas) nos nossos vídeos, nos concorrentes faceless e nas autoridades.
+Encontre de 6 a 10 TÓPICOS QUENTES que dariam vídeo: teorias que o público está montando, perguntas que muita gente faz, pedidos explícitos de vídeo, revoltas que geram briga nos comentários e previsões. Ignore elogio, xingamento solto, spam e comentário sem assunto.
+Junte comentários parecidos no mesmo tópico (um tópico precisa de pelo menos 2 comentários, de preferência de vídeos diferentes). Priorize o que tem mais respostas.
+Para cada tópico diga também se já fizemos vídeo sobre isso, comparando com os nossos títulos recentes:
+${nossos || '(sem títulos recentes)'}
+
+Responda SÓ com JSON:
+{"topicos":[{"tipo":"Teoria | Pergunta | Pedido | Revolta | Previsão","topico":"o tópico em português, numa frase curta e concreta (ex.: 'O público acha que a Lilibet não nasceu no hospital de Santa Bárbara')","por_que":"em português, 1 frase: por que isso está quente (o que o público discute, onde aparece)","ideia":"ideia de vídeo em português","consequencia":"consequência pesada sugerida, em português","ja_fizemos":true,"ids":[0,5,12]}]}
+
+COMENTÁRIOS:
+${lista}`;
+  try {
+    const r = lerJSON(await gemini(prompt, { json: true, max: 6000 }));
+    const tops = (Array.isArray(r.topicos) ? r.topicos : []).filter((t) => t && t.topico && Array.isArray(t.ids)).map((t) => {
+      const cs = t.ids.map((i) => base[+i]).filter(Boolean);
+      return { tipo: TIPO_TOP[t.tipo] ? t.tipo : 'Pergunta', topico: String(t.topico).slice(0, 220), por_que: String(t.por_que || '').slice(0, 300), ideia: String(t.ideia || '').slice(0, 300), consequencia: String(t.consequencia || '').slice(0, 200), ja_fizemos: !!t.ja_fizemos,
+        ex: cs.sort((a, b) => forcaCom(b) - forcaCom(a)).slice(0, 4).map((c) => ({ t: String(c.t).slice(0, 400), l: c.l || 0, r: c.r || 0, canal: c.canal || '', titulo: String(c.titulo || '').slice(0, 120), origem: c.origem, rp: (c.rp || []).slice(0, 2) })),
+        n: cs.length, resp: cs.reduce((a, c) => a + (c.r || 0), 0), curt: cs.reduce((a, c) => a + (c.l || 0), 0), vids: new Set(cs.map((c) => c.vid || c.titulo)).size, origens: [...new Set(cs.map((c) => c.origem))] };
+    }).filter((t) => t.n >= 1).sort((a, b) => (a.ja_fizemos - b.ja_fizemos) || ((b.resp * 6 + b.curt) - (a.resp * 6 + a.curt)));
+    if (!tops.length) throw new Error('A IA não achou tópicos. Tente de novo.');
+    await salvarDoc('ia/topicos_comentarios', { em: Date.now(), base: base.length, topicos: tops });
+    S.iaDocs = { ...(S.iaDocs || {}), topicos_comentarios: { em: Date.now(), base: base.length, topicos: tops } };
+  } catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
+  S.topCarregando = false; if (btn) { btn.disabled = false; btn.textContent = 'Analisar de novo'; } refresh();
+}
+function usarTopico(t, canal) {
+  S.canalAtivo = canal; const st = cria(); st.ideia = t.ideia || t.topico; st.conseq = t.consequencia || ''; st.origem = 'Comentários do público: ' + t.topico; st.temas = []; st.modo = 'titulos'; irPara('criar');
+  setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50);
 }
 function painelGarimpo() {
   if (!pode('comentarios')) return null;
-  const aba = S.abaGar || 'ouro';
-  const cs = todosComentarios();
-  const ouro = aba === 'ouro' ? ouroDosComentarios() : [];
-  const lista = (orig) => cs.filter((c) => !orig || c.origem === orig).sort((a, b) => (b.l || 0) - (a.l || 0)).slice(0, 12);
-  const linha = (c) => h('div', { class: 'com' }, h('span', { class: 'sub', style: 'flex:none;width:64px' }, fmtN(c.l || 0) + ' curtidas'), h('span', { style: 'flex:1' }, c.t, h('span', { class: 'sub', style: 'display:block' }, `${c.canal} · ${String(c.titulo || '').slice(0, 80)}`)));
-  const abas = [['ouro', 'Ouro: ninguém fez ainda'], ['duvidas', 'Dúvidas fortes'], ['faceless', 'Concorrentes faceless'], ['autoridade', 'Autoridades'], ['nosso', 'Nossos vídeos']];
-  const qtd = { faceless: (S.comNicho || []).filter((v) => v.origem === 'faceless').length, autoridade: (S.comNicho || []).filter((v) => v.origem === 'autoridade').length };
-  return h('details', { class: 'panel fold' }, h('summary', null, h('h2', null, 'Garimpo de comentários'), h('span', { class: 'sub' }, cs.length ? `${fmtN(cs.length)} comentários de ${qtd.faceless} vídeos faceless, ${qtd.autoridade} de autoridades e dos nossos` : 'ainda sem comentários coletados')),
-    h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row', style: 'gap:6px' }, abas.map(([k, n]) => h('button', { class: 'btn sm' + (k === aba ? ' dark' : ''), onclick: () => { S.abaGar = k; refresh(); } }, n))),
-      h('button', { class: 'btn sm', onclick: (e) => garimparAgora(e.currentTarget) }, 'Garimpar agora')),
-    !cs.length ? h('span', { class: 'sub' }, 'Para coletar comentários de qualquer vídeo público basta uma chave simples do YouTube: crie YOUTUBE_API_KEY nos segredos do Supabase (Google Cloud › APIs › Credenciais › Criar chave de API, com a YouTube Data API v3 ativada). Depois clique em Garimpar agora; a Central também garimpa sozinha 1 vez por dia.') : null,
-    aba === 'ouro' && cs.length ? [h('span', { class: 'sub', style: 'font-weight:400' }, 'Assuntos que o público repete em vários vídeos (pesando as curtidas) e que nenhum título do nicho nem nosso usou. É aqui que mora o tema que os concorrentes ainda não perceberam.'),
-      !ouro.length ? h('span', { class: 'sub' }, 'Nada fora do radar por enquanto.') : ouro.map((a) => h('div', { class: 'opt' },
-        h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', { style: 'font-size:15px' }, '"' + a.t + '"'), h('span', { class: 'sub' }, `${a.n} comentários · ${a.vids.size} vídeos · ${[...a.origens].join(', ')}`)),
-        a.ex.slice(0, 2).map((c) => h('span', { style: 'font-size:13px' }, `${fmtN(c.l || 0)} curtidas — ${c.t.slice(0, 220)}`, h('span', { class: 'sub', style: 'display:block' }, `${c.canal} · ${String(c.titulo || '').slice(0, 70)}`))),
-        h('div', { class: 'row', style: 'gap:6px' }, ['TDS', 'TCW'].map((cn) => h('button', { class: 'btn sm', onclick: (e) => ouroParaIdeias(cn, a, e.currentTarget) }, 'Virar 3 ideias ' + cn)))))] : null,
-    aba === 'duvidas' ? cs.filter((c) => /\?/.test(c.t)).sort((a, b) => (b.l || 0) - (a.l || 0)).slice(0, 12).map(linha) : null,
-    ['faceless', 'autoridade', 'nosso'].includes(aba) ? lista(aba).map(linha) : null);
+  const doc = (S.iaDocs || {}).topicos_comentarios; const tops = (doc && doc.topicos) || [];
+  const quentes = comentariosQuentes(); const total = todosComentarios().length;
+  const ultColeta = ((S.iaDocs || {}).garimpo_comentarios || {}).em || 0;
+  if (!S.topCarregando && quentes.length >= 10 && (!doc || (Date.now() - doc.em > 24 * 3600e3 && ultColeta > doc.em)) && !S._autoTop) { S._autoTop = true; setTimeout(() => analisarComentarios(), 300); }
+  const filtro = S.comFiltro || 'todos';
+  const lst = (filtro === 'todos' ? quentes : quentes.filter((c) => c.origem === filtro)).slice(0, 15);
+  const canal = canalAtivo();
+  const card = (t) => h('article', { class: 'topico' },
+    h('div', { class: 'row', style: 'justify-content:space-between;gap:8px' },
+      h('div', { class: 'row', style: 'gap:6px' }, h('span', { class: 'chip', style: `background:${TIPO_TOP[t.tipo][0]};color:${TIPO_TOP[t.tipo][1]}` }, t.tipo), t.ja_fizemos ? h('span', { class: 'chip', style: 'background:rgba(255,255,255,.08);color:var(--mute)' }, 'Já fizemos algo parecido') : h('span', { class: 'chip', style: 'background:rgba(61,214,140,.14);color:#8DECBD' }, 'Ninguém fez ainda')),
+      h('span', { class: 'sub' }, `${t.n} comentários · ${fmtN(t.resp)} respostas · ${fmtN(t.curt)} curtidas · ${t.vids} vídeos`)),
+    h('h3', { style: 'font-size:18px;line-height:1.35' }, t.topico),
+    t.por_que ? h('span', { style: 'font-size:14px;color:var(--ink2)' }, t.por_que) : null,
+    h('div', { class: 'ideiabox' }, h('span', { class: 'passo' }, 'IDEIA DE VÍDEO'), h('b', null, t.ideia), t.consequencia ? h('span', { class: 'sub' }, 'Consequência: ' + t.consequencia) : null),
+    !t.ex.length ? null : h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer' }, `Ver o que o público escreveu (${t.ex.length})`),
+      h('div', { class: 'stack', style: 'gap:8px;margin-top:10px' }, t.ex.map((c) => h('div', { class: 'cm' },
+        h('span', { class: 'sub', style: 'font-size:12px' }, `${fmtN(c.r)} respostas · ${fmtN(c.l)} curtidas · ${c.origem === 'nosso' ? 'nosso vídeo' : c.canal} · ${c.titulo}`),
+        h('span', null, c.t), (c.rp || []).length ? h('div', { class: 'stack', style: 'gap:4px;padding-left:10px;border-left:2px solid var(--line2)' }, c.rp.map((x) => h('span', { class: 'sub', style: 'font-weight:500' }, '↳ ' + String(x).slice(0, 200)))) : null)))),
+    h('div', { class: 'row', style: 'gap:6px' }, CANAIS.map((c) => h('button', { class: 'btn sm' + (c.id === canal ? ' dark' : ''), onclick: () => usarTopico(t, c.id) }, 'Criar títulos no ' + c.id))));
+  return h('div', { class: 'stack', style: 'gap:18px' },
+    h('section', { class: 'panel stack', style: 'gap:14px' },
+      h('div', { class: 'row', style: 'justify-content:space-between;gap:10px' },
+        h('div', { class: 'stack', style: 'gap:4px' }, h('h2', null, 'Tópicos quentes nos comentários'),
+          h('span', { class: 'sub', style: 'font-weight:400' }, `A IA lê os ${fmtN(Math.min(quentes.length, 160))} comentários que mais geraram discussão (respostas e curtidas) e separa em teorias, perguntas, pedidos, revoltas e previsões. Cada tópico vira ideia de vídeo.`)),
+        h('div', { class: 'row', style: 'gap:6px' },
+          h('button', { class: 'btn sm', onclick: (e) => garimparAgora(e.currentTarget) }, ic('refresh', 14), 'Coletar comentários'),
+          h('button', { class: 'btn sm dark', disabled: !!S.topCarregando, onclick: (e) => analisarComentarios(e.currentTarget) }, ic('spark', 14), S.topCarregando ? 'Lendo os comentários…' : doc ? 'Analisar de novo' : 'Analisar agora'))),
+      doc ? h('span', { class: 'sub' }, `Análise ${quando(doc.em)} · ${fmtN(total)} comentários coletados` + (ultColeta ? ` · coleta ${quando(ultColeta)}` : '')) : null,
+      S.topCarregando && !tops.length ? h('div', { class: 'stack', style: 'gap:12px' }, h('div', { class: 'gerando' }, h('span', { class: 'orb' }), 'Lendo as discussões do público…'), h('div', { class: 'skel' }, h('i'), h('i'), h('i'))) : null,
+      !total ? h('span', { class: 'empty' }, 'Nenhum comentário coletado ainda. Clique em "Coletar comentários".') : null,
+      tops.length ? h('div', { class: 'topicos' }, tops.map(card)) : null),
+    h('section', { class: 'panel stack', style: 'gap:12px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Comentários que geraram mais discussão'),
+        h('div', { class: 'row', style: 'gap:6px' }, [['todos', 'Todos'], ['faceless', 'Concorrentes'], ['autoridade', 'Autoridades'], ['nosso', 'Nossos vídeos']].map(([k, n]) => h('button', { class: 'pill' + (filtro === k ? ' on' : ''), onclick: () => { S.comFiltro = k; refresh(); } }, n)))),
+      h('span', { class: 'sub', style: 'font-weight:400' }, 'Ordenados por respostas (cada resposta vale 6 curtidas): é onde o público discute.'),
+      lst.length ? lst.map((c) => h('div', { class: 'cm' },
+        h('span', { class: 'sub', style: 'font-size:12px' }, `${fmtN(c.r || 0)} respostas · ${fmtN(c.l || 0)} curtidas · ${c.origem === 'nosso' ? 'nosso vídeo ' + c.canal : c.canal}`),
+        h('span', null, c.t),
+        h('span', { class: 'sub', style: 'font-size:12px;font-weight:500' }, 'No vídeo: ' + String(c.titulo || '').slice(0, 110)),
+        (c.rp || []).length ? h('div', { class: 'stack', style: 'gap:4px;padding-left:10px;border-left:2px solid var(--line2)' }, c.rp.map((x) => h('span', { class: 'sub', style: 'font-weight:500' }, '↳ ' + String(x).slice(0, 200)))) : null))
+        : h('span', { class: 'empty' }, 'Nada com discussão nesse grupo ainda.')));
 }
 
 /* ---------- equipe e permissões (só a admin) ---------- */
@@ -3544,7 +3617,7 @@ function render() {
   const g = grupoDe(S.page);
   document.querySelectorAll('nav a[data-g]').forEach((a) => a.classList.toggle('on', a.dataset.g === g));
   if (!S.carregado) return;
-  const pg = { criar: pgCriar, semana: pgSemana, agenda: pgAgenda, equipe: pgEquipe, temas: pgTemas, ideias: pgIdeias, roteiro: pgFluxo, metricas: pgMetricas, mensal: pgMensal, garimpo: pgGarimpo2, comentarios: () => [cabecalho('O que o público fala nos nossos vídeos, nos concorrentes faceless e nas autoridades.', 'Comentários'), aberto(painelGarimpo())], relatorio: pgRelatorio, config: () => [cabecalho('Só a Livia vê esta tela', 'Gemini e prompts'), painelConfigGemini()] }[S.page] || pgCriar;
+  const pg = { criar: pgCriar, semana: pgSemana, agenda: pgAgenda, equipe: pgEquipe, temas: pgTemas, ideias: pgIdeias, roteiro: pgFluxo, metricas: pgMetricas, mensal: pgMensal, garimpo: pgGarimpo2, comentarios: () => [cabecalho('Teorias, perguntas e pedidos que o público está discutindo agora, viram ideia de vídeo.', 'Comentários'), painelGarimpo()], relatorio: pgRelatorio, config: () => [cabecalho('Só a Livia vê esta tela', 'Gemini e prompts'), painelConfigGemini()] }[S.page] || pgCriar;
   const subs = GRUPOS[g].filter(([k]) => paginaPermitida(k));
   const kids = subs.length > 1 ? [h('div', { class: 'subtabs', role: 'tablist' }, subs.map(([k, n]) => h('button', { class: 'subtab' + (k === S.page ? ' on' : ''), role: 'tab', 'aria-selected': k === S.page ? 'true' : 'false', onclick: () => irPara(k) }, n)))] : [];
   /* aviso forte quando o Google derruba a conexão do canal: sem isso os vídeos e números novos param de entrar sem ninguém perceber */
