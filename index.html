@@ -3172,7 +3172,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22zf';
+const VERSAO = '2026-12-22zg';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -3887,14 +3887,18 @@ function painelGarimpo() {
 }
 
 /* ---------- equipe e permissões (só a admin) ---------- */
-async function pgEquipeCarregar() { const { data, error } = await sb.rpc('kgd_roteiros_equipe'); S.equipe = error ? { erro: error.message } : data || []; refresh(); }
+async function pgEquipeCarregar() {
+  let { data, error } = await sb.rpc('kgd_roteiros_equipe');
+  if (error && /permission denied|jwt|401/i.test(error.message + ' ' + (error.code || ''))) { await sb.auth.refreshSession().catch(() => {}); ({ data, error } = await sb.rpc('kgd_roteiros_equipe')); } // login vencido: renova e tenta de novo
+  S.equipe = error ? { erro: 'Não consegui carregar a equipe (' + error.message + '). Saia e entre de novo, se continuar.' } : data || []; refresh();
+}
 function pgEquipe() {
   if (!S.admin) return [cabecalho('Só a administradora vê esta tela.', 'Equipe')];
   if (!S.equipe) { pgEquipeCarregar(); return [cabecalho('Carregando…', 'Equipe')]; }
   const salvarPerm = async (u, k, v) => { const perms = { ...(u.perms || {}), [k]: v }; u.perms = perms; const { error } = await sb.from('kgd_roteiros_permissoes').upsert({ user_id: u.id, perms, atualizado: new Date().toISOString() }); if (error) toast('Não salvou: ' + error.message); else toast('Permissão salva. Vale no próximo acesso da pessoa.'); refresh(); };
   return [cabecalho('Você decide o que cada pessoa vê. Receita é protegida pelo banco; as outras opções escondem telas.', 'Equipe e permissões'),
     S.equipe.erro ? h('div', { class: 'banner' }, S.equipe.erro) : null,
-    h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:0' }, (S.equipe || []).map((u) => h('div', { class: 'eq' },
+    h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:0' }, (Array.isArray(S.equipe) ? S.equipe : []).map((u) => h('div', { class: 'eq' },
       h('div', { style: 'min-width:180px' }, h('b', null, u.nome || 'Sem nome'), h('div', { class: 'sub' }, u.admin ? 'Administradora: vê tudo' : 'Equipe')),
       u.admin ? null : h('div', { class: 'perms' }, PERMS.map(([k, nome, dica, padrao]) => { const v = (u.perms || {})[k]; const on = v === true || (v == null && padrao);
         return h('label', { class: 'perm', title: dica }, h('input', { type: 'checkbox', checked: on, onchange: (e) => salvarPerm(u, k, e.target.checked) }), h('span', null, nome)); }))))),
@@ -4820,6 +4824,9 @@ document.addEventListener('focusout', () => setTimeout(() => { if (S.pend && !ed
 const SB_URL = 'https://vzpxlrypbiieuicbwtka.supabase.co';
 const SB_KEY = 'sb_publishable_9rPkYoAYD4hHJzgfmQ6DMA_4vhtexOT';
 const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+/* o Mac dorme e a aba fica parada: ao voltar para a aba, renova o login se estiver perto de vencer (evita "permission denied") */
+if (sb) { const renovar = async () => { try { const { data } = await sb.auth.getSession(); const exp = data.session && data.session.expires_at; if (exp && exp * 1000 - Date.now() < 5 * 60e3) await sb.auth.refreshSession(); } catch (e) { /* tenta na próxima */ } };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) renovar(); }); window.addEventListener('focus', renovar); setInterval(renovar, 4 * 60e3); }
 const canais = [];
 function criarDb() {
   const emitir = (mapa, cb) => cb({ docs: [...mapa].map(([id, data]) => ({ id, data: () => data })) });
