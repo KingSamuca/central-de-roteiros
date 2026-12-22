@@ -266,6 +266,16 @@ input[type=checkbox]{accent-color:#5C88FF}
 .gvd{width:8px;height:8px;border-radius:50%;background:#666;flex:none}.gvd.bom{background:#3DD68C}.gvd.mediano{background:#FFC85C}.gvd.ruim{background:#FF6B6B}
 .gvdet summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--ink2)}.gvtema{padding:9px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
 .gvregras{margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--ink2)}
+.labbtn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(181,140,255,.45);background:linear-gradient(135deg,rgba(122,92,255,.22),rgba(77,124,255,.14));color:#E5DCFF;font:700 13px/1 inherit;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.labbtn:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(122,92,255,.25)}.labbtn.on{background:rgba(255,255,255,.08);border-color:var(--line2);color:var(--ink2)}
+.lab{display:flex;flex-direction:column;gap:14px;padding-top:12px;border-top:1px solid var(--line);margin-top:4px;animation:rise .35s var(--ease)}
+.labtabs{display:flex;gap:6px;flex-wrap:wrap}.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px}
+.lcard{display:flex;flex-direction:column;gap:7px;padding:13px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.035);font-size:14px;line-height:1.4}
+.lcard:hover{border-color:var(--line2)}.ltag{align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.03em;color:#C9B8FF;background:rgba(122,92,255,.14);border-radius:999px;padding:3px 8px}
+.lcons{display:inline-flex;gap:6px;align-items:flex-start;font-size:13px;color:#FFC8A8;font-weight:600}
+.lcons2{display:flex;flex-wrap:wrap;gap:8px}.cchip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 13px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;font:600 13px/1.3 inherit}.cchip span{font-size:11.5px;color:var(--mute)}.cchip:hover{border-color:rgba(255,140,90,.5)}
+.rot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:13.5px}
+.labvazio{padding:18px;border-radius:14px;border:1px dashed var(--line2);color:var(--ink2);font-size:13.5px}
 .ghead{width:min(980px,100%);margin:0 auto 10px;display:flex;justify-content:flex-end}.olho{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--ink2);border-radius:999px;padding:6px 12px;font:600 12.5px/1 inherit;cursor:pointer;transition:background .2s}.olho:hover{background:rgba(255,255,255,.1);color:#fff}.gnum.oculto{letter-spacing:.12em}
 .gwrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;width:min(980px,100%);margin:0 auto}
 .gcard{all:unset;box-sizing:border-box;cursor:pointer;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:8px;padding:20px 22px;border-radius:22px;
@@ -1625,6 +1635,9 @@ ${lst(e.top)}
 O QUE NÃO FUNCIONOU (não repita o formato nem o ângulo):
 ${lst(e.ruins)}
 
+OUTROS NOMES PARA A MESMA HISTÓRIA (use quando couber: a história parece notícia nova):
+${rotulosDoCanal(canal).slice(0, 14).map((r) => `- "${r.original}" → "${r.novo}"`).join('\n')}
+
 PEDIDO:
 ${pedido}
 
@@ -2182,7 +2195,10 @@ function faixaHoje(canal) {
       h('span', { class: 'fxp' }, x.sug.porque || ''),
       h('div', { class: 'fxa' }, h('button', { class: 'btn sm', onclick: () => abrirDecisao(canal) }, 'Ver o porquê'), h('button', { class: 'btn sm dark', onclick: () => usarAgenda(canal, x) }, 'Usar'))) :
       h('div', { class: 'fx1' }, h('span', { class: 'fxq' }, 'Agenda do ' + canal), h('span', { class: 'fxp' }, 'Os próximos dias já têm roteiro.'), h('div', { class: 'fxa' }, h('button', { class: 'btn sm', onclick: () => abrirDecisao(canal) }, 'Ver a lógica do canal'))),
-    prox[1] ? h('span', { class: 'fx2' }, 'Depois: ' + fmtDia(prox[1].dia) + ' · ' + rotTipo(prox[1].sug) + ' · ' + rotuloSug(prox[1].sug)) : null);
+    h('div', { class: 'row', style: 'justify-content:space-between;gap:10px;flex-wrap:wrap' },
+      prox[1] ? h('span', { class: 'fx2' }, 'Depois: ' + fmtDia(prox[1].dia) + ' · ' + rotTipo(prox[1].sug) + ' · ' + rotuloSug(prox[1].sug)) : h('span'),
+      h('button', { class: 'labbtn' + (S.labAberto ? ' on' : ''), onclick: () => { S.labAberto = !S.labAberto; render(); if (S.labAberto) setTimeout(() => document.getElementById('lab')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); } }, ic('spark', 15), S.labAberto ? 'Fechar a criatividade' : 'Abrir a criatividade', ic(S.labAberto ? 'up' : 'right', 14))),
+    S.labAberto ? laboratorio(canal) : null);
 }
 function abrirDecisao(canal) {
   document.getElementById('gaveta')?.remove();
@@ -2266,6 +2282,132 @@ function avisarAutoridades() {
   if (!novos.length) return;
   if (S.dono) novos.slice(0, 2).forEach((v) => avisarComputador(`${v.canal}: ${v.titulo}`));
   lsSet('central-aut-vistos', [...ja, ...novos.map((v) => v.video_id)].slice(-300).join(','));
+}
+
+/* ================= LABORATÓRIO DE CRIATIVIDADE =================
+   Tudo o que ajuda a criar títulos fora da caixa, por canal. Fica fechado; abre pela faixa do Início.
+   Parte vem direto dos dados (agenda, semana, comentários, autoridades, Reddit, consequências que mais rendem)
+   e parte vem do "dossiê criativo" da IA (1 pedido por canal por dia, guardado para a equipe toda). */
+const CONSEQ = [
+  ['Divórcio', /divorc|files for divorce|marriage (is )?over|marriage ends/], ['Custódia dos filhos', /custody|takes the kids|kids away/], ['Perde o título', /strip|title|duchess no more|loses? (her|his) title/],
+  ['Foge / sai do país', /flee|fled|escape|moves? (back|out)|leaves? (the )?(us|uk|america|montecito)/], ['Banido da família', /banned|cut(s)? (all )?ties|disown|exile|frozen out|shut out/], ['Testamento / herança', /\bwill\b|inherit|fortune|cut out of/],
+  ['Ultimato', /ultimatum/], ['Separação', /split|separat|walks? out|moves? out|living apart/], ['Humilhação pública', /humiliat|mocked|booed|laughed/], ['Traição', /betray|cheat|affair|secret lover|backstab/],
+  ['Perde dinheiro / falência', /broke|bankrupt|money|millions|deal (cancel|collapse)|dropped|fired/], ['DNA / paternidade', /dna|paternity|real father|real mother|surroga|half.?sibling/], ['Segredo exposto', /expos|leak|reveal|secret|truth|hid/],
+];
+function consequenciasDoCanal(canal) {
+  const vs = videosDe(canal).filter((i) => vw(i) && i.titulo); const med = medCanal(canal) || median(vs.map(vw)) || 1;
+  return CONSEQ.map(([nome, re]) => { const l = vs.filter((i) => re.test(normT(i.titulo))); const m = l.length ? median(l.map(vw)) : 0;
+    return { nome, n: l.length, x: l.length ? m / med : 0, melhor: [...l].sort((a, b) => vw(b) - vw(a))[0] || null }; })
+    .filter((c) => c.n).sort((a, b) => (b.x * Math.min(1, b.n / 3)) - (a.x * Math.min(1, a.n / 3)));
+}
+const ROTULOS_BASE = [
+  { original: 'Archie e Lili não são filhos da Meghan', novo: 'Eles são meio-irmãos ("Half-Siblings")', por_que: 'A mesma história com um rótulo concreto e novo; validou no TDS.' },
+  { original: 'Barriga de aluguel', novo: 'Harry doou o DNA', por_que: 'Troca o termo cansado por um fato concreto que parece notícia.' },
+];
+function rotulosDoCanal(canal) { const meus = (((S.config || {}).rotulos || {}).lista) || []; const ia = (dossie(canal) || {}).rotulos || []; return [...ROTULOS_BASE, ...meus, ...ia]; }
+const dossie = (canal) => (S.iaDocs || {})['dossie_' + canal] || null;
+function redditPosts() { return (((S.iaDocs || {}).reddit || {}).posts || []).filter((p) => NICHO_ROYAL.test(normT(p.titulo + ' ' + (p.texto || '')))); }
+async function renovarReddit(forcar) { try { const r = await yt('reddit', forcar ? { forcar: true } : {}); if (r && r.falhas && r.falhas.length && !r.n) toast('O Reddit não respondeu: ' + r.falhas.slice(0, 2).join(', ')); } catch (e) { if (forcar) toast(e.message); } }
+function usarCriativo(canal, x, origem) {
+  const st = cria(); S.canalAtivo = canal; st.ideia = x.ideia || x.teoria || x.tema || ''; st.conseq = x.consequencia || ''; st.origem = origem ? String(origem).slice(0, 140) : null; st.temas = []; st.modo = 'titulos';
+  render(); setTimeout(() => document.querySelector('.composer')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); toast('Carregado na caixa. Agora gere os títulos.');
+}
+async function guardarCriativo(canal, x, origem) {
+  await criar({ fase: 'ideia', canal, tipo: 'Teste', titulo: x.ideia || x.teoria || x.tema, consequencia: x.consequencia || '', subnicho: x.tema || 'Criatividade', justificativa: (x.por_que || '') + (origem ? ' · Origem: ' + origem : ''), pessoa: CH[canal].rot, origemIA: 'criatividade' });
+  toast('Guardado no banco de testes do ' + canal + '.');
+}
+function cartaoCriativo(canal, x, origem, extra) {
+  return h('div', { class: 'lcard' },
+    extra ? h('span', { class: 'ltag' }, extra) : null,
+    h('b', null, x.teoria || x.ideia || x.tema),
+    x.teoria && x.ideia ? h('span', { style: 'font-size:13px;color:var(--ink2)' }, 'Vídeo: ' + x.ideia) : null,
+    x.consequencia ? h('span', { class: 'lcons' }, ic('bolt', 13), x.consequencia) : null,
+    x.por_que ? h('span', { class: 'sub', style: 'font-weight:400;font-size:12.5px' }, x.por_que) : null,
+    h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: () => usarCriativo(canal, x, origem) }, 'Usar'), h('button', { class: 'btn sm', onclick: () => guardarCriativo(canal, x, origem) }, 'Guardar como teste')));
+}
+const ABAS_LAB = [['agenda', 'Agenda'], ['remodelar', 'Remodelar a semana'], ['teorias', 'Teorias'], ['consequencias', 'Consequências'], ['rotulos', 'Outros nomes'], ['testar', 'Para testar'], ['cegos', 'Ninguém está vendo'], ['fora', 'Reddit e X']];
+function laboratorio(canal) {
+  const aba = S.labAba || 'agenda'; const d = dossie(canal);
+  if (!S._redditPedido) { S._redditPedido = true; renovarReddit(false); }
+  const precisaIA = ['remodelar', 'consequencias', 'rotulos', 'testar', 'cegos', 'teorias'].includes(aba);
+  const cab = h('div', { class: 'row', style: 'justify-content:space-between;gap:10px;flex-wrap:wrap' },
+    h('div', { class: 'stack', style: 'gap:2px' }, h('span', { class: 'passo' }, 'CRIATIVIDADE · ' + CH[canal].nome.toUpperCase()), h('span', { class: 'sub', style: 'font-weight:400' }, d ? `Dossiê da IA de ${quando(d.em)} · cruza a agenda, a semana do canal, os comentários, as autoridades, o nicho e o Reddit.` : 'O dossiê da IA cruza a agenda, a semana do canal, os comentários, as autoridades, o nicho e o Reddit.')),
+    h('button', { class: 'btn sm ' + (d ? '' : 'dark'), disabled: !!S.dossieCarregando, onclick: () => gerarDossie(canal) }, ic('spark', 14), S.dossieCarregando ? 'A IA está pensando…' : d ? 'Gerar dossiê novo' : 'Gerar o dossiê criativo'));
+  const abas = h('div', { class: 'labtabs' }, ABAS_LAB.map(([k, n]) => h('button', { class: 'pill' + (aba === k ? ' on' : ''), onclick: () => { S.labAba = k; render(); } }, n)));
+  const vazioIA = () => h('div', { class: 'labvazio' }, S.dossieCarregando ? h('div', { class: 'gerando' }, h('span', { class: 'orb' }), 'Cruzando tudo para o ' + canal + '…') : h('span', null, 'Esta parte vem do dossiê criativo da IA. ', h('button', { class: 'btn sm dark', onclick: () => gerarDossie(canal) }, 'Gerar agora')));
+  const grade = (lst) => h('div', { class: 'lgrid' }, lst);
+  let corpo;
+  if (aba === 'agenda') {
+    const prox = proximosDias(canal, 10).filter((x) => !x.ocupado && x.sug).slice(0, 5);
+    corpo = grade(prox.map((x) => h('div', { class: 'lcard' }, h('div', { class: 'row', style: 'gap:8px' }, h('b', null, x.dia === hoje() ? 'Hoje' : fmtDia(x.dia)), pilTipo(x.sug)), h('b', null, rotuloSug(x.sug) || 'teste'), h('span', { class: 'sub', style: 'font-weight:400;font-size:12.5px' }, x.sug.porque || ''),
+      h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: () => usarAgenda(canal, x) }, 'Usar'), h('button', { class: 'btn sm', onclick: () => abrirSlot(canal, x.dia, x.sug) }, 'Ângulos, fusão e voltar')))));
+  } else if (aba === 'remodelar') {
+    const med = medCanal(canal);
+    const fortes = S.itens.filter((i) => i.canal === canal && i.ytId && i.dataPost && idadeDe(i.dataPost) <= 14 && vw(i)).map((i) => ({ i, x: med ? (projecaoVideo(i) || vw(i)) / med : 0 })).filter((o) => o.x >= 1.1).sort((a, b) => b.x - a.x).slice(0, 4);
+    corpo = h('div', { class: 'stack', style: 'gap:12px' },
+      fortes.length ? h('div', { class: 'stack', style: 'gap:6px' }, h('span', { class: 'sub' }, 'O que funcionou nos últimos 14 dias (acima da média):'), ...fortes.map((o) => h('div', { class: 'gvv' }, h('span', { class: 'gvd bom' }), h('span', { class: 'gvt' }, o.i.titulo), h('span', { class: 'gvn' }, fmtK(vw(o.i)) + ' · ' + fmtX(o.x))))) : h('span', { class: 'sub' }, 'Nenhum vídeo acima da média nos últimos 14 dias.'),
+      d && (d.remodelar || []).length ? grade(d.remodelar.map((x) => cartaoCriativo(canal, x, 'Remodelagem de ' + (x.base || 'vídeo da semana'), x.base ? 'Base: ' + x.base.slice(0, 60) : 'Remodelar'))) : vazioIA());
+  } else if (aba === 'teorias') {
+    const com = (((S.iaDocs || {}).topicos_comentarios || {}).topicos || []).filter((t) => t.tipo === 'Teoria').slice(0, 8);
+    const aut = autoridadesTeorias().slice(0, 6);
+    corpo = h('div', { class: 'stack', style: 'gap:14px' },
+      d && (d.teorias || []).length ? h('div', { class: 'stack', style: 'gap:8px' }, h('span', { class: 'sub' }, 'As teorias mais fortes agora, cruzando tudo (IA):'), grade(d.teorias.map((x) => cartaoCriativo(canal, x, x.origem || 'Teoria', x.origem ? x.origem.slice(0, 50) : 'Teoria')))) : vazioIA(),
+      com.length ? h('details', { class: 'gvdet' }, h('summary', null, `Teorias da comunidade nos comentários (${com.length})`), grade(com.map((t) => cartaoCriativo(canal, { ideia: t.ideia || t.topico, consequencia: t.consequencia, por_que: t.topico }, 'Comentários: ' + t.topico, `${t.n} comentários · ${fmtN(t.resp)} respostas`)))) : null,
+      aut.length ? h('details', { class: 'gvdet' }, h('summary', null, `O que Lady C, Dan Wootton, Mark Dolan e Paula M postaram (${aut.length})`), h('div', { class: 'stack', style: 'gap:6px;margin-top:10px' }, aut.map((v) => h('div', { class: 'gvv' }, h('span', { class: 'gvd bom' }), h('span', { class: 'gvt' }, h('b', null, v.canal + ': '), v.titulo), btnTrad(v.titulo), h('button', { class: 'btn sm', onclick: () => usarCriativo(canal, { ideia: 'Teoria de ' + v.canal + ': ' + v.titulo }, v.canal + ': ' + v.titulo) }, 'Usar'))))) : null);
+  } else if (aba === 'consequencias') {
+    const cs = consequenciasDoCanal(canal);
+    corpo = h('div', { class: 'stack', style: 'gap:12px' },
+      h('span', { class: 'sub' }, 'Consequências que mais rendem neste canal (views comparadas à média):'),
+      h('div', { class: 'lcons2' }, cs.map((c) => h('button', { class: 'cchip', title: c.melhor ? 'Melhor: ' + c.melhor.titulo : '', onclick: () => { const st = cria(); st.conseq = st.conseq ? st.conseq + ' / ' + c.nome : c.nome; render(); toast('Consequência adicionada na caixa.'); } }, h('b', null, c.nome), h('span', null, `${fmtX(c.x)} · ${c.n} vídeo${c.n > 1 ? 's' : ''}`)))),
+      d && (d.consequencias || []).length ? h('div', { class: 'stack', style: 'gap:8px' }, h('span', { class: 'sub' }, 'Consequências novas que ninguém está usando (IA):'), grade(d.consequencias.map((x) => h('div', { class: 'lcard' }, h('b', null, x.consequencia), x.gatilho ? h('span', { class: 'ltag' }, x.gatilho) : null, x.exemplo_titulo ? h('span', { class: 'sub', style: 'font-weight:500;font-size:12.5px' }, x.exemplo_titulo) : null,
+        h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: () => { const st = cria(); st.conseq = x.consequencia; render(); document.querySelector('.composer')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 'Usar na caixa')))))) : vazioIA());
+  } else if (aba === 'rotulos') {
+    const rs = rotulosDoCanal(canal); const o = h('input', { type: 'text', placeholder: 'Como todo mundo fala (ex.: barriga de aluguel)' }); const n = h('input', { type: 'text', placeholder: 'O outro nome (ex.: Harry doou o DNA)' });
+    corpo = h('div', { class: 'stack', style: 'gap:12px' },
+      h('span', { class: 'sub', style: 'font-weight:400' }, 'A mesma história com outro nome parece notícia nova para o público. A IA usa esta lista em todos os títulos.'),
+      h('div', { class: 'stack', style: 'gap:6px' }, rs.map((r) => h('div', { class: 'rot' }, h('span', null, r.original), ic('right', 14), h('b', null, r.novo), r.por_que ? h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;flex-basis:100%' }, r.por_que) : null,
+        h('button', { class: 'btn sm', style: 'margin-left:auto', onclick: () => usarCriativo(canal, { ideia: r.novo + ' (a história de "' + r.original + '" com outro nome)' }, 'Outro nome: ' + r.original) }, 'Usar')))),
+      !d ? vazioIA() : null,
+      h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, o, n, h('button', { class: 'btn sm dark', onclick: () => { if (!o.value.trim() || !n.value.trim()) return toast('Preencha os dois.'); const lista = [...((((S.config || {}).rotulos || {}).lista) || []), { original: o.value.trim(), novo: n.value.trim(), por: eu() }]; salvarDoc('config/rotulos', { lista, em: Date.now() }); toast('Guardado. A IA passa a usar.'); } }, 'Adicionar')));
+  } else if (aba === 'testar') {
+    const r = radar(canal); const pouco = r.filter((t) => t.poucoTestado);
+    corpo = h('div', { class: 'stack', style: 'gap:12px' },
+      pouco.length ? h('div', { class: 'stack', style: 'gap:6px' }, h('span', { class: 'sub' }, 'Temas pouco testados (1 vídeo só): merecem 1 reteste com outra consequência.'), ...pouco.map((t) => h('div', { class: 'gvv' }, h('span', { class: 'gvd mediano' }), h('span', { class: 'gvt' }, h('b', null, t.nome + ': '), t.last.titulo), h('button', { class: 'btn sm', onclick: () => usarCriativo(canal, { ideia: 'Retestar o tema ' + t.nome + ' com OUTRA consequência (o vídeo "' + t.last.titulo.slice(0, 60) + '" teve ' + fmtK(vw(t.last)) + ' views)' }, 'Reteste: ' + t.nome) }, 'Retestar')))) : null,
+      d && (d.testes || []).length ? grade(d.testes.map((x) => cartaoCriativo(canal, x, 'Teste: ' + (x.tema || ''), x.tema || 'Teste'))) : vazioIA());
+  } else if (aba === 'cegos') {
+    corpo = d && (d.cegos || []).length ? h('div', { class: 'stack', style: 'gap:8px' }, h('span', { class: 'sub', style: 'font-weight:400' }, 'Ângulos que ninguém do nicho está trazendo: conexões improváveis, personagens esquecidos, datas que voltam, contradições e o próximo capítulo.'), grade(d.cegos.map((x) => cartaoCriativo(canal, x, 'Ninguém está vendo: ' + (x.tipo || ''), x.tipo || 'Ângulo cego')))) : vazioIA();
+  } else {
+    const rp = redditPosts().slice(0, 14); const ra = (S.iaDocs || {}).reddit;
+    corpo = h('div', { class: 'stack', style: 'gap:10px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'sub' }, ra ? `Reddit: posts que mais geraram discussão (atualizado ${quando(ra.em)})` : 'Reddit: buscando os fóruns da realeza…'), h('button', { class: 'btn sm', onclick: () => renovarReddit(true) }, ic('refresh', 13), 'Atualizar')),
+      rp.length ? h('div', { class: 'stack', style: 'gap:6px' }, rp.map((p) => h('div', { class: 'gvv' }, h('span', { class: 'gvd bom' }), h('span', { class: 'gvt', title: p.texto || '' }, h('b', null, 'r/' + p.sub + ': '), p.titulo), h('span', { class: 'gvn' }, `${fmtN(p.coms)} coment.`), btnTrad(p.titulo + (p.texto ? '\n' + p.texto : '')), h('button', { class: 'btn sm', onclick: () => usarCriativo(canal, { ideia: 'Discussão no Reddit: ' + p.titulo }, 'Reddit r/' + p.sub + ': ' + p.titulo) }, 'Usar')))) : h('span', { class: 'sub' }, ra && (ra.falhas || []).length ? 'O Reddit recusou a busca pelo servidor (' + ra.falhas.slice(0, 2).join(', ') + ').' : 'Nada ainda.'),
+      h('span', { class: 'sub', style: 'font-weight:400' }, 'X (Twitter): a leitura automática precisa da API paga do X. Enquanto isso, as autoridades (Lady C, Dan Wootton, Mark Dolan, Paula M) são monitoradas pelo YouTube.'));
+  }
+  return h('section', { class: 'lab', id: 'lab' }, cab, abas, corpo);
+}
+async function gerarDossie(canal) {
+  if (S.dossieCarregando) return; S.dossieCarregando = true; render();
+  try {
+    const med = medCanal(canal); const lst = (a) => a.join('\n') || '- (nada)';
+    const top = videosDe(canal).filter(validado).sort((a, b) => vw(b) - vw(a)).slice(0, 12).map((i) => `- ${i.titulo} (${fmtK(vw(i))})`);
+    const semana = S.itens.filter((i) => i.canal === canal && i.ytId && i.dataPost && idadeDe(i.dataPost) <= 14 && vw(i)).sort((a, b) => b.dataPost.localeCompare(a.dataPost)).map((i) => `- ${i.titulo} · ${fmtK(vw(i))} · ${med ? fmtX((projecaoVideo(i) || vw(i)) / med) : ''} a média`);
+    const r = radar(canal); const temas = r.map((t) => `- ${t.nome}: ${t.st}${t.poucoTestado ? ' (pouco testado)' : ''}${t.estouro ? ' (ESTOURO agora)' : ''}`);
+    const agenda = proximosDias(canal, 7).filter((x) => x.sug && !x.ocupado).map((x) => `- ${fmtDia(x.dia)}: ${rotTipo(x.sug)} · ${rotuloSug(x.sug)}`);
+    const teo = ((((S.iaDocs || {}).topicos_comentarios || {}).topicos) || []).slice(0, 14).map((t) => `- [${t.tipo}] ${t.topico} (${t.resp} respostas)`);
+    const aut = autoridadesTeorias().slice(0, 10).map((v) => `- ${v.canal}: ${v.titulo}`);
+    const nicho = nichoReal().sort((a, b) => (b.vph || 0) - (a.vph || 0)).slice(0, 12).map((v) => `- ${v.canal}: ${v.titulo} (${fmtN(Math.round(v.vph || 0))} views/h)`);
+    const red = redditPosts().slice(0, 12).map((p) => `- r/${p.sub}: ${p.titulo} (${p.coms} comentários)`);
+    const cons = consequenciasDoCanal(canal).slice(0, 10).map((c) => `- ${c.nome}: ${fmtX(c.x)} da média em ${c.n} vídeo(s)`);
+    const rot = rotulosDoCanal(canal).filter((x) => !x.ia).map((x) => `- "${x.original}" → "${x.novo}"`);
+    const outros = S.itens.filter((i) => i.canal !== canal && i.ytId && i.dataPost && idadeDe(i.dataPost) <= 21).slice(0, 25).map((i) => `- [${i.canal}] ${i.titulo}`);
+    const p = `SKILL royal-youtube-strategist DA LIVIA (siga à risca):\n${skillTitulos()}\n\n---\nVocê é o estrategista criativo mais afiado do nicho da família real britânica (Harry e Meghan) no YouTube, trabalhando para o canal ${CH[canal].nome}. Sua missão: trazer o que NINGUÉM no nicho está enxergando, sem perder o que já valida. Pense como um roteirista de série: conexões improváveis, personagens esquecidos, objetos concretos (documentos, fotos, mensagens, registros), datas que voltam, contradições entre falas antigas e atuais, o próximo capítulo de cada história.\n\nTÍTULOS QUE VALIDARAM NO CANAL (estrutura que funciona):\n${lst(top)}\n\nA SEMANA DO CANAL (últimos 14 dias, comparado à média de ${fmtK(med)}):\n${lst(semana)}\n\nTEMAS E SITUAÇÃO:\n${lst(temas)}\n\nAGENDA DOS PRÓXIMOS DIAS:\n${lst(agenda)}\n\nTEORIAS E TÓPICOS DOS COMENTÁRIOS:\n${lst(teo)}\n\nAUTORIDADES (Lady C, Dan Wootton, Mark Dolan, Paula M) NAS ÚLTIMAS 72H:\n${lst(aut)}\n\nNICHO CRESCENDO AGORA:\n${lst(nicho)}\n\nREDDIT (fóruns da realeza, mais discutidos):\n${lst(red)}\n\nCONSEQUÊNCIAS QUE MAIS RENDEM NO CANAL:\n${lst(cons)}\n\nOUTROS NOMES JÁ USADOS (mesma história, rótulo novo):\n${lst(rot)}\n\nVÍDEOS RECENTES DOS CANAIS IRMÃOS (não repita: evita conteúdo reutilizado entre os canais):\n${lst(outros)}\n\nTudo em português (a equipe escreve os títulos em inglês depois). Ideias concretas, polêmicas, com consequência pesada, sem "talvez". Cada item precisa dizer de onde veio (por_que / origem), nada aleatório. Respeite os limites da skill (nada de crime, tribunal ou exame apresentado como fato; nada sexual; nada de doença ou morte).\n\nResponda SÓ com JSON:\n{"remodelar":[{"base":"título do vídeo que funcionou na semana","ideia":"o próximo capítulo ou o ângulo novo","consequencia":"...","por_que":"..."}],\n"teorias":[{"teoria":"a teoria em 1 frase forte","ideia":"como vira vídeo","consequencia":"...","origem":"comentários / autoridade X / Reddit / nicho","por_que":"..."}],\n"consequencias":[{"consequencia":"consequência nova e pesada que o nicho quase não usa","gatilho":"raiva / humilhação / medo de perder / curiosidade","exemplo_titulo":"um título em inglês com ela"}],\n"rotulos":[{"original":"como todo mundo chama a história","novo":"o outro nome que parece notícia nova","por_que":"..."}],\n"testes":[{"tema":"tema novo ou pouco testado","ideia":"...","consequencia":"...","por_que":"por que agora"}],\n"cegos":[{"tipo":"Conexão improvável | Personagem esquecido | Data que volta | Contradição | Próximo capítulo | Bastidor","ideia":"...","consequencia":"...","por_que":"por que ninguém está vendo isso"}]}\nQuantidades: remodelar 4, teorias 8, consequencias 8, rotulos 6, testes 6, cegos 8.`;
+    const r1 = lerJSON(await gemini(p, { json: true, max: 12000 }));
+    const lim = (a, n) => (Array.isArray(a) ? a : []).filter((x) => x && typeof x === 'object').slice(0, n);
+    const doc = { em: Date.now(), por: eu(), remodelar: lim(r1.remodelar, 6), teorias: lim(r1.teorias, 10), consequencias: lim(r1.consequencias, 10), rotulos: lim(r1.rotulos, 8).map((x) => ({ ...x, ia: true })), testes: lim(r1.testes, 8), cegos: lim(r1.cegos, 10) };
+    if (!doc.teorias.length && !doc.cegos.length) throw new Error('A IA não trouxe o dossiê. Tente de novo.');
+    S.iaDocs = { ...(S.iaDocs || {}), ['dossie_' + canal]: doc }; await salvarDoc('ia/dossie_' + canal, doc);
+  } catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
+  S.dossieCarregando = false; render();
 }
 function rotuloSug(s) { if (!s) return ''; const t = s.tema ? s.tema.nome + (s.temaB ? ' + ' + s.temaB : '') : s.ref ? 'voltar: ' + s.ref.titulo.slice(0, 40) : s.nicho ? 'teste do nicho' : 'teste'; return ({ Funciona: '', Voltar: '', Teste: '' })[s.tipo] + t; }
 function proximoSug(canal) { const x = proximosDias(canal, 4).find((d) => !d.ocupado && d.sug); return x ? rotuloSug(x.sug) : ''; }
@@ -2542,7 +2684,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22j';
+const VERSAO = '2026-12-22k';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);

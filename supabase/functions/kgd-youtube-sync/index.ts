@@ -297,6 +297,30 @@ async function atualizarNicho(forcar: boolean) {
   return { canais: lista.length, videos: linhas.length, falhas, atualizado: agora };
 }
 
+// ---------- Reddit: posts que mais geraram discussão hoje nos fóruns da realeza (dados públicos) ----------
+const SUBS = ['SaintMeghanMarkle', 'RoyalsGossip', 'RoyalFamily', 'thesussexes', 'HarryandMeghan', 'royalfamilygossip'];
+async function atualizarReddit(forcar: boolean) {
+  const { data: ja } = await admin.from('kgd_roteiros_docs').select('data').eq('path', 'ia/reddit').maybeSingle();
+  if (!forcar && ja?.data?.em && Date.now() - ja.data.em < 30 * 60e3) return { pulado: true, n: (ja.data.posts || []).length };
+  const posts: any[] = []; const falhas: string[] = [];
+  for (const sub of SUBS) {
+    for (const t of ['day', 'week']) {
+      try {
+        const r = await fetch(`https://www.reddit.com/r/${sub}/top.json?t=${t}&limit=25&raw_json=1`, { headers: { 'User-Agent': 'web:central-de-roteiros:1.0 (by /u/kgd_central)' } });
+        if (!r.ok) { falhas.push(`${sub}:${r.status}`); break; }
+        const j = await r.json();
+        for (const c of j?.data?.children || []) { const d = c.data || {}; if (d.stickied || d.over_18) continue;
+          posts.push({ sub, id: d.id, titulo: String(d.title || '').slice(0, 300), texto: String(d.selftext || '').slice(0, 400), score: d.score || 0, coms: d.num_comments || 0, url: 'https://www.reddit.com' + (d.permalink || ''), criado: (d.created_utc || 0) * 1000, periodo: t }); }
+        if (t === 'day' && posts.filter((p) => p.sub === sub).length >= 8) break;
+      } catch (e) { falhas.push(`${sub}:${(e as Error).message}`); break; }
+    }
+  }
+  const uniq: Record<string, any> = {}; posts.forEach((p) => { if (!uniq[p.id]) uniq[p.id] = p; });
+  const lista = Object.values(uniq).sort((a: any, b: any) => (b.coms * 3 + b.score) - (a.coms * 3 + a.score)).slice(0, 80);
+  if (lista.length) await admin.from('kgd_roteiros_docs').upsert({ path: 'ia/reddit', data: { em: Date.now(), posts: lista, falhas } });
+  return { n: lista.length, falhas };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
@@ -316,6 +340,10 @@ Deno.serve(async (req) => {
     return volta("ok:" + st.canal + ":" + titulo);
   }
   if (req.method !== "POST") return json({ erro: "Método não aceito." }, 405);
+  const corpo0 = await req.clone().json().catch(() => ({}));
+  if (corpo0.acao === "reddit") { /* dados públicos, com cache de 30 min: não precisa de login */
+    try { return json(await atualizarReddit(!!corpo0.forcar)); } catch (e) { return json({ erro: (e as Error).message }, 400); }
+  }
   const eu = await quem(req);
   if (!eu) return json({ erro: "Entre com uma conta da equipe." }, 401);
   const body = await req.json().catch(() => ({}));
