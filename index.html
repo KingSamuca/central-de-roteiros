@@ -308,6 +308,20 @@ input[type=checkbox]{accent-color:#5C88FF}
 .risco{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid var(--line)}
 .rponto{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
 .rlinha{display:flex;flex-direction:column;gap:10px;padding:14px 0;border-top:1px solid var(--line)}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.mcard{display:flex;flex-direction:column;gap:10px;padding:18px 20px;border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid var(--line2);backdrop-filter:blur(16px)}
+.mdot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.mnum{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.mbar{position:relative;height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.mbar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;z-index:2}
+.mbar i.prev{z-index:1;background:rgba(255,255,255,.18)}
+.mdet>summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--mute);padding:6px 2px;list-style:none}
+.mdet>summary::before{content:'+ '}.mdet[open]>summary::before{content:'– '}
+.mdet[open]>summary{margin-bottom:12px}
+.trad{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.tradbtn{height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--mute);font-size:11.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.tradbtn:hover,.tradbtn.on{color:#C9D4FF;border-color:rgba(77,124,255,.45);background:rgba(77,124,255,.1)}
+.tradbox{font-size:13.5px;line-height:1.5;color:#DCE5FF;padding:8px 12px;border-radius:10px;background:rgba(77,124,255,.08);border-left:3px solid #5C88FF;white-space:pre-wrap}
 .login form{width:min(420px,100%);display:flex;flex-direction:column;gap:14px;padding:30px}
 </style>
 <div id="app">
@@ -1396,7 +1410,7 @@ const GANCHOS = [
   [/custody/, 'The Custody Battle', 'custódia'], [/next husband|new man|new lover/, 'Meghan’s Next Husband', 'próximo marido'], [/cover.?up/, 'The Palace COVER-UP', 'acobertamento'],
   [/staged|pictures|\bpics\b|photos/, 'The Staged Photo Shoot', 'fotos armadas'], [/night out|party/, 'Harry’s Secret Night Out', 'noitada do Harry'], [/rome/, 'The Secret Rome Trip', 'viagem a Roma'], [/archie|lilibet|\bkids\b|children/, 'The Kids’ Secret', 'filhos']
 ];
-const NICHO_ROYAL = /meghan|harry|sussex|kate|catherine|william|king charles|royal|doria|archie|lilibet|markle/;
+const NICHO_ROYAL = /meghan|harry|sussex|kate|catherine|william|king charles|royal|doria|archie|lilibet|markle|prince|princess|palace|queen|camilla|andrew|fergie|windsor|montecito|monarch/;
 const NICHO_BLOQ = /death|dead|died|dies|murder|kill|fbi|police|arrest|prison|jail|trial|cancer|stroke|suicide|\bsex|rape|abuse/;
 const SEGREDO_PILAR = { filhos: 'The “Half-Siblings” Truth', divorcio: 'The Billionaire Meghan Picked To Replace Harry', idade: 'Meghan’s REAL Age', aparencia: 'Meghan’s Plan To Copy Kate',
   passado: 'Meghan’s Secret Past Before Harry', casamento: 'The Wedding Secret Harry Never Knew', markle: 'Doria’s Hidden 10 Years', realeza: 'The King’s Secret Plan' };
@@ -1677,6 +1691,41 @@ function vigiarMudancas() {
 
 /* ---------- tela Títulos ---------- */
 
+/* ---------- traduzir (inglês → português) em qualquer lugar ---------- */
+const chaveTrad = (t) => String(t).length + ':' + String(t).slice(0, 160);
+async function traduzir(txt) {
+  S.trad = S.trad || {}; const k = chaveTrad(txt); if (S.trad[k]) return S.trad[k];
+  const r = await gemini(`Traduza para o português do Brasil, de forma natural e fiel. Mantenha nomes próprios, apelidos e termos do nicho (Half-Siblings, Lady C, Montecito). Se houver palavras em CAPS, mantenha a ênfase em CAPS. Responda só com a tradução, sem comentários.\n\n${txt}`, { json: false, max: Math.min(16000, 800 + Math.round(String(txt).length / 2)) });
+  S.trad[k] = String(r || '').trim(); return S.trad[k];
+}
+function btnTrad(fonte, rotulo) {
+  S.trad = S.trad || {}; S.tradAberto = S.tradAberto || {};
+  const txt0 = typeof fonte === 'function' ? null : String(fonte || ''); const k0 = txt0 ? chaveTrad(txt0) : null;
+  const out = h('div', { class: 'tradbox', hidden: !(k0 && S.trad[k0] && S.tradAberto[k0]) }, k0 && S.trad[k0] ? S.trad[k0] : '');
+  const b = h('button', { class: 'tradbtn' + (k0 && S.tradAberto[k0] ? ' on' : ''), type: 'button', title: 'Traduzir para o português', onclick: async (e) => {
+    e.stopPropagation(); e.preventDefault(); const txt = typeof fonte === 'function' ? String(fonte() || '') : txt0; const k = chaveTrad(txt);
+    if (!out.hidden) { out.hidden = true; S.tradAberto[k] = false; b.classList.remove('on'); return; }
+    if (!txt.trim()) return; b.disabled = true; const velho = b.lastChild.textContent; b.lastChild.textContent = 'Traduzindo…';
+    try { out.textContent = await traduzir(txt); out.hidden = false; S.tradAberto[k] = true; b.classList.add('on'); } catch (er) { toast(er.message); }
+    b.disabled = false; b.lastChild.textContent = velho; } }, ic('globe', 13), h('span', null, rotulo || 'Traduzir'));
+  return h('span', { class: 'trad' }, b, out);
+}
+async function traduzirLongo(titulo, txt) {
+  const corpo = h('div', { class: 'tradlong' }, h('div', { class: 'gerando' }, h('span', { class: 'orb' }), 'Traduzindo…'));
+  const fundo = h('div', { class: 'modalfundo', onclick: (e) => { if (e.target === fundo) fundo.remove(); } });
+  fundo.append(h('div', { class: 'modal panel', style: 'width:min(860px,100%)', role: 'dialog', 'aria-label': titulo },
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, titulo), h('button', { class: 'icobtn', 'aria-label': 'Fechar', onclick: () => fundo.remove() }, ic('x'))), corpo));
+  document.body.append(fundo);
+  try {
+    const partes = []; let atual = '';
+    for (const p of String(txt).split(/\n{2,}/)) { if ((atual + p).length > 7000 && atual) { partes.push(atual); atual = ''; } atual += p + '\n\n'; } if (atual.trim()) partes.push(atual);
+    const trad = []; for (let i = 0; i < partes.length; i++) { corpo.firstChild.lastChild.textContent = `Traduzindo… (${i + 1} de ${partes.length})`; trad.push(await traduzir(partes[i])); }
+    const final = trad.join('\n\n');
+    corpo.replaceChildren(h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn sm', onclick: async () => { try { await navigator.clipboard.writeText(final); toast('Tradução copiada.'); } catch (e) { toast('Não consegui copiar.'); } } }, 'Copiar tradução')),
+      h('div', { style: 'white-space:pre-wrap;font-size:15px;line-height:1.7' }, final));
+  } catch (e) { corpo.replaceChildren(h('span', { class: 'banner erro' }, e.message)); }
+}
+
 /* ---------- checagem de risco: título, roteiro e vídeo pronto (pela legenda) ---------- */
 const REGRAS_RISCO = `Você é um consultor realista de políticas do YouTube para canais de comentário sobre a família real britânica (Harry e Meghan), no estilo dos canais de autoridade como Lady C, Tom Bower, Dan Wootton, Paula M e Neil Sean, que trabalham assim há anos sem cair.
 
@@ -1741,7 +1790,7 @@ function blocoRisco(r) {
     r.ok.length ? h('span', { class: 'sub', style: 'font-weight:500;color:#8DECBD' }, 'Tranquilo: ' + r.ok.join(' · ')) : null,
     r.pontos.map((p) => h('div', { class: 'rponto' },
       h('div', { class: 'row', style: 'gap:6px' }, h('span', { class: 'chip', style: 'background:rgba(255,255,255,.08);color:var(--ink2)' }, ({ titulo: 'Título', thumb: 'Thumb', roteiro: 'Roteiro', video: 'Vídeo' })[p.onde] || p.onde), p.minuto ? h('span', { class: 'chip', style: 'background:rgba(77,124,255,.15);color:#B4C6FF' }, p.minuto) : null, h('b', { style: 'font-size:13px' }, p.regra)),
-      p.trecho ? h('span', { class: 'trecho', style: 'cursor:default' }, '“' + p.trecho + '”') : null,
+      p.trecho ? h('span', { class: 'trecho', style: 'cursor:default' }, '“' + p.trecho + '”') : null, p.trecho && /[a-z]{3,} (the|and|to|of|is|her|his)\b/i.test(p.trecho) ? btnTrad(p.trecho) : null,
       h('span', { style: 'font-size:13.5px' }, p.motivo),
       p.ajuste ? h('span', { class: 'sub', style: 'font-weight:500' }, 'Ajuste: ' + p.ajuste) : null)));
 }
@@ -2073,7 +2122,7 @@ function painelResultados(canal, st) {
       const cont = h('span', { class: 'sub' }, it.titulo.length + '/100');
       return h('div', { class: 'res' },
         h('div', { class: 'row', style: 'gap:6px' }, h('b', { class: 'num' }, k + 1), it.gatilho ? h('span', { class: 'chip', style: 'background:rgba(255,107,107,.14);color:#FFA8A8' }, it.gatilho) : null, chipNota(it.titulo, canal, null), cont),
-        tit,
+        tit, btnTrad(() => it.titulo),
         h('div', { class: 'sub', style: 'font-weight:400' }, it.ideia ? h('span', null, h('b', null, ''), it.ideia, ' ') : null, it.consequencia ? h('span', null, h('b', null, ' '), it.consequencia) : null),
         it.thumb ? h('div', { class: 'sub', style: 'font-weight:400;font-size:12px' }, h('b', null, 'Lower third: '), it.thumb) : null,
         it.por_que ? h('div', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'De onde veio: ' + it.por_que) : null,
@@ -2123,7 +2172,7 @@ function cardVideo(v, canal, compacto) {
     id ? h('a', { href: v.url || 'https://www.youtube.com/watch?v=' + id, target: '_blank', rel: 'noopener', class: 'thumbw' }, h('img', { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: '', loading: 'lazy' })) : null,
     h('div', { class: 'stack', style: 'gap:6px;flex:1' },
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, h('span', { class: 'avatar', style: 'background:' + corDe(v.canal) }, String(v.canal || '?').trim().charAt(0).toUpperCase()), h('span', { class: 'sub', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, v.canal), h('span', { class: 'chip', style: tipoNicho(v) === 'autoridade' ? 'background:rgba(91,140,255,.16);color:#B4C6FF' : 'background:rgba(150,110,255,.16);color:#CDBBFF' }, tipoNicho(v) === 'autoridade' ? 'Autoridade' : 'Faceless')),
-      h('b', { style: 'font-size:14px;line-height:1.35' }, v.titulo),
+      h('b', { style: 'font-size:14px;line-height:1.35' }, v.titulo), btnTrad(v.titulo),
       h('span', { class: 'sub' }, `${fmtK(v.views)} views · ${fmtN(Math.round(v.vph || 0))}/hora`),
       h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: () => modelarVideo(canal, v) }, 'Trazer pro nosso canal'), h('button', { class: 'btn sm', onclick: () => compararVideo(canal, v) }, 'Comparar'))));
 }
@@ -2172,7 +2221,7 @@ function pgFluxo() {
       h('div', { class: 'row', style: 'justify-content:space-between;gap:12px' },
         h('div', { class: 'row', style: 'gap:8px' }, chipC(sel.canal), h('span', { class: 'tag2 ' + a.est }, TAG_EST[a.est]), h('span', { class: 'sub' }, (sel.dataPost ? 'Postar ' + fmtDia(sel.dataPost) : 'Sem data') + ((sel.pessoa || sel.criadoPor) ? ' · ' + (sel.pessoa || sel.criadoPor) : ''))),
         h('span', { class: 'sub' }, 'Próximo passo: ', h('b', { style: 'color:var(--ink)' }, a.txt), a.quem ? ' · ' + a.quem : '')),
-      h('h2', { style: 'font-size:22px;line-height:1.3' }, sel.titulo),
+      h('h2', { style: 'font-size:22px;line-height:1.3' }, sel.titulo), btnTrad(sel.titulo),
       passosEl(sel)),
     ...(tituloSt(sel) === 'aprovado' ? [painelGemini(sel), painelRisco(sel), editor(sel, 'pagina')] : [painelTitulo(sel), painelRisco(sel)]),
     linhaDoTempo(sel)
@@ -2186,7 +2235,7 @@ function painelTitulo(it) {
     h('h2', null, pend ? (S.dono ? 'Aprovar o título' : 'Esperando a Livia aprovar') : 'Ajustar o título'), h('span', { class: 'sub' }, 'Enviado por ' + (it.criadoPor || it.pessoa || '—') + (it.tituloEnviadoEm ? ' · ' + quando(it.tituloEnviadoEm) : '')),
     (it.opcoes || []).length > 1 && pend ? h('div', { class: 'stack', style: 'gap:8px' }, h('span', { class: 'passo' }, S.dono ? 'ESCOLHA UMA DAS OPÇÕES' : 'OPÇÕES ENVIADAS'),
       it.opcoes.map((o) => h('button', { class: 'vrow' + (normT(o.titulo) === normT(tit.value) ? ' on' : ''), onclick: (e) => { tit.value = o.titulo; e.currentTarget.parentNode.querySelectorAll('.vrow').forEach((b) => b.classList.remove('on')); e.currentTarget.classList.add('on'); } }, h('b', null, o.titulo), o.thumb ? h('span', { class: 'sub' }, 'Lower third: ' + o.thumb) : null))) : null,
-    h('label', { class: 'field' }, 'Título', tit), chipNota(it.titulo, it.canal, it.dataPost),
+    h('label', { class: 'field' }, 'Título', tit), btnTrad(() => tit.value), chipNota(it.titulo, it.canal, it.dataPost),
     it.ideia ? h('div', null, h('b', null, 'Ideia: '), it.ideia) : null, it.consequencia ? h('div', null, h('b', null, 'Consequência: '), it.consequencia) : null,
     it.tituloNota && !pend ? h('div', { class: 'banner' }, h('b', null, 'Ajuste pedido: '), it.tituloNota) : null,
     S.dono ? h('div', { class: 'stack', style: 'gap:8px' }, h('label', { class: 'field' }, 'Pedir ajuste (opcional)', nota),
@@ -2309,7 +2358,8 @@ const ICONS = {
   sunset: '<path d="M17 18a5 5 0 0 0-10 0M12 3v6M4.2 10.2l1.4 1.4M2 18h2M20 18h2M18.4 11.6l1.4-1.4M22 22H2M8 6l4-4 4 4"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
-  monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'
 };
 function ic(nome, tam) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -2566,6 +2616,26 @@ function painelEstrategia(mesFixo) {
   }));
 }
 /* alerta das 48h: vídeo de 1 a 5 dias com CTR abaixo de 8,5% → trocar título e thumb agora */
+/* resumo minimalista do mês por canal; os detalhes da estratégia ficam recolhidos */
+function resumoMesCanais(mes) {
+  const verRev = pode('receita');
+  const cards = CANAIS.filter((c) => !c.novo).map((c) => {
+    const cen = cenariosMes(c.id, mes); const { modo, quentes, saturados } = modoCanal(c.id); const alta = modo === 'alta';
+    const meta = cen ? cen.mesBom : +(((S.config || {})[c.id]) || {}).mesBom || 1000000; const feito = cen ? cen.views : 0; const prev = cen ? cen.media.views : 0;
+    return h('div', { class: 'mcard' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'row', style: 'gap:8px' }, h('i', { class: 'mdot', style: `background:${c.cor};box-shadow:0 0 10px ${c.cor}` }), h('b', null, c.nome)),
+        h('span', { class: 'tag2 ' + (alta ? 'fim' : 'espera') }, alta ? 'Em alta' : 'Testando')),
+      h('div', { class: 'row', style: 'gap:18px;align-items:baseline' },
+        h('div', { class: 'stack', style: 'gap:0' }, h('b', { class: 'mnum' }, cen ? fmtK(prev) : '—'), h('span', { class: 'sub' }, 'views previstas no mês')),
+        verRev && cen ? h('div', { class: 'stack', style: 'gap:0' }, h('b', { class: 'mnum', style: 'font-size:22px' }, brl(cen.media.rev)), h('span', { class: 'sub' }, 'receita prevista')) : null),
+      h('div', { class: 'mbar', title: `${fmtK(feito)} de ${fmtK(meta)} (mês bom)` }, h('i', { style: `width:${Math.min(100, feito / meta * 100)}%;background:${c.cor}` }), h('i', { class: 'prev', style: `width:${Math.min(100, prev / meta * 100)}%` })),
+      h('span', { class: 'sub', style: 'font-weight:500' }, `${fmtK(feito)} até agora · meta ${fmtK(meta)}`),
+      quentes.length ? h('span', { class: 'sub', style: 'font-weight:500' }, 'Puxando: ' + quentes.slice(0, 2).map((t) => t.nome).join(' · ')) : null,
+      saturados.length ? h('span', { class: 'sub', style: 'font-weight:500', title: saturados.map((t) => `${t.nome} (volta ${fmtDia(t.volta)})`).join('\n') }, `${saturados.length} ${saturados.length === 1 ? 'tema descansando' : 'temas descansando'}`) : null);
+  });
+  return h('div', { class: 'stack', style: 'gap:10px' }, h('div', { class: 'mgrid' }, cards),
+    pode('estrategia') || pode('relatorio') || pode('receita') ? h('details', { class: 'mdet' }, h('summary', null, 'Ver projeções, metas e estratégia de cada canal'), painelEstrategia(mes)) : null);
+}
 function pgAgenda() {
   const d0 = new Date(); d0.setDate(1); d0.setMonth(d0.getMonth() + (S.mesAg || 0));
   const mes = iso(d0).slice(0, 7); const mapa = planoCompleto();
@@ -2582,15 +2652,17 @@ function pgAgenda() {
       if (s) return h('div', { class: 'ag' + (s.prov ? ' prov' : ''), title: (s.prov ? 'Provável (confirma 7 dias antes, conforme os resultados). ' : '') + (s.porque || ''), onclick: () => abrirSlot(c.id, d, s) }, chipC(c.id), chipSlot(s.tipo), s.evento ? chip('#FDF2E9', '#A84300', s.evento.nome) : null, h('span', null, (s.ideia ? s.ideia.titulo : s.vazio ? 'Gerar 3 ideias de teste' : s.ref ? s.ref.titulo : s.tema ? s.tema.nome + (s.temaB ? ' + ' + s.temaB : '') : s.nicho ? s.nicho.titulo : s.evento ? s.evento.nome + ' no formato do canal' : '').slice(0, 40)));
       return null;
     });
-    cel.push(h('div', { class: 'agd' + (fora ? ' fora' : '') + (dom ? ' dom' : '') + (d === hoje() ? ' hj' : '') }, h('span', { class: 'agn' }, String(x.getDate()) + (dom ? ' · editores de folga (editar no sábado)' : ''), d === hoje() ? h('span', { class: 'hjtag' }, 'HOJE') : null), linhas));
+    cel.push(h('div', { class: 'agd' + (fora ? ' fora' : '') + (dom ? ' dom' : '') + (d === hoje() ? ' hj' : '') }, h('span', { class: 'agn' }, String(x.getDate()) + (dom ? ' · folga' : ''), d === hoje() ? h('span', { class: 'hjtag' }, 'HOJE') : null), linhas));
     if (x > fimMes && x.getDay() === 0) break;
   }
   return [
-    cabecalho('Montada sozinha pelas métricas e refeita a cada resultado novo. Os próximos 7 dias são firmes; o resto (tracejado) é provável. Clique num dia para gerar os títulos ou trocar o que vai nele.', 'Agenda de ' + MESES[d0.getMonth()] + ' ' + d0.getFullYear(),
-      h('button', { class: 'btn', onclick: () => { S.mesAg = (S.mesAg || 0) - 1; render(); } }, '‹ Mês anterior'),
-      S.mesAg ? h('button', { class: 'btn', onclick: () => { S.mesAg = 0; render(); } }, 'Este mês') : null,
-      h('button', { class: 'btn', onclick: () => { S.mesAg = (S.mesAg || 0) + 1; render(); } }, 'Próximo ›')),
-    painelEstrategia(mes),
+    h('header', { class: 'head' }, h('div', { class: 'row', style: 'gap:14px;align-items:center' },
+        h('button', { class: 'icobtn', 'aria-label': 'Mês anterior', onclick: () => { S.mesAg = (S.mesAg || 0) - 1; render(); } }, ic('left', 18)),
+        h('h1', null, MESES[d0.getMonth()].charAt(0).toUpperCase() + MESES[d0.getMonth()].slice(1) + ' ' + d0.getFullYear()),
+        h('button', { class: 'icobtn', 'aria-label': 'Próximo mês', onclick: () => { S.mesAg = (S.mesAg || 0) + 1; render(); } }, ic('right', 18)),
+        S.mesAg ? h('button', { class: 'pill', onclick: () => { S.mesAg = 0; render(); } }, 'Hoje') : null),
+      h('span', { class: 'sub' }, 'Clique num dia para criar os títulos ou trocar o tema.')),
+    resumoMesCanais(mes),
     h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row' }, Object.keys(SLOT).map(chipSlot)), filtros(null, ['Todos', 'TDS', 'TCW'])),
     h('div', { class: 'scroll' }, h('div', { class: 'cal' }, ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((n) => h('span', { class: 'calh' }, n)), cel))
   ];
@@ -2730,17 +2802,19 @@ function comentariosQuentes(orig) {
   return todosComentarios().filter((c) => {
     const t = String(c.t || '').trim(); if (t.length < 40 || t.length > 900) return false;
     if (orig && c.origem !== orig) return false;
+    if (c.origem !== 'nosso' && !NICHO_ROYAL.test(normT(c.titulo || ''))) return false; /* só vídeos sobre a realeza; os nossos entram sempre */
     if ((c.r || 0) < 2 && (c.l || 0) < 25) return false;
     const k = normT(t).slice(0, 80); if (vistos.has(k)) return false; vistos.add(k); return true;
   }).sort((a, b) => forcaCom(b) - forcaCom(a));
 }
 const TIPO_TOP = { Teoria: ['rgba(150,110,255,.16)', '#CDBBFF'], Pergunta: ['rgba(91,140,255,.16)', '#B4C6FF'], Pedido: ['rgba(61,214,140,.14)', '#8DECBD'], Revolta: ['rgba(255,107,107,.14)', '#FFA8A8'], Previsão: ['rgba(255,181,71,.14)', '#FFCF85'] };
 async function analisarComentarios(btn) {
-  const base = comentariosQuentes().slice(0, 160); if (base.length < 10) return toast('Ainda há poucos comentários com discussão. Clique em "Coletar comentários" primeiro.');
+  const todosQ = comentariosQuentes(); const nossosQ = todosQ.filter((c) => c.origem === 'nosso').slice(0, 60);
+  const base = [...nossosQ, ...todosQ.filter((c) => c.origem !== 'nosso').slice(0, 160 - nossosQ.length)]; if (base.length < 10) return toast('Ainda há poucos comentários com discussão. Clique em "Coletar comentários" primeiro.');
   if (btn) { btn.disabled = true; btn.textContent = 'Lendo os comentários…'; } S.topCarregando = true; refresh();
   const nossos = S.itens.filter((i) => i.ytId && idadeDe(i.dataPost) <= 45).map((i) => '- ' + (i.tituloYT || i.titulo)).slice(0, 60).join('\n');
   const lista = base.map((c, k) => `#${k} [${c.origem}] (${c.r || 0} respostas, ${c.l || 0} curtidas) vídeo: "${String(c.titulo || '').slice(0, 80)}"\n${String(c.t).replace(/\s+/g, ' ').slice(0, 320)}${(c.rp || []).length ? '\n  respostas: ' + c.rp.map((x) => String(x).replace(/\s+/g, ' ').slice(0, 140)).join(' | ') : ''}`).join('\n');
-  const prompt = `Você é analista de audiência dos canais de YouTube sobre a família real britânica (Harry e Meghan). Abaixo estão os comentários que MAIS GERARAM DISCUSSÃO (respostas e curtidas) nos nossos vídeos, nos concorrentes faceless e nas autoridades.
+  const prompt = `Você é analista de audiência dos canais de YouTube sobre a família real britânica (Harry e Meghan). Abaixo estão os comentários que MAIS GERARAM DISCUSSÃO (respostas e curtidas) nos NOSSOS vídeos [nosso], nos concorrentes faceless [faceless] e nas autoridades [autoridade]. Dê atenção especial ao que o público dos NOSSOS canais está pedindo e discutindo.
 Encontre de 6 a 10 TÓPICOS QUENTES que dariam vídeo: teorias que o público está montando, perguntas que muita gente faz, pedidos explícitos de vídeo, revoltas que geram briga nos comentários e previsões. Ignore elogio, xingamento solto, spam e comentário sem assunto.
 Junte comentários parecidos no mesmo tópico (um tópico precisa de pelo menos 2 comentários, de preferência de vídeos diferentes). Priorize o que tem mais respostas.
 Para cada tópico diga também se já fizemos vídeo sobre isso, comparando com os nossos títulos recentes:
@@ -2760,8 +2834,8 @@ ${lista}`;
         n: cs.length, resp: cs.reduce((a, c) => a + (c.r || 0), 0), curt: cs.reduce((a, c) => a + (c.l || 0), 0), vids: new Set(cs.map((c) => c.vid || c.titulo)).size, origens: [...new Set(cs.map((c) => c.origem))] };
     }).filter((t) => t.n >= 1).sort((a, b) => (a.ja_fizemos - b.ja_fizemos) || ((b.resp * 6 + b.curt) - (a.resp * 6 + a.curt)));
     if (!tops.length) throw new Error('A IA não achou tópicos. Tente de novo.');
-    await salvarDoc('ia/topicos_comentarios', { em: Date.now(), base: base.length, topicos: tops });
-    S.iaDocs = { ...(S.iaDocs || {}), topicos_comentarios: { em: Date.now(), base: base.length, topicos: tops } };
+    await salvarDoc('ia/topicos_comentarios', { em: Date.now(), v: 2, base: base.length, topicos: tops });
+    S.iaDocs = { ...(S.iaDocs || {}), topicos_comentarios: { em: Date.now(), v: 2, base: base.length, topicos: tops } };
   } catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
   S.topCarregando = false; if (btn) { btn.disabled = false; btn.textContent = 'Analisar de novo'; } refresh();
 }
@@ -2774,9 +2848,10 @@ function painelGarimpo() {
   const doc = (S.iaDocs || {}).topicos_comentarios; const tops = (doc && doc.topicos) || [];
   const quentes = comentariosQuentes(); const total = todosComentarios().length;
   const ultColeta = ((S.iaDocs || {}).garimpo_comentarios || {}).em || 0;
-  if (!S.topCarregando && quentes.length >= 10 && (!doc || (Date.now() - doc.em > 24 * 3600e3 && ultColeta > doc.em)) && !S._autoTop) { S._autoTop = true; setTimeout(() => analisarComentarios(), 300); }
+  if (!S.topCarregando && quentes.length >= 10 && (!doc || doc.v !== 2 || (Date.now() - doc.em > 24 * 3600e3 && ultColeta > doc.em)) && !S._autoTop) { S._autoTop = true; setTimeout(() => analisarComentarios(), 300); }
   const filtro = S.comFiltro || 'todos';
-  const lst = (filtro === 'todos' ? quentes : quentes.filter((c) => c.origem === filtro)).slice(0, 15);
+  const misturar = () => { const fil = ['nosso', 'faceless', 'autoridade'].map((o) => quentes.filter((c) => c.origem === o)); const out = []; for (let k = 0; out.length < 15 && k < 15; k++) fil.forEach((f) => { if (f[k] && out.length < 15) out.push(f[k]); }); return out; };
+  const lst = filtro === 'todos' ? misturar() : quentes.filter((c) => c.origem === filtro).slice(0, 15);
   const canal = canalAtivo();
   const card = (t) => h('article', { class: 'topico' },
     h('div', { class: 'row', style: 'justify-content:space-between;gap:8px' },
@@ -2788,7 +2863,7 @@ function painelGarimpo() {
     !t.ex.length ? null : h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer' }, `Ver o que o público escreveu (${t.ex.length})`),
       h('div', { class: 'stack', style: 'gap:8px;margin-top:10px' }, t.ex.map((c) => h('div', { class: 'cm' },
         h('span', { class: 'sub', style: 'font-size:12px' }, `${fmtN(c.r)} respostas · ${fmtN(c.l)} curtidas · ${c.origem === 'nosso' ? 'nosso vídeo' : c.canal} · ${c.titulo}`),
-        h('span', null, c.t), (c.rp || []).length ? h('div', { class: 'stack', style: 'gap:4px;padding-left:10px;border-left:2px solid var(--line2)' }, c.rp.map((x) => h('span', { class: 'sub', style: 'font-weight:500' }, '↳ ' + String(x).slice(0, 200)))) : null)))),
+        h('span', null, c.t), (c.rp || []).length ? h('div', { class: 'stack', style: 'gap:4px;padding-left:10px;border-left:2px solid var(--line2)' }, c.rp.map((x) => h('span', { class: 'sub', style: 'font-weight:500' }, '↳ ' + String(x).slice(0, 200)))) : null, btnTrad([c.t, ...(c.rp || [])].join('\n↳ ')))))),
     h('div', { class: 'row', style: 'gap:6px' }, CANAIS.map((c) => h('button', { class: 'btn sm' + (c.id === canal ? ' dark' : ''), onclick: () => usarTopico(t, c.id) }, 'Criar títulos no ' + c.id))));
   return h('div', { class: 'stack', style: 'gap:18px' },
     h('section', { class: 'panel stack', style: 'gap:14px' },
@@ -2804,12 +2879,12 @@ function painelGarimpo() {
       tops.length ? h('div', { class: 'topicos' }, tops.map(card)) : null),
     h('section', { class: 'panel stack', style: 'gap:12px' },
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Comentários que geraram mais discussão'),
-        h('div', { class: 'row', style: 'gap:6px' }, [['todos', 'Todos'], ['faceless', 'Concorrentes'], ['autoridade', 'Autoridades'], ['nosso', 'Nossos vídeos']].map(([k, n]) => h('button', { class: 'pill' + (filtro === k ? ' on' : ''), onclick: () => { S.comFiltro = k; refresh(); } }, n)))),
-      h('span', { class: 'sub', style: 'font-weight:400' }, 'Ordenados por respostas (cada resposta vale 6 curtidas): é onde o público discute.'),
+        h('div', { class: 'row', style: 'gap:6px' }, [['todos', 'Todos'], ['nosso', 'Nossos vídeos'], ['faceless', 'Concorrentes'], ['autoridade', 'Autoridades']].map(([k, n]) => h('button', { class: 'pill' + (filtro === k ? ' on' : ''), onclick: () => { S.comFiltro = k; refresh(); } }, n)))),
+      h('span', { class: 'sub', style: 'font-weight:400' }, 'Só vídeos sobre a realeza e o casal. Em "Todos", mistura nossos vídeos, concorrentes e autoridades; ordenados por respostas (cada resposta vale 6 curtidas).'),
       lst.length ? lst.map((c) => h('div', { class: 'cm' },
         h('span', { class: 'sub', style: 'font-size:12px' }, `${fmtN(c.r || 0)} respostas · ${fmtN(c.l || 0)} curtidas · ${c.origem === 'nosso' ? 'nosso vídeo ' + c.canal : c.canal}`),
         h('span', null, c.t),
-        h('span', { class: 'sub', style: 'font-size:12px;font-weight:500' }, 'No vídeo: ' + String(c.titulo || '').slice(0, 110)),
+        h('span', { class: 'sub', style: 'font-size:12px;font-weight:500' }, 'No vídeo: ' + String(c.titulo || '').slice(0, 110)), btnTrad([c.t, ...(c.rp || []), 'Vídeo: ' + (c.titulo || '')].join('\n↳ ')),
         (c.rp || []).length ? h('div', { class: 'stack', style: 'gap:4px;padding-left:10px;border-left:2px solid var(--line2)' }, c.rp.map((x) => h('span', { class: 'sub', style: 'font-weight:500' }, '↳ ' + String(x).slice(0, 200)))) : null))
         : h('span', { class: 'empty' }, 'Nada com discussão nesse grupo ainda.')));
 }
@@ -3325,7 +3400,7 @@ function editor(it, ondeFica) {
               h('textarea', { rows: 2, value: ficha[k] || '', onchange: (e) => { S.fichas[it.canal] = { ...(S.fichas[it.canal] || {}), [k]: e.target.value }; salvarDoc('fichas/' + it.canal, S.fichas[it.canal]); } })))))),
       h('div', { class: 'c' },
         h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' },
-          h('div', { class: 'row', style: 'justify-content:space-between' }, h('label', { for: 'roteiro-' + it.id, style: 'font-weight:700;font-family:Space Grotesk,sans-serif;font-size:17px' }, 'Roteiro'), h('div', { class: 'row', style: 'gap:8px' }, cont, (() => { const f = h('input', { type: 'file', accept: '.docx,.txt,.md', style: 'display:none', onchange: async (e) => { const a = e.target.files[0]; e.target.value = ''; if (!a) return; try { const t = await lerRoteiroArquivo(a); const antes = texto.value.trim(); texto.value = t; atualizaCont(t); const campos = { roteiro: t, roteiroArquivo: a.name, ...(antes ? { roteiroAnterior: antes } : {}) }; if ((it.etapa || 0) < 1 && it.fase === 'producao') campos.etapa = 1; salvar(it.id, campos); toast('Roteiro anexado: ' + a.name); } catch (er) { toast(er.message); } } }); return [f, h('button', { class: 'btn sm', onclick: () => f.click() }, 'Anexar .docx')]; })())),
+          h('div', { class: 'row', style: 'justify-content:space-between' }, h('label', { for: 'roteiro-' + it.id, style: 'font-weight:700;font-family:Space Grotesk,sans-serif;font-size:17px' }, 'Roteiro'), h('div', { class: 'row', style: 'gap:8px' }, cont, (() => { const f = h('input', { type: 'file', accept: '.docx,.txt,.md', style: 'display:none', onchange: async (e) => { const a = e.target.files[0]; e.target.value = ''; if (!a) return; try { const t = await lerRoteiroArquivo(a); const antes = texto.value.trim(); texto.value = t; atualizaCont(t); const campos = { roteiro: t, roteiroArquivo: a.name, ...(antes ? { roteiroAnterior: antes } : {}) }; if ((it.etapa || 0) < 1 && it.fase === 'producao') campos.etapa = 1; salvar(it.id, campos); toast('Roteiro anexado: ' + a.name); } catch (er) { toast(er.message); } } }); return [f, h('button', { class: 'btn sm', onclick: () => { const t = (document.getElementById('roteiro-' + it.id) || {}).value || it.roteiro || ''; if (t.trim().length < 20) return toast('O roteiro está vazio.'); traduzirLongo('Roteiro em português', t); } }, ic('globe', 14), 'Traduzir'), h('button', { class: 'btn sm', onclick: () => f.click() }, 'Anexar .docx')]; })())),
           (() => { const inp = h('input', { type: 'url', value: it.doc || '', placeholder: 'Cole o link do Google Docs do roteiro', 'aria-label': 'Link do doc do roteiro', style: 'flex:1 1 260px', onchange: (e) => salvar(it.id, { doc: e.target.value.trim() }) });
             const bt = h('button', { class: 'btn sm dark', onclick: async () => { const u = inp.value.trim(); bt.disabled = true; bt.textContent = 'Puxando…'; try { const t = await lerDoc(u); const antes = texto.value.trim(); texto.value = t; atualizaCont(t); const campos = { roteiro: t, doc: u, roteiroArquivo: 'Google Docs', ...(antes && antes !== t ? { roteiroAnterior: antes } : {}) }; if ((it.etapa || 0) < 1 && it.fase === 'producao') campos.etapa = 1; await salvar(it.id, campos); toast('Roteiro puxado do doc.'); } catch (er) { toast(er.message); } bt.disabled = false; bt.textContent = 'Puxar roteiro do doc'; } }, 'Puxar roteiro do doc');
             return h('div', { class: 'row', style: 'gap:8px;align-items:center' }, inp, bt, it.doc ? h('a', { href: it.doc, target: '_blank', rel: 'noopener', style: 'font-size:13px;color:light-dark(#1864AB,#A7C4DF)' }, 'Abrir o doc') : null); })(),

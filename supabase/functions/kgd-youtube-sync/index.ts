@@ -226,10 +226,11 @@ async function garimparComentarios(forcar = false) {
   const { data: kinds } = await admin.from("kgd_editorial_channel_kinds").select("owner_id,channel_id,kind");
   const kindDe: Record<string, string> = {}; (kinds || []).forEach((k: any) => { kindDe[k.owner_id + "|" + k.channel_id] = k.kind; });
   const nossos = /daily spill|crown wire|royal column|palace gazette/i;
+  const REALEZA = /meghan|markle|harry|sussex|royal|king charles|charles|william|kate|catherine|archie|lilibet|palace|montecito|prince|princess|queen|camilla|andrew|fergie|doria|windsor|monarch/i;
   const cand = (vids || []).map((v: any) => {
     const d = v.data || {}; const h = Math.max(1, (Date.parse(d.observed_at || new Date().toISOString()) - Date.parse(d.published_at)) / 3600e3);
     return { id: v.video_id, canal: d.channel_title || "", titulo: d.title || "", views: +d.views || 0, pub: d.published_at, vph: (+d.views || 0) / h, kind: v.kind || kindDe[v.owner_id + "|" + d.channel_id] || "" };
-  }).filter((v: any) => v.id && !nossos.test(v.canal));
+  }).filter((v: any) => v.id && !nossos.test(v.canal) && REALEZA.test(v.titulo)); // só vídeos sobre a realeza (autoridades também falam de crime, política, esporte)
   const uniq: Record<string, any> = {}; cand.forEach((v: any) => { if (!uniq[v.id] || uniq[v.id].vph < v.vph) uniq[v.id] = v; });
   const todos = Object.values(uniq).sort((a: any, b: any) => b.vph - a.vph);
   const alvo = [...todos.filter((v: any) => v.kind !== "authority").slice(0, 25).map((v: any) => ({ ...v, origem: "faceless" })), ...todos.filter((v: any) => v.kind === "authority").slice(0, 15).map((v: any) => ({ ...v, origem: "autoridade" }))];
