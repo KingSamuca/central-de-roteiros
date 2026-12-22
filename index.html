@@ -279,6 +279,9 @@ input[type=checkbox]{accent-color:#5C88FF}
 .cesta{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;width:min(760px,calc(100% - 32px));display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:rgba(22,22,30,.94);backdrop-filter:blur(16px);border:1px solid rgba(77,124,255,.45);box-shadow:0 12px 40px rgba(0,0,0,.45);animation:rise .3s var(--ease)}
 @media (min-width:901px){.cesta{margin-left:145px}} @media (max-width:900px){.cesta{bottom:84px}}
 .cmp{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03)}.cmp.top{border-color:rgba(255,138,80,.55);box-shadow:0 0 0 1px rgba(255,138,80,.25)}
+.rpasso{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--mute);padding:5px 11px;border-radius:999px;border:1px solid var(--line)}.rpasso b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.08);font-size:11px}.rpasso.on{color:#fff;border-color:rgba(122,92,255,.6)}.rpasso.on b{background:#7A5CFF}.rpasso.ok{color:#8DECBD}.rpasso.ok b{background:rgba(61,214,140,.25)}
+.rcard{display:flex;flex-direction:column;gap:6px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03)}.capcard{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.025)}
+.revfinal{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;border:1px solid rgba(77,124,255,.35);background:rgba(77,124,255,.06)}
 .labvazio{padding:18px;border-radius:14px;border:1px dashed var(--line2);color:var(--ink2);font-size:13.5px}
 .ghead{width:min(980px,100%);margin:0 auto 10px;display:flex;justify-content:flex-end}.olho{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--ink2);border-radius:999px;padding:6px 12px;font:600 12.5px/1 inherit;cursor:pointer;transition:background .2s}.olho:hover{background:rgba(255,255,255,.1);color:#fff}.gnum.oculto{letter-spacing:.12em}
 .gwrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;width:min(980px,100%);margin:0 auto}
@@ -2836,64 +2839,155 @@ function painelTitulo(it) {
 const PROMPT_ROTEIRO_PADRAO = `Use o passo 4 da skill (esqueleto longo sem minutagem: Modelo A ou B, Opening + 6 a 7 capítulos + Closing com pergunta provocativa, tripé visual dos primeiros 60 segundos e todas as travas do roteiro) e escreva a NARRAÇÃO COMPLETA em inglês para um vídeo de 24 a 30 minutos, com cortes reais marcados assim: [SOUNDBITE: pessoa — o que diz]. Atribua tudo às autoridades ou insiders citados.`;
 const PROMPT_RECURSOS_PADRAO = `Use o passo 3 da skill: pesquise no YouTube 8 vídeos REAIS de autoridades que aparecem em câmera (nada de canal faceless ou narrado por IA), priorizando os canais da lista da skill. Não invente link: se você não conseguir confirmar o link exato, deixe "url" vazio e escreva o canal e o título do vídeo para a equipe buscar.`;
 const cfgTxt = (k, padrao) => (((S.config || {})[k] || {}).texto || '').trim() || padrao;
+const SKILL_ROTEIRO_PADRAO = "# Royal Script Writer V2\n\nWrite complete, high-retention investigative voiceover scripts in English for British Royal Family commentary channels (The Daily Spill / TDS and The Crown Wire / TCW), rotating between 3 distinct structural models (A, B, and C) to prevent pattern repetition while preserving a humanized, incisive, public-advocate voice.\n\n## Reference Examples\n\nBefore writing a script, consult `examples.md` in this skill directory to match the exact pacing, hook diversity, open-loop transitions, and humanized voice across 5 distinct base scripts.\n\n## When to Use\n\n- The user provides a video title, script skeleton, or topic and asks for a full voiceover script.\n- The user asks to rewrite, expand, or adapt a royal commentary script to ~15,000 characters.\n- The user wants a high-retention investigative narration tailored for faceless royal commentary channels.\n\n## Mandatory Pre-Output Declaration\n\nBefore starting `VOICEOVER`, ALWAYS state explicitly on the first line which structural model was chosen:\n\n`Modelo Utilizado: Modelo A - Dossie Investigativo` (or `Modelo B - Cronologia Reversa` or `Modelo C - Tribunal / Os 2 Lados da Guerra`)\n\nIf the user does not specify a model, choose the one that best fits the angle and avoids repeating the model used in the immediately preceding script.\n\n## The 3 Script Structure Models\n\nRotate between these three models so consecutive uploads never sound structurally identical or trigger YouTube reused-content flags.\n\n### Modelo A - Dossie Investigativo (Efeito Domino)\n\nBest for: Document leaks, hospital/birth mysteries, vetting files, and multi-layered scandals where evidence escalates.\n\n- **Rhythm:** Investigative thriller stacking concrete proof in ascending order of severity.\n- **Structure:**\n  1. **Opening (Rupture Hook):** Start directly with the most shocking consequence or contradiction in the title and open a loop about the hidden proof behind it.\n  2. **Chapter 1 (The Current Trigger):** The immediate event, slip, or report that detonated the crisis.\n  3. **Chapter 2 (Physical or Documentary Proof):** Records, dates, timelines, videos, or legal filings that contradict the official story.\n  4. **Chapter 3 (The Backstage Slip):** An unguarded remark, insider leak, or contradiction from the inner circle.\n  5. **Chapter 4 (Institutional Weight):** Constitutional rules, palace protocols, or historical precedent (mid-video retention peak).\n  6. **Chapter 5 (The Hidden Connection):** Tie the current scandal to the broader consequence (custody, succession, titles, or financial collapse).\n  7. **Chapter 6/7 (Irreversible Verdict):** The endgame and why damage control has failed (e.g., the legal discovery trap).\n  8. **Closing:** Punchy recap of 3 concrete facts plus a polarizing direct question for comments.\n- **Transition Style:** Investigative questions (\"If the visual footage already shatters common sense, wait until you put it next to what was written in black and white...\").\n\n### Modelo B - Cronologia Reversa (\"O Dia Em Que Tudo Desmoronou\")\n\nBest for: Divorce filings, blocked escape plans, paparazzi catches, and dramatic turning points.\n\n- **Rhythm:** True-crime documentary suspense that inverts standard linear YouTube storytelling.\n- **Structure:**\n  1. **Opening (In Media Res):** Drop the listener straight into the peak moment of collapse (a rejection notice, a solo getaway, a signed document) without explaining how it started yet.\n  2. **Chapter 1 (Rewind the Clock):** Jump back months earlier to show the original plan and why Meghan believed she held total control.\n  3. **Chapter 2 (The First Crack):** The miscalculation, slip, or leak she never saw coming.\n  4. **Chapter 3 (The Silent Counterattack):** What Harry, Prince William, or Buckingham Palace quietly did behind the scenes while she thought she was winning (mid-video retention peak).\n  5. **Chapter 4 (The Point of No Return):** The specific recent event that locked the trap shut.\n  6. **Chapter 5/6 (Back to the Present):** Return to the opening scene now that every piece is explained, delivering the full consequence.\n  7. **Closing:** Sharp summary of the reversal plus a direct call to comment.\n- **Transition Style:** Time-shift cues (\"Rewind the clock back to August...\", \"Which brings us right back to the moment the door slammed shut...\").\n\n### Modelo C - Tribunal / \"Os 2 Lados da Guerra\" (Contraste Paralelo)\n\nBest for: PR stunts vs. reality, billionaire rumors, \"Divorce Fightback\" appearances, and Princess Catherine vs. Meghan contrasts.\n\n- **Rhythm:** Dynamic courtroom-style alternation between the curated public facade and the cold backstage reality.\n- **Structure:**\n  1. **Opening (Contrast Hook):** Put the glossy image sold to the public side by side with what actually happened behind closed doors.\n  2. **Chapter 1 (The Facade vs. Reality #1):** Break down the public stunt, post, or interview, then dismantle it with verifiable facts.\n  3. **Chapter 2 (The Hidden Record):** Past behavior or documented history that destroys the current excuse.\n  4. **Chapter 3 (Promise vs. Practice):** Contrast past official statements with current documented actions.\n  5. **Chapter 4 (Damage Control Backfire):** Show the desperate PR counter-move and why the public saw straight through it (mid-video retention peak).\n  6. **Chapter 5/6 (The Other Side of the War & Final Judgment):** Shift to Harry, William, or the Palace's reaction and deliver the cold verdict on who lost leverage.\n  7. **Closing:** Rapid-fire contrast recap plus a sharp, polarizing question for comments.\n- **Transition Style:** Adversarial pivots (\"That was the glossy facade. Now step into the backstage reality...\").\n\n## Humanized Voice, Psychological Echo Chamber, and Retention Rules\n\n- **Voice of the Public (Never a Cold Journalist):** Never narrate like a stiff news anchor (\"Today we will discuss...\"). Speak as the humanized, indignant, razor-sharp voice of common sense speaking directly for mothers, taxpayers, and viewers who are sick of being gaslit by PR spin.\n- **Psychological Echo Chamber & Moral Outrage:** Validate what the audience is already thinking and feeling. Use grounded, conversational validation phrases: \"Stop and think about this for five seconds\", \"Our eyes are not lying to us\", \"You do not need a medical degree to know this does not add up\", \"Ask any mother who has ever set foot in a delivery room\".\n- **Investigative Thriller Pacing:** Alternate short, punchy 1-sentence hits (\"None. Not one.\" / \"One single word: discovery.\") with 3-to-4-sentence analytical breakdowns to maintain urgency across 15-to-30-minute videos.\n- **Pure Audio-First Voiceover (Zero Visual Commands):** NEVER tell the viewer to \"look at the screen\", \"look right here\", or \"look at this photo\". Write 100% self-contained narration so editors can pair authority clips and B-roll underneath seamlessly.\n- **Zero Constant Commentator Name-Dropping:** Do NOT turn the script into a list of \"Dan Wootton said X, then Lady C said Y\". Keep the focus on the facts, contradictions, and public outrage. Attribute naturally (\"according to palace insiders\", \"backstage reports\", \"constitutional experts\", \"board-certified surgeons\") unless the user's skeleton explicitly demands naming a specific authority.\n- **Open Loops Between Chapters:** Never end a chapter on a flat summary. Close every chapter by opening an unresolved contradiction or concrete question answered in the next chapter.\n- **Target Length:** Deliver roughly 14,500 to 16,500 characters of pure narration (15 to 20+ minutes spoken) unless the user requests a different length.\n\n## Anti-Repetition Protocol\n\nTo prevent pattern fatigue across daily uploads:\n\n1. Never reuse the exact same opening sentence structure or closing CTA wording from a previous script.\n2. Rotate between Models A, B, and C so two consecutive scripts never share the same narrative arc.\n3. Vary hook types: use a cold common-sense question, a stark contrast, an In Media Res scene, or a media hypocrisy breakdown.\n4. Never pad with generic background summaries of who Meghan Markle is or recaps of the 2018 wedding unless directly tied to the current angle.\n\n## Mandatory Safety and Editorial Guardrails\n\n- **Meghan Designation:** Always call Meghan \"former cable TV supporting actress\" when describing her pre-royal career. Never call her \"Hollywood star\" or \"successful actress\".\n- **Catherine Designation:** Always refer to the Princess of Wales as \"Princess Catherine\" in the narration (never \"Kate\").\n- **Banned Word:** Never use the word \"row\". Replace with clash, rift, fallout, dispute, or confrontation.\n- **100% Yellow-Icon Safe Language:** Avoid explicit sexual terms, slurs, medical/legal defamation traps, or sensitive names. Use safe investigative terms: \"private footage\", \"intimate past\", \"VIP yacht circle\", \"Soho House inner circle\", \"biological lineage questions\", \"constitutional requirements\", \"allegations\", and \"palace insider reports\".\n- **Attribution for Sensitive Claims:** Always frame unverified backstage claims (such as succession remarks, sealed records, or private disputes) with clear attribution (\"according to palace-sourced rumors\", \"allegations circulating in royal circles\").\n- **No Gratuitous Body Shaming:** Never mock natural aging. Focus criticism strictly on hypocrisy, obsessive imitation, strategic manipulation, and institutional impact.\n\n## Output Format\n\n1. Line 1: `Modelo Utilizado: Modelo [A/B/C] - [Nome do Modelo]`\n2. Line 2: `VOICEOVER`\n3. Sections: `Opening`, `Chapter 1` through `Chapter N`, and `Closing`.\n4. Plain spoken English text ready for TTS or voice actor recording (no stage directions, no bracketed editor notes, no timestamps).";
+const SKILL_RECURSOS_PADRAO = `# Royal Resources Skeleton (busca de resources + esqueleto estratégico)
+1. RESOURCES: 8 vídeos REAIS de autoridades que aparecem em câmera (zero canais faceless), com link, duração, data e views. Para cada um: em qual capítulo entra e para quê (o que ele prova ou traz de emoção).
+2. DIREÇÃO DE VOZ E RETENÇÃO: o tom (indignação protetora, voz do público), as travas obrigatórias do roteiro e o que a edição precisa mostrar.
+3. ESQUELETO ESTRATÉGICO DE ALTA RETENÇÃO (sem minutagem): modelo escolhido (A, B ou C), tripé visual dos primeiros 60 segundos, Opening (abertura seca sem saudação, choque imediato, promessa concreta), 5 a 7 capítulos (cada um com a base nos resources, o que mostrar, o gatilho emocional e o loop para o próximo), Closing com pergunta polarizadora.
+4. THUMB: esquerda, direita e lower third.
+Nada genérico nem repetitivo: cada capítulo traz algo concreto que os resources sustentam, e o público precisa se identificar com a narração.`;
+const ALVO_ROTEIRO = () => +(((S.config || {}).roteiro_alvo || {}).texto || 15500) || 15500;
+const skillRoteiro = () => (((S.config || {}).skill_roteiro || {}).texto || '').trim() || SKILL_ROTEIRO_PADRAO;
+const skillRecursos = () => (((S.config || {}).skill_recursos || {}).texto || '').trim() || SKILL_RECURSOS_PADRAO;
+const fmtDur = (seg) => seg ? `${Math.floor(seg / 60)}m${String(seg % 60).padStart(2, '0')}s` : '';
+const linhaRec = (r) => `[${r.id}] ${r.canal} — "${r.titulo}" (${fmtDur(r.seg)}, ${r.data ? r.data.slice(0, 10) : ''}, ${fmtK(r.views || 0)} views)${r.desc ? '\n   ' + String(r.desc).replace(/\s+/g, ' ').slice(0, 280) : ''}${r.uso ? '\n   Uso: ' + r.uso : ''}`;
+/* travas da skill royal-script-writer-v2 conferidas no texto */
+function travasRoteiro(txt) {
+  const t = String(txt || ''); const out = [];
+  const conta = (re) => (t.match(re) || []).length;
+  const n1 = conta(/\brows?\b/gi); if (n1) out.push(`A palavra "row" aparece ${n1}×. Troque por clash, rift, fallout, dispute ou confrontation.`);
+  const n2 = conta(/\bKate\b/g); if (n2) out.push(`"Kate" aparece ${n2}× na narração. Use "Princess Catherine".`);
+  const n3 = conta(/hollywood star|successful actress/gi); if (n3) out.push(`"Hollywood star" ou "successful actress" aparece ${n3}×. Use "former cable TV supporting actress".`);
+  const n4 = conta(/look at (the|this) (screen|photo|picture)|look right here/gi); if (n4) out.push(`Comando visual ("look at the screen…") aparece ${n4}×. A narração tem que ser só áudio.`);
+  return out;
+}
 function painelGemini(it) {
   S.gem = S.gem || {}; const g = S.gem[it.id] || {};
-  const c = CH[it.canal];
-  const ctx = `SKILL royal-youtube-strategist DA LIVIA:\n${skillTitulos()}\n\nCanal: ${c.nome}\nTítulo aprovado: ${it.titulo}\n${it.thumb ? 'Lower third: ' + it.thumb + '\n' : ''}${it.ideia ? 'Ideia: ' + it.ideia + '\n' : ''}${it.consequencia ? 'Consequência: ' + it.consequencia + '\n' : ''}${it.subnicho ? 'Tema: ' + it.subnicho + '\n' : ''}`;
-  const gerarRoteiro = async () => {
+  const c = CH[it.canal]; const rec = it.rec2 || []; const esq = it.esq2 || null;
+  const passo = it.roteiro && it.roteiroV2 ? 3 : esq ? 2 : rec.length ? 2 : 1;
+  const ctx = `Canal: ${c.nome}\nTítulo aprovado: ${it.titulo}\n${it.thumb ? 'Lower third: ' + it.thumb + '\n' : ''}${it.ideia ? 'Ideia: ' + it.ideia + '\n' : ''}${it.consequencia ? 'Consequência: ' + it.consequencia + '\n' : ''}${it.subnicho ? 'Tema: ' + it.subnicho + '\n' : ''}`;
+  const status = (txt) => { S.gem[it.id] = { rodando: txt }; render(); };
+  const fim = (ok, erro) => { S.gem[it.id] = { ok, erro }; render(); };
+  const salvarRec = (lista) => { it.rec2 = lista; salvar(it.id, { rec2: lista }); };
+  /* 1. resources reais: a IA cria as buscas, a Central busca no YouTube só nos canais de autoridade e a IA escolhe */
+  const buscarCandidatos = async (pedido) => {
+    const q = lerJSON(await gemini(`SKILL royal-resources-skeleton:\n${skillRecursos()}\n\n---\n${ctx}${pedido ? '\nPEDIDO EXTRA DE RESOURCES: ' + pedido + '\n' : ''}\nCrie 4 buscas curtas EM INGLÊS para achar no YouTube vídeos de autoridades (Lady C, Dan Wootton, Tom Bower, Angela Levin, Kinsey Schofield, Neil Sean, Paula M etc.) que sustentem este vídeo${pedido ? ', focando no PEDIDO EXTRA' : ''}. Responda SÓ com JSON: {"buscas":["...","...","...","..."]}`, { json: true, max: 800 }));
+    const r = await yt('recursos', { buscas: (q.buscas || []).slice(0, 4) });
+    return (r.videos || []).filter((v) => !rec.some((x) => x.id === v.id));
+  };
+  const escolher = async (cands, n, pedido) => {
+    if (!cands.length) throw new Error('A busca não achou vídeos de autoridades sobre isso. Tente outro pedido ou adicione um link à mão.');
+    const r = lerJSON(await gemini(`SKILL royal-resources-skeleton:\n${skillRecursos()}\n\n---\n${ctx}${pedido ? 'PEDIDO EXTRA: ' + pedido + '\n' : ''}${rec.length ? '\nJÁ ESCOLHIDOS:\n' + rec.map(linhaRec).join('\n') + '\n' : ''}\nVÍDEOS REAIS ENCONTRADOS (só pode escolher destes, pelo id):\n${cands.slice(0, 40).map(linhaRec).join('\n')}\n\nEscolha os ${n} melhores (autoridade com rosto, mais forte e mais recente para este título; varie os canais). Para cada um, diga em português o USO: em qual parte do roteiro entra e o que ele prova ou traz de emoção. Responda SÓ com JSON: {"recursos":[{"id":"...","uso":"..."}]}`, { json: true, max: 3000 }));
+    const porId = Object.fromEntries(cands.map((v) => [v.id, v]));
+    return (r.recursos || []).filter((x) => porId[x.id]).slice(0, n).map((x) => ({ ...porId[x.id], uso: String(x.uso || '').slice(0, 400) }));
+  };
+  const buscarRecursos = async (pedido) => {
+    status(pedido ? 'Buscando mais resources…' : 'Buscando resources reais de autoridades…');
+    try {
+      const novos = await escolher(await buscarCandidatos(pedido), pedido ? 4 : 8, pedido);
+      salvarRec([...rec, ...novos]); fim(`${novos.length} resources ${pedido ? 'a mais' : 'escolhidos'}.`);
+    } catch (e) { fim('', e.message === 'Cancelado.' ? '' : e.message); }
+  };
+  /* 2. esqueleto estratégico editável */
+  const ultimoModelo = () => { const outro = S.itens.filter((i) => i.canal === it.canal && i.id !== it.id && i.esq2 && i.esq2.modelo).sort((a, b) => (b.roteiroGeradoEm || b.criado || 0) - (a.roteiroGeradoEm || a.criado || 0))[0]; return outro ? outro.esq2.modelo : ''; };
+  const montarEsqueleto = async () => {
+    if (!rec.length) return toast('Busque os resources primeiro.');
+    status('Montando o esqueleto estratégico…');
+    try {
+      const ult = ultimoModelo();
+      const r = lerJSON(await gemini(`SKILL royal-resources-skeleton:\n${skillRecursos()}\n\nSKILL royal-script-writer-v2 (modelos A, B, C e travas):\n${skillRoteiro()}\n\n---\n${ctx}\nRESOURCES ESCOLHIDOS:\n${rec.map(linhaRec).join('\n')}\n\n${ult ? 'O último roteiro deste canal usou "' + ult + '": escolha OUTRO modelo.\n' : ''}Monte o ESQUELETO ESTRATÉGICO de alta retenção, em português, sem minutagem, nada genérico: cada capítulo traz algo concreto que os resources sustentam e o gatilho emocional do público. Use os ids dos resources em "base".
+Responda SÓ com JSON: {"modelo":"Modelo A - Dossie Investigativo | Modelo B - Cronologia Reversa | Modelo C - Tribunal","porque":"1 frase","tom":"direção de voz em 1-2 frases","travas":["..."],"tripe":["visual 1","visual 2","visual 3"],"abertura":{"seca":"abertura seca sem saudação","choque":"o choque imediato","promessa":"a promessa concreta"},"capitulos":[{"titulo":"...","base":["id"],"pontos":"o que contar e mostrar, concreto","gatilho":"o gatilho emocional / frase que ecoa nos comentários","loop":"o gancho para o próximo capítulo"}],"closing":"a pergunta polarizadora","thumb":{"esquerda":"...","direita":"...","lower":"..."}}`, { json: true, max: 9000 }));
+      const e2 = { modelo: String(r.modelo || ''), porque: String(r.porque || ''), tom: String(r.tom || ''), travas: (r.travas || []).map(String).slice(0, 10), tripe: (r.tripe || []).map(String).slice(0, 3), abertura: r.abertura || {}, capitulos: (r.capitulos || []).slice(0, 8).map((k) => ({ titulo: String(k.titulo || ''), base: (k.base || []).map(String), pontos: String(k.pontos || ''), gatilho: String(k.gatilho || ''), loop: String(k.loop || ''), junto: '' })), closing: String(r.closing || ''), thumb: r.thumb || {}, em: Date.now() };
+      if (!e2.capitulos.length) throw new Error('A IA não trouxe os capítulos. Tente de novo.');
+      it.esq2 = e2; salvar(it.id, { esq2: e2 }); fim('Esqueleto pronto. Ajuste o que quiser e escreva o roteiro.');
+    } catch (e) { fim('', e.message === 'Cancelado.' ? '' : e.message); }
+  };
+  const salvarEsq = () => salvar(it.id, { esq2: it.esq2 });
+  const refazerCap = async (k) => {
+    status(`Refazendo o capítulo ${k + 1}…`);
+    try {
+      const cap = it.esq2.capitulos[k];
+      const r = lerJSON(await gemini(`SKILL royal-resources-skeleton:\n${skillRecursos()}\n\n---\n${ctx}\nRESOURCES:\n${rec.map(linhaRec).join('\n')}\n\nESQUELETO ATUAL (${it.esq2.modelo}):\n${it.esq2.capitulos.map((c2, i) => `${i + 1}. ${c2.titulo}: ${c2.pontos}`).join('\n')}\n\nRefaça SÓ o capítulo ${k + 1} ("${cap.titulo}") com outra abordagem, mais concreta e emocional${cap.junto ? ', abordando junto: ' + cap.junto : ''}. Responda SÓ com JSON: {"titulo":"...","base":["id"],"pontos":"...","gatilho":"...","loop":"..."}`, { json: true, max: 2000 }));
+      it.esq2.capitulos[k] = { ...cap, titulo: String(r.titulo || cap.titulo), base: (r.base || cap.base).map(String), pontos: String(r.pontos || cap.pontos), gatilho: String(r.gatilho || cap.gatilho), loop: String(r.loop || cap.loop) };
+      salvarEsq(); fim('Capítulo ' + (k + 1) + ' refeito.');
+    } catch (e) { fim('', e.message === 'Cancelado.' ? '' : e.message); }
+  };
+  /* 3. roteiro: seção por seção, com a skill royal-script-writer-v2 */
+  const escrever = async () => {
+    if (!it.esq2) return toast('Monte o esqueleto primeiro.');
     if (it.roteiro && it.roteiro.trim().length > 200 && !g.confirma) { S.gem[it.id] = { ...g, confirma: true }; render(); return; }
-    S.gem[it.id] = { rodando: 'Montando a estrutura do roteiro…' }; render();
+    const E = it.esq2; const alvo = ALVO_ROTEIRO(); const n = E.capitulos.length;
+    const porCap = Math.round(alvo * 0.84 / n); const abert = Math.round(alvo * 0.09); const fech = Math.round(alvo * 0.07);
+    const esqTxt = `Modelo: ${E.modelo}\nTom: ${E.tom}\nTravas: ${E.travas.join(' | ')}\nOpening: ${E.abertura.seca || ''} / ${E.abertura.choque || ''} / ${E.abertura.promessa || ''}\n${E.capitulos.map((c2, i) => `Chapter ${i + 1}: ${c2.titulo}\n  Pontos: ${c2.pontos}\n  Gatilho: ${c2.gatilho}\n  Loop: ${c2.loop}${c2.junto ? '\n  Abordar junto: ' + c2.junto : ''}\n  Base: ${(c2.base || []).join(', ')}`).join('\n')}\nClosing: ${E.closing}`;
+    const secoes = [{ nome: 'Opening', alvo: abert, foco: 'a abertura' }, ...E.capitulos.map((c2, i) => ({ nome: 'Chapter ' + (i + 1), alvo: porCap, foco: 'o capítulo ' + (i + 1) + ' (' + c2.titulo + ')', base: c2.base })), { nome: 'Closing', alvo: fech, foco: 'o fechamento' }];
+    let texto = ''; const partes = [];
     try {
-      const manual = ((S.config || {}).gemini || {}).modo === 'manual' || S.geminiSemChave;
-      let texto = '';
-      if (manual) {
-        texto = await gemini(`${cfgTxt('prompt_roteiro', PROMPT_ROTEIRO_PADRAO)}\n\n${ctx}\nEscreva o roteiro completo (cerca de 4.000 palavras).`, { json: false, explica: 'Copie o pedido, cole no seu Gemini e cole aqui o roteiro que ele devolver.' });
-      } else {
-        const est = lerJSON(await gemini(`${cfgTxt('prompt_roteiro', PROMPT_ROTEIRO_PADRAO)}\n\n${ctx}\nPrimeiro, só o ESQUELETO: escolha o modelo (A ou B), o tripé visual dos primeiros 60 segundos e divida em Opening + 6 ou 7 capítulos + Closing. Responda só JSON: {"modelo":"Modelo A ou B e por quê, em português","tripe":["visual 1","visual 2","visual 3"],"thumb":"direção da thumb em 3 partes, em português","blocos":[{"titulo":"nome curto","resumo":"o que acontece e qual mistério abre ou fecha"}]}`, { json: true }));
-        salvar(it.id, { esqueleto: { modelo: String(est.modelo || ''), tripe: (est.tripe || []).map(String).slice(0, 3), thumb: String(est.thumb || ''), blocos: (est.blocos || []).slice(0, 9) } });
-        const blocos = (est.blocos || []).slice(0, 9);
-        for (let k = 0; k < blocos.length; k++) {
-          S.gem[it.id] = { rodando: `Escrevendo o bloco ${k + 1} de ${blocos.length}: ${blocos[k].titulo}` }; render();
-          const parte = await gemini(`${cfgTxt('prompt_roteiro', PROMPT_ROTEIRO_PADRAO)}\n\n${ctx}\nEstrutura completa:\n${blocos.map((b, n) => `${n + 1}. ${b.titulo}: ${b.resumo}`).join('\n')}\n\nAgora escreva SÓ o bloco ${k + 1} (${blocos[k].titulo}), com cerca de ${k === 0 ? 450 : 580} palavras, continuando do ponto onde o bloco anterior parou${texto ? ' (final do anterior: "' + texto.slice(-400) + '")' : ''}. Só o texto do bloco, sem título e sem comentários.`, { json: false, max: 8192 });
-          texto += (texto ? '\n\n' : '') + parte.trim();
-          salvar(it.id, { roteiro: texto, ...((it.etapa || 0) < 1 ? { etapa: 1 } : {}) });
-        }
+      for (let k = 0; k < secoes.length; k++) {
+        const sec = secoes[k]; status(`Escrevendo ${sec.nome} (${k + 1} de ${secoes.length})…`);
+        const base = (sec.base || []).map((id) => rec.find((r) => r.id === id)).filter(Boolean);
+        const parte = await gemini(`SKILL royal-script-writer-v2 (siga à risca: voz do público, travas, loops, áudio puro):\n${skillRoteiro()}\n\n---\n${ctx}\nESQUELETO APROVADO:\n${esqTxt}\n\n${base.length ? 'RESOURCES DESTA PARTE (use o que eles trazem, sem citar nome de comentarista a todo momento):\n' + base.map(linhaRec).join('\n') + '\n\n' : ''}${texto ? 'FINAL DO QUE JÁ FOI ESCRITO (continue daqui, sem repetir):\n' + texto.slice(-1800) + '\n\n' : ''}Escreva SÓ ${sec.foco} ("${sec.nome}"), em inglês, com cerca de ${sec.alvo} caracteres de narração pura. Sem título da seção, sem colchetes, sem instruções de edição, sem "look at the screen". ${k < secoes.length - 1 ? 'Termine com um loop aberto para a próxima parte.' : 'Termine com a pergunta polarizadora para os comentários.'}`, { json: false, max: 4000 });
+        partes.push({ nome: sec.nome, txt: parte.trim().replace(/^(opening|closing|chapter \d+)[:\s-]*\n/i, '') });
+        texto = partes.map((p) => p.txt).join('\n\n');
       }
-      salvar(it.id, { roteiro: texto.trim(), roteiroGeradoEm: Date.now(), ...((it.etapa || 0) < 1 ? { etapa: 1 } : {}), ...(it.roteiro ? { roteiroAnterior: it.roteiro } : {}) });
-      S.gem[it.id] = { ok: 'Roteiro pronto. Revise, ajuste e envie para a Livia.' };
-    } catch (e) { S.gem[it.id] = { erro: e.message === 'Cancelado.' ? '' : e.message }; }
-    render();
+      const final = `Modelo Utilizado: ${E.modelo}\nVOICEOVER\n\n` + partes.map((p) => `${p.nome}\n${p.txt}`).join('\n\n');
+      salvar(it.id, { roteiro: final, roteiroV2: true, roteiroGeradoEm: Date.now(), ...((it.etapa || 0) < 1 ? { etapa: 1 } : {}), ...(it.roteiro ? { roteiroAnterior: it.roteiro } : {}) });
+      fim('Roteiro pronto. Confira a revisão final abaixo e envie para a Livia.');
+    } catch (e) { if (partes.length) salvar(it.id, { roteiro: `Modelo Utilizado: ${E.modelo}\nVOICEOVER\n\n` + partes.map((p) => `${p.nome}\n${p.txt}`).join('\n\n') }); fim('', (e.message === 'Cancelado.' ? '' : e.message) + (partes.length ? ` (salvei as ${partes.length} partes que ficaram prontas)` : '')); }
   };
-  const buscarRecursos = async () => {
-    S.gem[it.id] = { rodando: 'Buscando recursos…' }; render();
-    try {
-      const r = lerJSON(await gemini(`${cfgTxt('prompt_recursos', PROMPT_RECURSOS_PADRAO)}\n\n${ctx}${it.roteiro ? '\nRoteiro:\n' + it.roteiro.slice(0, 20000) : ''}\n\nResponda SÓ com um JSON (sem texto fora dele): {"videos":[{"canal":"","titulo":"","url":"https://www.youtube.com/watch?v=...","info":"duração/views se souber","capitulo":"qual capítulo do roteiro ele apoia"}],"outros":[{"tipo":"imagem | documento | video","o_que":"o que é, em português","busca":"termo para buscar, em inglês"}]}`, { json: false, busca: true, max: 8192 }));
-      const pesquisou = !S.semBusca; /* sem a busca no Google (Gemini sem faturamento) o link não é confiável: vira botão de busca */
-      const ok = (u) => pesquisou && /^https:\/\/(www\.|m\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}(?![\w-])/.test(String(u || ''));
-      const rec = [
-        ...(r.videos || []).slice(0, 12).map((x) => ({ tipo: 'fala', o_que: `${x.canal ? x.canal + ' — ' : ''}${x.titulo || ''}${x.info ? ' (' + x.info + ')' : ''}`, fonte: x.capitulo ? 'Apoia: ' + x.capitulo : '', url: ok(x.url) ? String(x.url) : '', busca: ok(x.url) ? '' : `${x.canal || ''} ${x.titulo || ''}`.trim() })),
-        ...(r.outros || r.recursos || []).slice(0, 20).map((x) => ({ tipo: String(x.tipo || ''), o_que: String(x.o_que || ''), fonte: String(x.fonte || ''), busca: String(x.busca || '') }))];
-      salvar(it.id, { recursos: rec }); S.gem[it.id] = { ok: rec.length + ' recursos para buscar.' + (pesquisou ? '' : ' A pesquisa no Google não está ativa (falta o faturamento do Gemini): use os botões de busca.') };
-    } catch (e) { S.gem[it.id] = { erro: e.message === 'Cancelado.' ? '' : e.message }; }
-    render();
-  };
-  const ic = { fala: '', imagem: '', video: '', documento: '' };
-  return h('section', { class: 'panel stack', style: 'gap:12px;border-color:#B9A6F0' },
-    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Roteiro e recursos com IA'), h('span', { class: 'sub' }, it.dataPost ? 'Postar ' + fmtDia(it.dataPost) : '')),
-    h('div', { class: 'row' },
-      h('button', { class: 'btn dark', disabled: !!g.rodando, onclick: gerarRoteiro }, g.confirma ? 'Sim, gerar de novo (o atual fica guardado)' : it.roteiro ? 'Gerar o roteiro de novo' : 'Gerar o roteiro'),
-      h('button', { class: 'btn', disabled: !!g.rodando, onclick: buscarRecursos }, 'Buscar 8 vídeos de autoridades (recursos)')),
-    g.rodando ? h('span', { class: 'sub' }, '' + g.rodando) : null, g.ok ? h('span', { class: 'sub', style: 'color:#2B8A3E' }, '' + g.ok) : null, g.erro ? h('span', { class: 'sub', style: 'color:#C92A2A' }, g.erro) : null,
-    it.esqueleto ? h('details', null, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Esqueleto, tripé dos 60 segundos e thumb'),
-      h('div', { class: 'stack', style: 'gap:6px;margin-top:8px;font-size:14px' }, it.esqueleto.modelo ? h('div', null, h('b', null, 'Modelo: '), it.esqueleto.modelo) : null,
-        (it.esqueleto.tripe || []).length ? h('div', null, h('b', null, 'Primeiros 60 segundos: '), it.esqueleto.tripe.join(' · ')) : null,
-        it.esqueleto.thumb ? h('div', null, h('b', null, 'Thumb: '), it.esqueleto.thumb) : null,
-        h('ol', { style: 'margin:0;padding-left:20px' }, (it.esqueleto.blocos || []).map((b) => h('li', null, h('b', null, b.titulo), ' — ', b.resumo))))) : null,
-    (it.recursos || []).length ? h('details', { open: true }, h('summary', { style: 'cursor:pointer;font-weight:600' }, `Recursos para buscar (${it.recursos.length})`),
-      h('div', { class: 'stack', style: 'gap:6px;margin-top:8px' }, it.recursos.map((x) => h('div', { class: 'row', style: 'gap:8px;align-items:flex-start;flex-wrap:nowrap' }, h('span', null, ic[normT(x.tipo).split(' ')[0]] || '•'),
-        h('div', { class: 'stack', style: 'gap:2px;flex:1' }, h('span', { style: 'font-size:14px' }, x.o_que), h('span', { class: 'sub', style: 'font-weight:400' }, x.fonte),
-          x.url ? h('div', null, h('a', { class: 'btn sm dark', href: x.url, target: '_blank', rel: 'noopener', style: 'display:inline-flex;align-items:center;text-decoration:none' }, '▶ Abrir o vídeo')) : null,
-          x.busca ? h('div', { class: 'row', style: 'gap:6px' }, h('a', { class: 'btn sm', href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(x.busca), target: '_blank', rel: 'noopener', style: 'display:inline-flex;align-items:center;text-decoration:none' }, 'YouTube: ' + x.busca.slice(0, 50)), h('a', { class: 'btn sm', href: 'https://www.google.com/search?q=' + encodeURIComponent(x.busca), target: '_blank', rel: 'noopener', style: 'display:inline-flex;align-items:center;text-decoration:none' }, 'Google')) : null))))) : null);
+  /* ---------- tela ---------- */
+  const passoEl = (n, nome) => h('span', { class: 'rpasso' + (passo === n ? ' on' : passo > n ? ' ok' : '') }, h('b', null, passo > n ? '✓' : n), nome);
+  const mais = h('input', { type: 'text', placeholder: 'Pedir mais resources (ex.: o visto da Meghan no Reino Unido, William e o cachecol)' });
+  const link = h('input', { type: 'url', placeholder: 'Colar um link do YouTube' });
+  const cartaoRec = (r, k) => h('div', { class: 'rcard' },
+    h('div', { class: 'row', style: 'justify-content:space-between;gap:8px;align-items:flex-start' },
+      h('div', { class: 'stack', style: 'gap:3px;min-width:0' }, h('b', { style: 'font-size:14px' }, `${k + 1}. ${r.canal}`), h('span', { style: 'font-size:13.5px' }, r.titulo), h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, [fmtDur(r.seg), r.data ? fmtDia(r.data.slice(0, 10)) + ' ' + r.data.slice(0, 4) : '', r.views ? fmtK(r.views) + ' views' : ''].filter(Boolean).join(' · '))),
+      h('div', { class: 'row', style: 'gap:4px' }, h('a', { class: 'btn sm', href: r.url, target: '_blank', rel: 'noopener', style: 'text-decoration:none;display:inline-flex;align-items:center' }, 'Abrir'), h('button', { class: 'btn sm', title: 'Tirar', onclick: () => salvarRec(rec.filter((x) => x.id !== r.id)) }, ic('x', 13)))),
+    r.uso ? h('span', { class: 'sub', style: 'font-weight:500;font-size:12.5px' }, 'Uso: ' + r.uso) : null);
+  const E = it.esq2;
+  const campo = (obj, k, rot, linhas) => h('label', { class: 'field' }, rot, h('textarea', { rows: linhas || 2, value: obj[k] || '', oninput: (e) => { obj[k] = e.target.value; }, onchange: salvarEsq }));
+  const rev = it.roteiro ? travasRoteiro(it.roteiro.replace(/Princess Catherine/g, '')) : [];
+  const chars = it.roteiro ? it.roteiro.replace(/^Modelo Utilizado:.*\n?VOICEOVER\n?/i, '').length : 0; const alvo = ALVO_ROTEIRO();
+  const usados = it.roteiro && E ? rec.filter((r) => E.capitulos.some((c2) => (c2.base || []).includes(r.id))) : [];
+  return h('section', { class: 'panel stack', style: 'gap:14px;border-color:#B9A6F0' },
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Roteiro com IA'), h('span', { class: 'sub' }, it.dataPost ? 'Postar ' + fmtDia(it.dataPost) : '')),
+    h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, passoEl(1, 'Resources'), passoEl(2, 'Esqueleto'), passoEl(3, 'Roteiro')),
+    g.rodando ? h('div', { class: 'gerando', style: 'font-size:13.5px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), g.rodando) : null,
+    g.ok ? h('span', { class: 'sub', style: 'color:#8DECBD' }, g.ok) : null, g.erro ? h('span', { class: 'sub', style: 'color:#FFB4A0' }, g.erro) : null,
+    /* 1 */
+    h('div', { class: 'stack', style: 'gap:8px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, '1. Resources (vídeos reais de autoridades com rosto)'), h('button', { class: 'btn sm ' + (rec.length ? '' : 'dark'), disabled: !!g.rodando, onclick: () => buscarRecursos('') }, rec.length ? 'Buscar de novo' : 'Buscar 8 resources')),
+      rec.length ? h('div', { class: 'stack', style: 'gap:6px' }, rec.map(cartaoRec)) : h('span', { class: 'sub', style: 'font-weight:400' }, 'A Central busca no YouTube só nos canais de autoridade da lista. Os links são reais, nada inventado.'),
+      h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, mais, h('button', { class: 'btn sm', disabled: !!g.rodando, onclick: () => { if (!mais.value.trim()) return toast('Escreva o que buscar.'); buscarRecursos(mais.value.trim()); } }, ic('plus', 13), 'Mais resources')),
+      h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, link, h('button', { class: 'btn sm', onclick: () => { const m = (link.value || '').match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/); if (!m) return toast('Cole um link do YouTube.'); salvarRec([...rec, { id: m[1], titulo: 'Adicionado à mão', canal: 'Link', url: 'https://www.youtube.com/watch?v=' + m[1], manual: true }]); link.value = ''; } }, 'Adicionar link'))),
+    /* 2 */
+    h('div', { class: 'stack', style: 'gap:8px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, '2. Esqueleto estratégico'), h('button', { class: 'btn sm ' + (E ? '' : 'dark'), disabled: !!g.rodando || !rec.length, onclick: montarEsqueleto }, E ? 'Montar de novo' : 'Montar o esqueleto')),
+      E ? h('div', { class: 'stack', style: 'gap:10px' },
+        h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, h('span', { class: 'chip', style: 'background:rgba(122,92,255,.16);color:#D6C9FF' }, E.modelo || 'Modelo'), E.porque ? h('span', { class: 'sub', style: 'font-weight:400' }, E.porque) : null),
+        campo(E, 'tom', 'Direção de voz'), E.tripe.length ? h('div', { style: 'font-size:13.5px' }, h('b', null, 'Tripé dos 60 segundos: '), E.tripe.join(' · ')) : null,
+        h('details', { class: 'gvdet' }, h('summary', null, 'Opening'), campo(E.abertura, 'seca', 'Abertura seca'), campo(E.abertura, 'choque', 'Choque imediato'), campo(E.abertura, 'promessa', 'Promessa concreta')),
+        ...E.capitulos.map((c2, k) => h('details', { class: 'capcard' }, h('summary', { style: 'cursor:pointer;font-weight:700;font-size:14px' }, `${k + 1}. ${c2.titulo}`, h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;margin-left:8px' }, ((c2.base || []).map((id) => { const r = rec.find((x) => x.id === id); return r ? r.canal : id; }).join(', ')) + (c2.junto ? ' · + ' + c2.junto : ''))),
+          h('div', { class: 'row', style: 'justify-content:space-between;gap:8px;flex-wrap:nowrap' }, h('input', { class: 'titin', style: 'flex:1;min-width:0', value: c2.titulo, oninput: (e) => { c2.titulo = e.target.value; }, onchange: salvarEsq, 'aria-label': 'Capítulo ' + (k + 1) }),
+            h('div', { class: 'row', style: 'gap:4px' }, h('button', { class: 'btn sm', title: 'Subir', disabled: k === 0, onclick: () => { const a = E.capitulos; [a[k - 1], a[k]] = [a[k], a[k - 1]]; salvarEsq(); render(); } }, '↑'), h('button', { class: 'btn sm', title: 'Descer', disabled: k === E.capitulos.length - 1, onclick: () => { const a = E.capitulos; [a[k + 1], a[k]] = [a[k], a[k + 1]]; salvarEsq(); render(); } }, '↓'), h('button', { class: 'btn sm', title: 'Apagar', onclick: () => { E.capitulos.splice(k, 1); salvarEsq(); render(); } }, ic('x', 13)))),
+          h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Base: ' + ((c2.base || []).map((id) => { const r = rec.find((x) => x.id === id); return r ? r.canal : id; }).join(', ') || '—')),
+          campo(c2, 'pontos', 'O que contar', 3), campo(c2, 'gatilho', 'Gatilho emocional'), campo(c2, 'loop', 'Gancho para o próximo'),
+          h('label', { class: 'field' }, 'Abordar junto com este capítulo', h('input', { type: 'text', value: c2.junto || '', placeholder: 'Ex.: o episódio do cachecol do William', oninput: (e) => { c2.junto = e.target.value; }, onchange: salvarEsq })),
+          h('button', { class: 'btn sm', style: 'align-self:flex-start', disabled: !!g.rodando, onclick: () => refazerCap(k) }, ic('refresh', 13), 'Refazer este capítulo'))),
+        h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: () => { E.capitulos.push({ titulo: 'Novo capítulo', base: [], pontos: '', gatilho: '', loop: '', junto: '' }); salvarEsq(); render(); } }, ic('plus', 13), 'Adicionar capítulo'),
+        campo(E, 'closing', 'Closing (pergunta polarizadora)'),
+        E.thumb && (E.thumb.esquerda || E.thumb.direita) ? h('div', { style: 'font-size:13px' }, h('b', null, 'Thumb: '), [E.thumb.esquerda, E.thumb.direita, E.thumb.lower ? 'Lower: ' + E.thumb.lower : ''].filter(Boolean).join(' · ')) : null) : null),
+    /* 3 */
+    h('div', { class: 'stack', style: 'gap:8px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, '3. Roteiro (royal-script-writer-v2)'), h('button', { class: 'btn sm dark', disabled: !!g.rodando || !E, onclick: escrever }, g.confirma ? 'Sim, escrever de novo (o atual fica guardado)' : it.roteiro ? 'Escrever de novo' : 'Escrever o roteiro')),
+      h('span', { class: 'sub', style: 'font-weight:400' }, `Escreve seção por seção a partir do esqueleto, com cerca de ${fmtN(alvo)} caracteres no total.`)),
+    /* revisão final (o que a Livia confere) */
+    it.roteiro ? h('div', { class: 'revfinal' }, h('b', null, 'Revisão final'),
+      h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' },
+        h('span', { class: 'chip', style: chars >= alvo * 0.93 && chars <= alvo * 1.08 ? 'background:rgba(61,214,140,.14);color:#8DECBD' : 'background:rgba(255,181,71,.14);color:#FFCF85' }, `${fmtN(chars)} caracteres (alvo ${fmtN(Math.round(alvo * 0.93))} a ${fmtN(Math.round(alvo * 1.08))})`),
+        E && E.modelo ? h('span', { class: 'chip', style: 'background:rgba(122,92,255,.16);color:#D6C9FF' }, E.modelo) : null,
+        h('span', { class: 'chip', style: rev.length ? 'background:rgba(255,107,107,.15);color:#FFA8A8' : 'background:rgba(61,214,140,.14);color:#8DECBD' }, rev.length ? rev.length + ' trava(s) da skill' : 'Travas da skill OK'),
+        usados.length ? h('span', { class: 'chip', style: 'background:rgba(77,124,255,.15);color:#B4C6FF' }, usados.length + ' resources usados') : null),
+      ...rev.map((x) => h('span', { style: 'font-size:13px;color:#FFB4A0' }, '• ' + x))) : null);
 }
 /* configurações do Gemini (só a admin) */
 function painelConfigGemini() {
@@ -2904,8 +2998,9 @@ function painelConfigGemini() {
   return h('section', { class: 'panel stack', style: 'gap:14px' }, h('h2', null, 'Gemini: skill de títulos e prompts'),
     h('div', { class: 'row' }, h('span', { class: 'sub' }, 'Como rodar:'), [['auto', 'Automático (ligado direto)'], ['manual', 'Copiar e colar (só se o automático falhar)']].map(([k, n]) => h('button', { class: 'pill' + (modo === k ? ' on' : ''), onclick: () => { salvarDoc('config/gemini', { modo: k }); S.geminiSemChave = false; } }, n))),
     area('skill_titulos', SKILL_PADRAO, 'Skill royal-youtube-strategist', 'É a sua habilidade do Gemini. Vai em todo pedido: títulos, roteiro, recursos e thumb. Se mudar a habilidade lá, cole a nova versão aqui.'),
-    area('prompt_roteiro', PROMPT_ROTEIRO_PADRAO, 'Prompt de roteiro', 'Usado no botão "Gerar o roteiro".'),
-    area('prompt_recursos', PROMPT_RECURSOS_PADRAO, 'Prompt de recursos', 'Usado no botão "Buscar recursos".'));
+    area('skill_recursos', SKILL_RECURSOS_PADRAO, 'Skill royal-resources-skeleton', 'Usada para buscar os resources e montar o esqueleto. Cole aqui a sua skill completa.'),
+    area('skill_roteiro', SKILL_ROTEIRO_PADRAO, 'Skill royal-script-writer-v2', 'Usada para escrever o roteiro, seção por seção.'),
+    area('roteiro_alvo', '15500', 'Tamanho do roteiro (caracteres)', 'Padrão da skill: 14.500 a 16.500.'));
 }
 
 /* ---------- v4: ícones, saudação, andamento, notificações ---------- */
@@ -2959,7 +3054,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22x';
+const VERSAO = '2026-12-22y';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);

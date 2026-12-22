@@ -329,6 +329,34 @@ async function atualizarReddit(forcar: boolean) {
   return { n: lista.length, falhas };
 }
 
+// ---------- recursos do roteiro: vídeos REAIS de autoridades (canais com rosto da lista), pela busca oficial do YouTube ----------
+async function buscarRecursos(buscas: string[], meses = 24) {
+  const KEY = Deno.env.get("YOUTUBE_API_KEY") || "";
+  if (!KEY) throw new Error("Falta a chave YOUTUBE_API_KEY nos segredos do Supabase.");
+  const pegar = async (u: string) => { const r = await fetch(u + "&key=" + KEY); const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || "Erro " + r.status); return j; };
+  const { data: kinds } = await admin.from("kgd_editorial_channel_kinds").select("channel_id,label").eq("kind", "authority");
+  const aut = new Map((kinds || []).map((k: any) => [k.channel_id, k.label]));
+  const desde = new Date(Date.now() - meses * 30 * 864e5).toISOString();
+  const achados: Record<string, string> = {};
+  for (const q of buscas.filter(Boolean).slice(0, 4)) {
+    try {
+      const j = await pegar(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=50&order=relevance&relevanceLanguage=en&publishedAfter=${desde}&q=${encodeURIComponent(q)}`);
+      for (const it of j.items || []) if (aut.has(it.snippet?.channelId) && it.id?.videoId && !achados[it.id.videoId]) achados[it.id.videoId] = q;
+    } catch (_) { /* segue com as outras buscas */ }
+  }
+  const ids = Object.keys(achados).slice(0, 50); const out: any[] = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const j = await pegar(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${ids.slice(i, i + 50).join(",")}`);
+    for (const v of j.items || []) {
+      const m = String(v.contentDetails?.duration || "").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/) || [];
+      const seg = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+      if (seg && seg < 300) continue; // tira Shorts e cortes curtos
+      out.push({ id: v.id, titulo: v.snippet.title, canal: v.snippet.channelTitle || aut.get(v.snippet.channelId), seg, views: +v.statistics?.viewCount || 0, data: v.snippet.publishedAt, desc: String(v.snippet.description || "").slice(0, 500), busca: achados[v.id], url: "https://www.youtube.com/watch?v=" + v.id });
+    }
+  }
+  return { videos: out.sort((a, b) => b.views - a.views) };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
@@ -359,6 +387,9 @@ Deno.serve(async (req) => {
   const configurado = !!(CID && CSECRET);
   if (acao === "garimpar_comentarios") {
     try { return json(await garimparComentarios(!!body.forcar)); } catch (e) { return json({ erro: (e as Error).message }, 400); }
+  }
+  if (acao === "recursos") {
+    try { return json(await buscarRecursos(Array.isArray(body.buscas) ? body.buscas.map(String) : [], +body.meses || 24)); } catch (e) { return json({ erro: (e as Error).message }, 400); }
   }
   if (acao === "nicho") {
     try { return json(await atualizarNicho(!!body.forcar)); } catch (e) { return json({ erro: (e as Error).message }, 400); }
