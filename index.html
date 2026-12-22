@@ -2413,7 +2413,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22g';
+const VERSAO = '2026-12-22h';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -2423,9 +2423,17 @@ async function checarVersao() {
 setInterval(checarVersao, 5 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) checarVersao(); });
 
 /* saudação e frase do período (muda de manhã, à tarde e à noite, e todo dia) */
-/* frases reais de livros e autores (riqueza, prosperidade, autoestima, lei da atração e dinheiro), traduzidas e curtas */
+/* frases reais de livros e autores (riqueza, prosperidade, autoestima, lei da atração e dinheiro) e versículos da Bíblia (Almeida Revista e Corrigida), curtos */
 const FRASES = {
   manha: [
+    ['Este é o dia que fez o Senhor; regozijemo-nos e alegremo-nos nele.', 'Salmos 118:24 · Bíblia (ARC)'],
+    ['As misericórdias do Senhor renovam-se cada manhã; grande é a tua fidelidade.', 'Lamentações 3:22-23 · Bíblia (ARC)'],
+    ['Posso todas as coisas naquele que me fortalece.', 'Filipenses 4:13 · Bíblia (ARC)'],
+    ['Esforça-te e tem bom ânimo; o Senhor, teu Deus, é contigo por onde quer que andares.', 'Josué 1:9 · Bíblia (ARC)'],
+    ['Confia ao Senhor as tuas obras, e teus pensamentos serão estabelecidos.', 'Provérbios 16:3 · Bíblia (ARC)'],
+    ['Ele é o que te dá força para adquirires poder.', 'Deuteronômio 8:18 · Bíblia (ARC)'],
+    ['Tudo é possível ao que crê.', 'Marcos 9:23 · Bíblia (ARC)'],
+    ['Pedi, e dar-se-vos-á; buscai e encontrareis; batei, e abrir-se-vos-á.', 'Mateus 7:7 · Bíblia (ARC)'],
     ['Tudo o que a mente pode conceber e acreditar, ela pode alcançar.', 'Napoleon Hill, Quem Pensa Enriquece'],
     ['Uma parte de tudo o que você ganha é sua para guardar.', 'George S. Clason, O Homem Mais Rico da Babilônia'],
     ['Sua renda só pode crescer até onde você cresce.', 'T. Harv Eker, Os Segredos da Mente Milionária'],
@@ -2442,6 +2450,14 @@ const FRASES = {
     ['Os ricos não trabalham pelo dinheiro: fazem o dinheiro trabalhar para eles.', 'Robert Kiyosaki, Pai Rico, Pai Pobre'],
   ],
   tarde: [
+    ['A bênção do Senhor é que enriquece, e não traz consigo dores.', 'Provérbios 10:22 · Bíblia (ARC)'],
+    ['Os pensamentos do diligente tendem só para a abundância.', 'Provérbios 21:5 · Bíblia (ARC)'],
+    ['O meu Deus, segundo as suas riquezas, suprirá todas as vossas necessidades.', 'Filipenses 4:19 · Bíblia (ARC)'],
+    ['Amado, desejo que te vá bem em todas as coisas e que tenhas saúde.', '3 João 1:2 · Bíblia (ARC)'],
+    ['Deleita-te no Senhor, e te concederá os desejos do teu coração.', 'Salmos 37:4 · Bíblia (ARC)'],
+    ['E tudo quanto fizer prosperará.', 'Salmos 1:3 · Bíblia (ARC)'],
+    ['Não nos cansemos de fazer bem, porque a seu tempo ceifaremos.', 'Gálatas 6:9 · Bíblia (ARC)'],
+    ['Eu te louvarei, porque de um modo tão maravilhoso fui formado.', 'Salmos 139:14 · Bíblia (ARC)'],
     ['Riqueza é o que você não vê.', 'Morgan Housel, A Psicologia Financeira'],
     ['Ou você manda no seu dinheiro, ou a falta dele manda em você.', 'Dave Ramsey, A Transformação Total do seu Dinheiro'],
     ['Seja ganancioso quando os outros têm medo.', 'Warren Buffett, carta aos acionistas'],
@@ -2457,6 +2473,14 @@ const FRASES = {
     ['Quando você quer alguma coisa, todo o Universo conspira para que você realize seu desejo.', 'Paulo Coelho, O Alquimista'],
   ],
   noite: [
+    ['Em paz também me deitarei e dormirei, porque só tu, Senhor, me fazes habitar em segurança.', 'Salmos 4:8 · Bíblia (ARC)'],
+    ['O choro pode durar uma noite, mas a alegria vem pela manhã.', 'Salmos 30:5 · Bíblia (ARC)'],
+    ['Porque eu bem sei os pensamentos que penso de vós: pensamentos de paz e não de mal.', 'Jeremias 29:11 · Bíblia (ARC)'],
+    ['O Senhor é o meu pastor; nada me faltará.', 'Salmos 23:1 · Bíblia (ARC)'],
+    ['Todas as coisas contribuem juntamente para o bem daqueles que amam a Deus.', 'Romanos 8:28 · Bíblia (ARC)'],
+    ['Tudo tem o seu tempo determinado, e há tempo para todo o propósito debaixo do céu.', 'Eclesiastes 3:1 · Bíblia (ARC)'],
+    ['Não temas, porque eu sou contigo; não te assombres, porque eu sou teu Deus.', 'Isaías 41:10 · Bíblia (ARC)'],
+    ['O Senhor te abençoe e te guarde.', 'Números 6:24 · Bíblia (ARC)'],
     ['Assuma o sentimento do desejo realizado.', 'Neville Goddard, O Sentimento é o Segredo'],
     ['A nossa vida é aquilo que os nossos pensamentos fazem dela.', 'Marco Aurélio, Meditações'],
     ['Ninguém pode fazer você se sentir inferior sem o seu consentimento.', 'Eleanor Roosevelt'],
@@ -2472,7 +2496,7 @@ const FRASES = {
     ['Acredite que você pode e você já está no meio do caminho.', 'Theodore Roosevelt'],
   ],
 };
-const fraseIdx = () => { const p = periodo(); const d = new Date(); const dia = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); const lista = FRASES[p]; return lista[(dia * 7 + { manha: 0, tarde: 3, noite: 5 }[p]) % lista.length]; };
+const fraseIdx = () => { const p = periodo(); const d = new Date(); const dia = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); const lista = FRASES[p]; const n = lista.length; const mdc = (a, b) => (b ? mdc(b, a % b) : a); const passo = [5, 7, 11, 13].find((k) => mdc(k, n) === 1) || 1; return lista[(dia * passo + { manha: 0, tarde: 3, noite: 5 }[p]) % n]; }; /* passo primo com o tamanho da lista: passa por todas as frases, misturando Bíblia e livros */
 const autorDoMomento = () => fraseIdx()[1];
 function periodo() { const hr = new Date().getHours(); return hr >= 5 && hr < 12 ? 'manha' : hr >= 12 && hr < 18 ? 'tarde' : 'noite'; }
 function saudacao() { return { manha: 'Bom dia', tarde: 'Boa tarde', noite: 'Boa noite' }[periodo()]; }
