@@ -127,8 +127,8 @@ select option{background:#15151C}
 .composer .duo b{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .composer textarea{border:0;background:transparent;resize:none;min-height:66px;font-size:16px;line-height:1.5;color:var(--ink);padding:4px 0;outline:none}
 .composer textarea::placeholder{color:#6F6F7E}
-.composer .acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
-.composer .acts .modo{height:34px;padding:0 12px;border-radius:10px;border:0;background:transparent;color:#B9B9C6;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.composer .acts{display:flex;align-items:center;gap:4px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.composer .acts .modo{height:34px;padding:0 10px;border-radius:10px;border:0;background:transparent;color:#B9B9C6;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
 .composer .acts .modo:hover{background:rgba(255,255,255,.06);color:#fff}
 .composer .acts .modo.on{background:rgba(255,255,255,.1);color:#fff}
 .send{margin-left:auto;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;color:#fff;background:linear-gradient(180deg,#5C88FF,#2F55E6);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px rgba(77,124,255,.15),0 10px 30px -8px rgba(77,124,255,.9);transition:transform .2s var(--ease)}
@@ -252,6 +252,19 @@ input[type=checkbox]{accent-color:#5C88FF}
 /* ganhos */
 .gstatus{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--ink2);padding:6px 12px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.04)}.gstatus i{width:7px;height:7px;border-radius:50%;background:#3DD68C;box-shadow:0 0 0 4px rgba(61,214,140,.15)}.gstatus.lim{color:#FFC8A8;border-color:rgba(255,140,90,.4);background:rgba(255,120,60,.08)}.gstatus.lim i{background:#FF8A50;box-shadow:0 0 0 4px rgba(255,138,80,.18)}
 .quote .autor{display:block;margin-top:8px;font-size:13px;font-weight:600;color:var(--ink2);letter-spacing:.01em}
+.faixa{width:min(900px,100%);margin:0 auto;display:flex;flex-direction:column;gap:8px;padding:14px 18px;border-radius:18px;border:1px solid var(--line);background:rgba(18,18,24,.55);backdrop-filter:blur(12px)}
+.fx1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.fxq{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.fxt{font-size:15px}
+.fxp{flex:1 1 220px;min-width:0;font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fxa{display:flex;gap:6px;margin-left:auto}.fx2{font-size:12.5px;color:var(--mute)}
+.ptipo{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);padding:3px 9px;border-radius:999px}
+.gvfundo{position:fixed;inset:0;z-index:90;background:rgba(3,3,6,.5);backdrop-filter:blur(4px);animation:fadein .2s}
+.gv{position:absolute;top:0;right:0;bottom:0;width:min(520px,100%);background:rgba(16,16,22,.97);border-left:1px solid var(--line2);padding:22px;overflow:auto;display:flex;flex-direction:column;gap:16px;animation:gvin .3s var(--ease)}
+@keyframes gvin{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+.gvc{display:flex;flex-direction:column;gap:18px}.gvs{display:flex;flex-direction:column;gap:9px}
+.gvag{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.gvv{display:flex;align-items:center;gap:9px;font-size:13px}.gvt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gvn{color:var(--mute);font-weight:600;white-space:nowrap}
+.gvd{width:8px;height:8px;border-radius:50%;background:#666;flex:none}.gvd.bom{background:#3DD68C}.gvd.mediano{background:#FFC85C}.gvd.ruim{background:#FF6B6B}
+.gvdet summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--ink2)}.gvtema{padding:9px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
+.gvregras{margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--ink2)}
 .ghead{width:min(980px,100%);margin:0 auto 10px;display:flex;justify-content:flex-end}.olho{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--ink2);border-radius:999px;padding:6px 12px;font:600 12.5px/1 inherit;cursor:pointer;transition:background .2s}.olho:hover{background:rgba(255,255,255,.1);color:#fff}.gnum.oculto{letter-spacing:.12em}
 .gwrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;width:min(980px,100%);margin:0 auto}
 .gcard{all:unset;box-sizing:border-box;cursor:pointer;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:8px;padding:20px 22px;border-radius:22px;
@@ -612,6 +625,13 @@ function radar(canal) {
     t.porque = (ultVal ? `Último validado (${fmtDia(ultVal.dataPost)}): ${fmtK(vw(ultVal))} views · CTR ${pctTxt(ultVal.metricas.ctr)} · ${pctTxt(ultVal.metricas.ret)} assistido. ` : 'Nunca teve vídeo validado. ')
       + `Último vídeo (${fmtDia(last.dataPost)}): ${fmtK(vw(last))} · CTR ${pctTxt(m.ctr)} · ${pctTxt(m.ret)}.`;
     t.score = ultVal ? vw(ultVal) : 0;
+    /* estouro: vídeo de até 5 dias projetado para 1,8× a mediana do canal (e acima da faixa boa). Replicar rápido, enquanto o público está quente */
+    const ult5 = t.list.find((i) => idadeDe(i.dataPost) <= 5 && vw(i));
+    const proj = ult5 ? (projecaoVideo(ult5) || vw(ult5)) : 0; const fx = faixa(t.canal);
+    t.estouro = ult5 && med && proj >= Math.max(1.8 * med, fx.bom * 1.2) ? { video: ult5, x: proj / med, proj } : null;
+    /* pouco testado: um vídeo só, sem validar. Merece 1 reteste com outra consequência; se falhar de novo, vira descartado */
+    t.poucoTestado = !ultVal && t.list.length === 1 && t.dias >= 3 && t.dias <= 45 && !!classeVideo(last);
+    t.descartado = !ultVal && t.list.filter((i) => classeVideo(i)).length >= 2;
     return t;
   }).sort((a, b) => ORDEM_ST.indexOf(a.st) - ORDEM_ST.indexOf(b.st) || b.score - a.score);
 }
@@ -792,13 +812,15 @@ function planoCompleto() {
       const out = [];
       for (const t of quentes) {
         const k = fam(t.nome); if (pausado(t.nome, d) || !livreSemana(k, d)) continue;
-        const chance = t.falhas ? 1 : fortes <= 1 ? 2 : 3; const gap = Math.max(t.falhas ? 4 : fortes <= 1 ? 3 : 2, gapFam(t.nome)); /* um tema sozinho em alta não pode tomar a agenda: sobra espaço para voltar e testar */ const ult = ultimoUso(k, d);
+        const est = t.estouro && !t.falhas && difDias(d, t.estouro.video.dataPost) <= 6;
+        const chance = est ? 3 : t.falhas ? 1 : fortes <= 1 ? 2 : 3; const gap = est ? 1 : Math.max(t.falhas ? 4 : fortes <= 1 ? 3 : 2, gapFam(t.nome)); /* um tema sozinho em alta não pode tomar a agenda: sobra espaço para voltar e testar */ const ult = ultimoUso(k, d);
         if (ult && difDias(d, ult) < gap) continue;
         if (usosEntre(k, d, 7) >= chance) continue;
         if (t.falhas && (usos[k] || []).some((u) => u > t.last.dataPost && u < d)) continue; // a última chance já está na agenda
         const planejados = (planejado[k] || []).filter((u) => u < d && difDias(d, u) <= 14).length;
         const cansaco = Math.pow(0.88, usosEntre(k, d, 14) - planejados) * Math.pow(0.78, planejados); /* vídeo planejado ainda sem resultado pesa mais */ const respiro = ult ? Math.min(1, 0.6 + 0.1 * difDias(d, ult)) : 1;
-        const v = formaTema(t) * cansaco * respiro * (t.falhas ? 0.7 : 1) * bonus(t) * (t.tendencia === 'subindo' ? 1.15 : t.tendencia === 'caindo' ? 0.85 : 1);
+        const v = formaTema(t) * (est ? 2.2 : 1) * cansaco * respiro * (t.falhas ? 0.7 : 1) * bonus(t) * (t.tendencia === 'subindo' ? 1.15 : t.tendencia === 'caindo' ? 0.85 : 1);
+        if (est) { out.push({ v, s: { tipo: 'Funciona', tema: t, estouro: true, porque: `Estouro: "${t.estouro.video.titulo.slice(0, 60)}" vai para ~${fmtK(t.estouro.proj)} views (${fmtX(t.estouro.x)} a média). Replicar rápido, com o próximo capítulo, enquanto o público está quente.` } }); continue; }
         const quente = calor[normT(t.nome)] > 0.15 ? ' Assunto em alta no nicho agora.' : '';
         const val = t.validados.length; const ultVal = t.ultimoValidado;
         out.push({ v, s: { tipo: 'Funciona', tema: t, porque: t.falhas
@@ -820,6 +842,12 @@ function planoCompleto() {
         const chaves = PALAVRAS_EVENTO[ev.nome] || [normT(ev.nome)];
         const doEvento = t ? [] : banco.filter((i) => !bancoUsado.has(i.id) && chaves.some((w) => normT((i.subnicho || '') + ' ' + i.titulo).includes(normT(w)))).slice(0, 3);
         out.push({ v, ev, banco: doEvento.length ? doEvento : null, s: { tipo: t ? 'Funciona' : 'Teste', tema: t, evento: ev, ...(doEvento.length ? { ideia: doEvento[0], opcoes: doEvento } : {}), porque: `${ev.nome} (${fmtDia(ev.alvo)}): data que o público procura. ${t ? 'Mesclar com ' + t.nome + ', que está puxando.' : 'Ângulo da data no formato de título do canal.'}` } });
+      }
+      for (const t of r.filter((t) => t.poucoTestado)) {
+        const k = fam(t.nome); if (pausado(t.nome, d) || !livreSemana(k, d) || (usos[k] || []).some((u) => u > t.last.dataPost)) continue;
+        if (difDias(d, t.last.dataPost) < 5 || hist.slice(-4).includes('Reteste')) continue;
+        out.push({ v: base * 0.5 * (1 + (calor[normT(t.nome)] || 0)), reteste: true, s: { tipo: 'Teste', tema: t, reteste: true, porque: `Pouco testado: só 1 vídeo (${fmtDia(t.last.dataPost)}, ${fmtK(vw(t.last))} views). Testar de novo com OUTRA consequência e outro ângulo. Se não validar, o tema é descartado.` } });
+        break;
       }
       const ultTestes = hist.slice(-5).filter((x) => x === 'Teste').length;
       const explora = modo === 'testes' ? 2.4 : quentes.length === 1 ? 1.3 : 1;
@@ -856,7 +884,7 @@ function planoCompleto() {
     if (s.tema) marca(s.tema, d);
     if (s.ref) { x.refUsado.add(s.ref.id); x.ultimoV[x.fam(s.tema.nome)] = d; }
     if (s.nicho) nichoUsado.add(s.nicho.video_id);
-    x.hist.push(s.tipo);
+    x.hist.push(s.reteste ? 'Reteste' : s.tipo);
     mapa[c.id + '|' + d] = { ...s, modo, esperado: melhor.v, prov: d > firme };
   }
   S._plano = { chave, mapa };
@@ -905,7 +933,7 @@ async function carregarNicho() {
   }
   /* só vídeos sobre a família real (tira política, esporte e polêmicas dos apresentadores) */
   if (lista) lista = lista.filter((v) => v && v.titulo && NICHO_ROYAL.test(normT(v.titulo)));
-  S.nicho = lista || []; S.nichoOk = !!lista; S.nichoCarregando = false; refresh();
+  S.nicho = lista || []; S.nichoOk = !!lista; S.nichoCarregando = false; refresh(); try { avisarAutoridades(); } catch (e) { /* segue */ }
   if (lista && lista.length && !S._manteve) { S._manteve = true; setTimeout(() => manterBancoTestes(), 4000); }
 }
 
@@ -2091,10 +2119,10 @@ function pgCriar() {
   const temasTxt = () => st.temas.map((n) => { const s = statsTema(canal, n); return `${n}${s.validados.length ? ' — validou com: ' + s.validados.slice(0, 2).map((v) => `"${v.titulo}" (${fmtK(vw(v))})`).join('; ') : ''}`; }).join('\n');
   const base = () => [st.ideia.trim() ? 'Ideia: ' + st.ideia.trim() : '', st.conseq.trim() ? 'Consequência: ' + st.conseq.trim() : '', st.temas.length ? 'Temas escolhidos (já validados):\n' + temasTxt() : '', st.origem ? 'Inspiração do nicho: ' + st.origem : ''].filter(Boolean).join('\n');
   const MODOS = {
-    titulos: ['spark', '10 títulos', () => { if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia ou escolha um tema abaixo.'); rodar(`Gere 10 títulos a partir disto, mantendo a ideia e explorando a consequência (se a consequência estiver vazia, crie consequências fortes):\n${base()}`, 'títulos'); }],
+    titulos: ['spark', '10 títulos', () => { if (!st.ideia.trim() && !st.temas.length) return (S.verChips = true, render(), toast('Escreva a ideia ou escolha um tema embaixo da caixa.')); rodar(`Gere 10 títulos a partir disto, mantendo a ideia e explorando a consequência (se a consequência estiver vazia, crie consequências fortes):\n${base()}`, 'títulos'); }],
     consequencias: ['bolt', '10 consequências', () => { if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia ou escolha um tema para eu criar consequências.'); rodar(`Mantenha a ideia/tema e crie 10 CONSEQUÊNCIAS NOVAS, cada uma bem polêmica e diferente (ruptura, humilhação, perda, descoberta, ultimato…). Cada item traz a consequência e um título com ela:\n${base()}`, 'consequências'); }],
     angulo: ['angle', 'Novo ângulo', () => { if (!st.temas.length && !st.ideia.trim()) return toast('Escolha um tema que deu certo ou escreva a ideia.'); rodar(`Mantenha o tema e traga 10 ÂNGULOS NOVOS (outra prova, outra pessoa que descobre, outro momento, outro objeto concreto), cada um com consequência pesada:\n${base()}`, 'ângulos novos'); }],
-    misturar: ['shuffle', 'Misturar temas', () => { if (st.temas.length < 2) return toast('Escolha 2 ou 3 temas abaixo para misturar.'); rodar(`MISTURE estes temas validados numa história só (a fusão precisa criar uma pergunta nova que só existe juntando os dois). 10 opções:\n${base()}`, 'misturas de temas'); }],
+    misturar: ['shuffle', 'Misturar temas', () => { if (st.temas.length < 2) return (S.verChips = true, render(), toast('Escolha 2 ou 3 temas embaixo da caixa para misturar.')); rodar(`MISTURE estes temas validados numa história só (a fusão precisa criar uma pergunta nova que só existe juntando os dois). 10 opções:\n${base()}`, 'misturas de temas'); }],
     sugerir: ['bulb', 'A IA sugere', () => rodar(`A pessoa ainda não tem ideia. Sugira 10 pares de IDEIA + CONSEQUÊNCIA para hoje, apoiados nos temas que mais validaram no canal${proximoSug(canal) ? ' e na sugestão da agenda (' + proximoSug(canal) + ')' : ''}${ganchosQuentes().length ? ' e nos ganchos quentes do nicho agora: ' + ganchosQuentes().join('; ') : ''}. Cada item com um título pronto.\n${base()}`, 'sugestões da IA')]
   };
   const ir = () => MODOS[st.modo][2]();
@@ -2103,7 +2131,6 @@ function pgCriar() {
   const dataLonga = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const temasTodos = CATEGORIAS.flatMap((cat) => cat.temas.map(([n]) => ({ cat: cat.nome, n, s: statsTema(canal, n) }))).sort((a, b) => (b.s.bons - a.s.bons) || ((b.s.melhor ? vw(b.s.melhor) : 0) - (a.s.melhor ? vw(a.s.melhor) : 0)));
   const verTodos = !!S.verTemas; const temasVis = verTodos ? temasTodos : temasTodos.slice(0, 10);
-  const agendaHoje = proximosDias(canal, 5).filter((x) => !x.ocupado && x.sug).slice(0, 2);
   const minhas = S.itens.filter((i) => i.fase === 'producao' && (i.etapa || 0) < 6 && ['pendente', 'ajustes', 'aprovado'].includes(tituloSt(i))).filter((i) => { const a = andamento(i); return S.dono ? a.quem === dono() : meu(i) && (a.est === 'ajuste' || a.n === 2); }).sort((a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9'));
   return [
     h('section', { class: 'hero' },
@@ -2123,13 +2150,14 @@ function pgCriar() {
       h('div', { class: 'duo' }, h('label', null, h('b', null, 'Ideia'), ideia), h('label', null, h('b', null, 'Consequência'), conseq)),
       h('div', { class: 'acts' },
         Object.entries(MODOS).map(([k, [icn, nome]]) => h('button', { class: 'modo' + (st.modo === k ? ' on' : ''), onclick: () => { st.modo = k; if (k === 'sugerir') return ir(); render(); } }, ic(icn, 16), nome)),
+        h('button', { class: 'modo' + (S.verChips ? ' on' : ''), title: 'Escolher temas do canal para usar ou misturar', onclick: () => { S.verChips = !S.verChips; render(); } }, ic('plus', 16), st.temas.length ? `Temas (${st.temas.length})` : 'Temas'),
         st.ideia || st.conseq || st.temas.length ? h('button', { class: 'modo', onclick: () => { S.cria = { modo: st.modo, ideia: '', conseq: '', temas: [], res: null }; render(); } }, 'Limpar') : null,
         h('button', { class: 'send', disabled: !!st.carregando, title: 'Gerar ' + MODOS[st.modo][1], 'aria-label': 'Gerar ' + MODOS[st.modo][1], onclick: ir }, ic('up'))))),
-    h('div', { class: 'sugs' },
-      agendaHoje.map((x) => h('button', { class: 'sugc', onclick: () => usarAgenda(canal, x) }, h('small', null, 'Agenda ' + fmtDia(x.dia)), rotuloSug(x.sug))),
+    faixaHoje(canal),
+    S.verChips ? h('div', { class: 'sugs' },
       temasVis.map(({ cat, n, s }) => { const on = st.temas.includes(n);
-        return h('button', { class: 'sugc' + (on ? ' on' : ''), title: s.melhor ? `Melhor: ${s.melhor.titulo} (${fmtK(vw(s.melhor))})` : 'Ainda não testado neste canal', onclick: () => { st.temas = on ? st.temas.filter((x) => x !== n) : [...st.temas, n].slice(-3); if (!on && st.temas.length > 1 && st.modo === 'titulos') st.modo = 'misturar'; render(); } }, h('small', null, cat), s.bons ? h('span', { class: 'ok', title: 'Já validou neste canal' }) : null, n); }),
-      h('button', { class: 'sugc', onclick: () => { S.verTemas = !verTodos; render(); } }, verTodos ? 'Menos temas' : `Mais ${Math.max(temasTodos.length - 10, 0)} temas`)),
+        return h('button', { class: 'sugc' + (on ? ' on' : ''), title: s.melhor ? `Melhor: ${s.melhor.titulo} (${fmtK(vw(s.melhor))})` : 'Ainda não testado neste canal', onclick: () => { st.temas = on ? st.temas.filter((x) => x !== n) : [...st.temas, n].slice(-3); if (!on && st.temas.length > 1 && st.modo === 'titulos') st.modo = 'misturar'; render(); } }, h('small', null, cat), s.bons ? h('span', { class: 'ok' }) : null, n); }),
+      h('button', { class: 'sugc', onclick: () => { S.verTemas = !verTodos; render(); } }, verTodos ? 'Menos temas' : `Mais ${Math.max(temasTodos.length - 10, 0)} temas`)) : null,
     st.carregando ? h('section', { class: 'panel stack', id: 'resultados', style: 'gap:14px' }, h('div', { class: 'gerando' }, h('span', { class: 'orb' }), `Gerando ${st.carregando} com a sua skill…`), h('div', { class: 'skel' }, h('i'), h('i'), h('i'), h('i'))) : null,
     st.res ? painelResultados(canal, st) : null,
     explodindo().length ? h('section', { class: 'boom' }, h('span', { class: 'passo row', style: 'gap:6px;color:#FFCF85' }, ic('bolt', 14), 'EXPLODINDO AGORA NO NICHO'), h('div', { class: 'vgrid' }, explodindo().slice(0, 3).map((v) => cardVideo(v, canal, true)))) : null,
@@ -2137,6 +2165,106 @@ function pgCriar() {
     minhas.length ? h('section', { class: 'stack', style: 'gap:10px' }, h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'passo' }, S.dono ? 'ESPERANDO VOCÊ' : 'SUA VEZ'), h('button', { class: 'btn sm', onclick: () => { S.sel = null; irPara('roteiro'); } }, 'Ver todos os roteiros', ic('right', 15))), h('div', { class: 'flow' }, minhas.slice(0, 4).map(cardFluxo))) : null,
     painelGarimpoRapido(canal)
   ];
+}
+
+/* ---------- decisão do dia: uma faixa limpa no Início e a lógica completa numa gaveta ---------- */
+const COR_TIPO = { Funciona: '#3DD68C', Voltar: '#5C88FF', Teste: '#B58CFF', Estouro: '#FF8A50', Reteste: '#FFC85C' };
+const rotTipo = (s) => s.estouro ? 'Estouro' : s.reteste ? 'Reteste' : s.tipo === 'Voltar' ? 'Voltar' : s.tipo;
+const pilTipo = (s) => { const t = rotTipo(s); return h('span', { class: 'ptipo', style: `--c:${COR_TIPO[t] || '#999'}` }, { Funciona: 'Funciona', Voltar: 'Voltar', Teste: 'Teste', Estouro: 'Replicar estouro', Reteste: 'Retestar' }[t] || t); };
+function faixaHoje(canal) {
+  const prox = proximosDias(canal, 6).filter((x) => !x.ocupado && x.sug).slice(0, 2);
+  const c = CH[canal]; const x = prox[0];
+  return h('section', { class: 'faixa' },
+    x ? h('div', { class: 'fx1' },
+      h('span', { class: 'fxq' }, (x.dia === hoje() ? 'Hoje' : fmtDia(x.dia)) + ' no ' + canal),
+      pilTipo(x.sug), h('b', { class: 'fxt' }, rotuloSug(x.sug) || 'teste'),
+      h('span', { class: 'fxp' }, x.sug.porque || ''),
+      h('div', { class: 'fxa' }, h('button', { class: 'btn sm', onclick: () => abrirDecisao(canal) }, 'Ver o porquê'), h('button', { class: 'btn sm dark', onclick: () => usarAgenda(canal, x) }, 'Usar'))) :
+      h('div', { class: 'fx1' }, h('span', { class: 'fxq' }, 'Agenda do ' + canal), h('span', { class: 'fxp' }, 'Os próximos dias já têm roteiro.'), h('div', { class: 'fxa' }, h('button', { class: 'btn sm', onclick: () => abrirDecisao(canal) }, 'Ver a lógica do canal'))),
+    prox[1] ? h('span', { class: 'fx2' }, 'Depois: ' + fmtDia(prox[1].dia) + ' · ' + rotTipo(prox[1].sug) + ' · ' + rotuloSug(prox[1].sug)) : null);
+}
+function abrirDecisao(canal) {
+  document.getElementById('gaveta')?.remove();
+  const fechar = () => { fundo.remove(); };
+  const corpo = h('div', { class: 'gvc' });
+  const fundo = h('div', { class: 'gvfundo', id: 'gaveta', onclick: (e) => { if (e.target === fundo) fechar(); } },
+    h('aside', { class: 'gv', role: 'dialog', 'aria-label': 'Decisão do dia' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'stack', style: 'gap:2px' }, h('span', { class: 'passo' }, 'DECISÃO DO DIA'), h('h2', null, CH[canal].nome)), h('button', { class: 'btn sm', onclick: fechar, 'aria-label': 'Fechar' }, ic('x', 15))),
+      corpo));
+  const montar = () => corpo.replaceChildren(...conteudoDecisao(canal, fechar, montar));
+  montar(); document.body.append(fundo);
+  document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { fechar(); document.removeEventListener('keydown', esc); } });
+}
+function conteudoDecisao(canal, fechar, remontar) {
+  const r = radar(canal); const med = medCanal(canal);
+  const usar = (x) => { fechar(); usarAgenda(canal, x); };
+  const sec = (titulo, ...kids) => h('section', { class: 'gvs' }, h('span', { class: 'passo' }, titulo), ...kids);
+  const prox = proximosDias(canal, 7).filter((x) => !x.ocupado && x.sug).slice(0, 3);
+  const semana = S.itens.filter((i) => i.canal === canal && i.ytId && i.dataPost && idadeDe(i.dataPost) <= 7 && idadeDe(i.dataPost) >= 0).sort((a, b) => b.dataPost.localeCompare(a.dataPost));
+  const ruins = S.itens.filter((i) => i.canal === canal && i.ytId && vw(i) >= 500 && !((i.metricas || {}).duracao < 300) && idadeDe(i.dataPost) <= 21 && classeVideo(i) === 'ruim').sort((a, b) => b.dataPost.localeCompare(a.dataPost)).slice(0, 4);
+  const linhaV = (i) => { const cl = classeVideo(i); const x = med ? (projecaoVideo(i) || vw(i)) / med : null;
+    return h('div', { class: 'gvv' }, h('span', { class: 'gvd ' + (cl || '') }), h('span', { class: 'gvt' }, i.titulo), h('span', { class: 'gvn' }, fmtK(vw(i)) + (x ? ' · ' + fmtX(x) : ''))); };
+  const grupos = [
+    ['Em alta agora', r.filter((t) => ['Funciona', 'Cansando o clique', 'Problema de roteiro'].includes(t.st))],
+    ['Pouco testados (retestar com outra consequência)', r.filter((t) => t.poucoTestado)],
+    ['Descansando ou saturados', r.filter((t) => ['Descansando', 'Saturado'].includes(t.st))],
+    ['Descartados (não validaram 2 vezes)', r.filter((t) => t.descartado)],
+  ];
+  const estouros = r.filter((t) => t.estouro);
+  const mon = autoridadesTeorias().slice(0, 4);
+  return [
+    sec('O QUE A AGENDA PEDE', ...(prox.length ? prox.map((x) => h('div', { class: 'gvag' },
+      h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, h('b', null, x.dia === hoje() ? 'Hoje' : fmtDia(x.dia)), pilTipo(x.sug), h('span', { style: 'font-weight:600' }, rotuloSug(x.sug))),
+      h('span', { class: 'sub', style: 'font-weight:400' }, x.sug.porque || ''),
+      h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: () => usar(x) }, 'Usar este'), h('button', { class: 'btn sm', onclick: () => { fechar(); abrirSlot(canal, x.dia, x.sug); } }, 'Outros caminhos para este dia')))) : [h('span', { class: 'sub' }, 'Os próximos 7 dias já têm roteiro.')])),
+    estouros.length ? sec('ESTOUROS PARA REPLICAR JÁ', ...estouros.map((t) => h('div', { class: 'gvag' }, linhaV(t.estouro.video), h('span', { class: 'sub', style: 'font-weight:400' }, `Tema ${t.nome}: o público está quente. A agenda repete em 1 a 3 dias, com o próximo capítulo.`)))) : null,
+    sec('A SEMANA DO CANAL', h('span', { class: 'sub', style: 'font-weight:400' }, `Média do canal: ${fmtK(med)} views. O número ao lado é quanto cada vídeo rende comparado à média.`), ...(semana.length ? semana.map(linhaV) : [h('span', { class: 'sub' }, 'Nenhum vídeo postado nos últimos 7 dias.')])),
+    ruins.length ? sec('NÃO COLOU: POR QUÊ E COMO TENTAR DE NOVO', ...ruins.map((i) => blocoDiagnostico(i, canal, fechar, remontar))) : null,
+    mon.length ? sec('AUTORIDADES FALANDO DE TEORIAS', ...mon.map((v) => h('div', { class: 'gvv', style: 'cursor:pointer', onclick: () => window.open(v.url || ('https://www.youtube.com/watch?v=' + v.video_id), '_blank', 'noopener') }, h('span', { class: 'gvd bom' }), h('span', { class: 'gvt' }, h('b', null, v.canal + ': '), v.titulo), h('span', { class: 'gvn' }, quando(Date.parse(v.publicado)))))) : null,
+    h('details', { class: 'gvdet' }, h('summary', null, 'Todos os temas do canal e por que estão em cada lugar'),
+      ...grupos.filter(([, l]) => l.length).map(([nome, l]) => h('div', { class: 'stack', style: 'gap:6px;margin-top:12px' }, h('b', { style: 'font-size:13px' }, `${nome} (${l.length})`),
+        ...l.map((t) => h('div', { class: 'gvtema' }, h('div', { class: 'row', style: 'justify-content:space-between;gap:8px' }, h('span', { style: 'font-weight:600' }, t.nome), h('button', { class: 'btn sm', onclick: () => usar({ dia: hoje(), sug: { tipo: t.poucoTestado ? 'Teste' : 'Funciona', tema: t, reteste: t.poucoTestado } }) }, 'Usar')), h('span', { class: 'sub', style: 'font-weight:400;font-size:12.5px' }, t.porque)))))),
+    h('details', { class: 'gvdet' }, h('summary', null, 'Como a Central decide'),
+      h('ul', { class: 'gvregras' },
+        h('li', null, h('b', null, 'Estouro: '), 'vídeo de até 5 dias indo para 1,8× a média é repetido em 1 a 3 dias, com o próximo capítulo.'),
+        h('li', null, h('b', null, 'Funciona: '), 'tema com vídeo bom recente volta com ângulo novo, com intervalo para não cansar.'),
+        h('li', null, h('b', null, 'Não colou: '), 'a Central explica o porquê e o tema tem 1 última chance com outra consequência. Se falhar de novo, descansa ou é descartado.'),
+        h('li', null, h('b', null, 'Pouco testado: '), 'tema com 1 vídeo só ganha 1 reteste com outra consequência.'),
+        h('li', null, h('b', null, 'Voltar: '), 'vídeo validado que descansou 3 semanas volta com gancho novo.'),
+        h('li', null, h('b', null, 'Teste: '), 'ideias guardadas (comentários, nicho, autoridades) entram espaçadas para o canal não depender só do que já funciona.'))),
+  ].filter(Boolean);
+}
+function blocoDiagnostico(i, canal, fechar, remontar) {
+  const d = i.diagnostico;
+  const box = h('div', { class: 'gvag' });
+  const usarNova = (n) => { fechar(); const st = cria(); S.canalAtivo = canal; st.ideia = n.ideia || ''; st.conseq = n.consequencia || ''; st.origem = 'Reteste de "' + i.titulo.slice(0, 50) + '"'; st.temas = []; st.modo = 'titulos'; irPara('criar'); };
+  box.append(h('div', { class: 'gvv' }, h('span', { class: 'gvd ruim' }), h('span', { class: 'gvt' }, i.titulo), h('span', { class: 'gvn' }, fmtK(vw(i)))));
+  if (!d) box.append(h('button', { class: 'btn sm', onclick: async (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = 'Analisando…'; try { await diagnosticar(i); } catch (er) { toast(er.message); } remontar(); } }, ic('spark', 14), 'Por que não colou?'));
+  else box.append(h('span', { style: 'font-size:13.5px' }, h('b', null, 'Por quê: '), d.motivo),
+    ...(d.novas || []).map((n) => h('div', { class: 'row', style: 'justify-content:space-between;gap:8px' }, h('span', { style: 'font-size:13px' }, h('b', null, n.ideia), n.consequencia ? ' — ' + n.consequencia : ''), h('button', { class: 'btn sm', onclick: () => usarNova(n) }, 'Testar assim'))));
+  return box;
+}
+async function diagnosticar(i) {
+  const med = medCanal(i.canal); const m = i.metricas || {};
+  const bons = S.itens.filter((x) => x.canal === i.canal && validado(x)).sort((a, b) => vw(b) - vw(a)).slice(0, 8).map((x) => `- ${x.titulo} (${fmtK(vw(x))})`).join('\n');
+  const p = `SKILL royal-youtube-strategist DA LIVIA:\n${skillTitulos()}\n\n---\nVocê é analista do canal ${CH[i.canal].nome}. Este vídeo NÃO colou:\n"${i.titulo}"\nViews: ${fmtK(vw(i))} (média do canal ${fmtK(med)}) · CTR ${pctTxt(m.ctr)} · ${pctTxt(m.ret)} assistido · tema: ${i.subnicho || 'sem tema'}\nCTR baixo = o título/thumb não convenceu; retenção baixa = o roteiro não entregou; os dois ok e views baixas = o tema cansou ou a hora/dia não ajudou.\nTítulos que validaram no canal (compare a estrutura):\n${bons}\n\nExplique em 2 frases, em português, por que não colou (seja concreto: estrutura, consequência fraca, tema repetido, falta de objeto concreto, CTR ou retenção). Depois traga 3 formas NOVAS de abordar o MESMO tema, cada uma com outra consequência.\nResponda SÓ com JSON: {"motivo":"...","novas":[{"ideia":"...","consequencia":"..."}]}`;
+  const r = lerJSON(await gemini(p, { json: true, max: 2000 }));
+  const diag = { motivo: String(r.motivo || '').slice(0, 500), novas: (r.novas || []).slice(0, 3).map((n) => ({ ideia: String(n.ideia || '').slice(0, 200), consequencia: String(n.consequencia || '').slice(0, 160) })), em: Date.now() };
+  i.diagnostico = diag; await salvar(i.id, { diagnostico: diag });
+}
+/* ---------- autoridades monitoradas: Lady C, Dan Wootton, Mark Dolan e Paula M ---------- */
+const MONITORADOS = /lady colin|wootton|mark dolan|paula m (channel|noticias|español|espanol)/i;
+const TEORIA_RE = /secret|hid|hiding|hidden|truth|expos|leak|cover.?up|real reason|bombshell|reveal|plot|plan|scheme|fake|lie|lying|staged|behind|insider|dna|surrogate|divorce|split|exile|title|stripped|betray|scandal|claims?|theory|mystery|verdad|secreto|oculta|escándalo|divorcio/i;
+function autoridadesTeorias() {
+  return (S.nicho || []).filter((v) => v && v.titulo && MONITORADOS.test(v.canal || '') && v.publicado && Date.now() - Date.parse(v.publicado) < 72 * 3600e3 && TEORIA_RE.test(v.titulo))
+    .sort((a, b) => Date.parse(b.publicado) - Date.parse(a.publicado));
+}
+function avisarAutoridades() {
+  const ja = new Set(String(lsGet('central-aut-vistos') || '').split(',').filter(Boolean));
+  const novos = autoridadesTeorias().filter((v) => !ja.has(v.video_id) && Date.now() - Date.parse(v.publicado) < 24 * 3600e3);
+  if (!novos.length) return;
+  if (S.dono) novos.slice(0, 2).forEach((v) => avisarComputador(`${v.canal}: ${v.titulo}`));
+  lsSet('central-aut-vistos', [...ja, ...novos.map((v) => v.video_id)].slice(-300).join(','));
 }
 function rotuloSug(s) { if (!s) return ''; const t = s.tema ? s.tema.nome + (s.temaB ? ' + ' + s.temaB : '') : s.ref ? 'voltar: ' + s.ref.titulo.slice(0, 40) : s.nicho ? 'teste do nicho' : 'teste'; return ({ Funciona: '', Voltar: '', Teste: '' })[s.tipo] + t; }
 function proximoSug(canal) { const x = proximosDias(canal, 4).find((d) => !d.ocupado && d.sug); return x ? rotuloSug(x.sug) : ''; }
@@ -2413,7 +2541,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22h';
+const VERSAO = '2026-12-22i';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -2591,7 +2719,8 @@ function aprovarTituloRapido(i) {
 function notificacoes() {
   const vistos = +(lsGet('central-vistas') || 0);
   const acoes = [...avisos().map((a) => ({ i: a.i, tipo: a.tipo === 'ajuste' || a.tipo === 'prazo' ? 'aj' : 'es', txt: a.txt, em: (a.i.hist || []).slice(-1).map((x) => x.em)[0] || a.i.atualizado || 0, aprovar: S.dono && a.tipo === 'titulo' })),
-    ...explodindo().slice(0, 3).map((v) => ({ v, tipo: 'ok', txt: `Explodindo: ${fmtN(Math.round(v.vph))} views por hora`, em: Date.parse(v.publicado) }))];
+    ...explodindo().slice(0, 3).map((v) => ({ v, tipo: 'ok', txt: `Explodindo: ${fmtN(Math.round(v.vph))} views por hora`, em: Date.parse(v.publicado) })),
+    ...(S.dono ? autoridadesTeorias().slice(0, 4).map((v) => ({ v, tipo: 'ok', aut: true, txt: `${v.canal} postou teoria`, em: Date.parse(v.publicado) })) : [])];
   const meusIt = S.itens.filter((i) => i.fase !== 'substituida' && (S.dono || meu(i)));
   const evs = meusIt.flatMap((i) => (i.hist || []).filter((x) => x.por !== eu() && Date.now() - x.em < 14 * 864e5).map((x) => ({ i, tipo: /aprovado|etapa/.test(x.e) ? 'ok' : /ajuste|recusado/.test(x.e) ? 'aj' : 'es', txt: `${x.por} ${EV_TXT[x.e] || x.e}`, em: x.em, novo: x.em > vistos })))
     .sort((a, b) => b.em - a.em).slice(0, 25);
@@ -2607,7 +2736,7 @@ function marcarSino() {
 function abrirNotificacoes() {
   const velho = document.getElementById('pop'); if (velho) { velho.remove(); return; }
   const { acoes, evs } = notificacoes();
-  const item = (x) => x.v ? h('div', { class: 'nt es', onclick: () => { pop.remove(); irPara('garimpo'); } }, h('span', { class: 'ic' }, ic('bolt', 16)),
+  const item = (x) => x.v ? h('div', { class: 'nt es', onclick: () => { pop.remove(); if (x.aut) window.open('https://www.youtube.com/watch?v=' + x.v.video_id, '_blank', 'noopener'); else irPara('garimpo'); } }, h('span', { class: 'ic' }, ic(x.aut ? 'users' : 'bolt', 16)),
       h('span', { class: 'tx' }, h('b', null, x.txt), h('span', null, x.v.titulo.slice(0, 90)), h('small', null, x.v.canal + ' · ' + quando(x.em))))
     : h('div', { class: 'nt ' + x.tipo + (x.novo ? ' novo' : ''), onclick: () => { pop.remove(); S.sel = x.i.id; irPara('roteiro'); } },
     h('span', { class: 'ic' }, ic(x.tipo === 'ok' ? 'check' : x.tipo === 'aj' ? 'edit' : 'clock', 16)),
@@ -2972,12 +3101,13 @@ ${ids.map((k) => linha(base[k], k)).join('\n')}`;
   } catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
   S.topCarregando = false; S.topProgresso = ''; if (btn) { btn.disabled = false; btn.textContent = 'Analisar de novo'; } refresh();
 }
-async function salvarTopico(t, canal) {
+async function salvarTopico(t, canal, soGuardar) {
   if (!topicoSalvo(t, canal)) {
     await criar({ fase: 'ideia', canal, tipo: 'Teste', subnicho: t.tipo === 'Teoria' ? 'Teoria da comunidade' : 'Comentários do público', titulo: t.ideia || t.topico, pessoa: CH[canal].rot, angulo: t.topico, consequencia: t.consequencia || '', justificativa: 'Comentários do público: ' + (t.por_que || t.topico), origemTopico: t.topico,
       fontes: (t.ex || []).slice(0, 3).map((c) => ({ canal: c.canal + ' (comentário, ' + (c.r || 0) + ' respostas)', titulo: String(c.t).slice(0, 200) })) });
-    toast(t.tipo === 'Teoria' ? 'Teoria salva. Agora é só gerar os títulos.' : 'Tópico salvo. Agora é só gerar os títulos.');
-  }
+    toast(soGuardar ? `Guardado como teste no ${canal}. A agenda encaixa num dia de teste.` : t.tipo === 'Teoria' ? 'Teoria salva. Agora é só gerar os títulos.' : 'Tópico salvo. Agora é só gerar os títulos.');
+  } else if (soGuardar) toast('Já estava guardado no ' + canal + '.');
+  if (soGuardar) { refresh(); return; }
   usarTopico(t, canal);
 }
 const topicoSalvo = (t, canal) => S.itens.some((i) => i.origemTopico === t.topico && (!canal || i.canal === canal));
@@ -3007,7 +3137,8 @@ function painelGarimpo() {
       h('div', { class: 'stack', style: 'gap:8px;margin-top:10px' }, t.ex.map((c) => h('div', { class: 'cm' },
         h('span', { class: 'sub', style: 'font-size:12px' }, `${fmtN(c.r)} respostas · ${fmtN(c.l)} curtidas · ${c.origem === 'nosso' ? 'nosso vídeo' : c.canal} · ${c.titulo}`),
         h('span', null, c.t), (c.rp || []).length ? h('div', { class: 'stack', style: 'gap:4px;padding-left:10px;border-left:2px solid var(--line2)' }, c.rp.map((x) => h('span', { class: 'sub', style: 'font-weight:500' }, '↳ ' + String(x).slice(0, 200)))) : null, btnTrad([c.t, ...(c.rp || [])].join('\n↳ ')))))),
-    h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, h('span', { class: 'sub', style: 'margin-right:4px' }, topicoSalvo(t) ? 'Salvo · gerar títulos no' : 'Salvar e gerar títulos no'), CANAIS.map((c) => h('button', { class: 'btn sm' + (c.id === canal ? ' dark' : ''), title: topicoSalvo(t, c.id) ? 'Já salvo neste canal' : 'Salva no banco de ideias e abre o Início com a ideia preenchida', onclick: (e) => { e.currentTarget.disabled = true; salvarTopico(t, c.id); } }, (topicoSalvo(t, c.id) ? ic('check', 13) : null), c.id))));
+    h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, h('span', { class: 'sub', style: 'margin-right:4px;min-width:150px' }, 'Guardar para testar no'), CANAIS.map((c) => h('button', { class: 'btn sm', title: topicoSalvo(t, c.id) ? 'Já está no banco de testes deste canal' : 'Vai para o banco de testes; a agenda encaixa num dia de teste', onclick: () => salvarTopico(t, c.id, true) }, topicoSalvo(t, c.id) ? ic('check', 13) : null, c.id))),
+    h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, h('span', { class: 'sub', style: 'margin-right:4px;min-width:150px' }, 'Gerar títulos agora no'), CANAIS.map((c) => h('button', { class: 'btn sm' + (c.id === canal ? ' dark' : ''), title: topicoSalvo(t, c.id) ? 'Já salvo neste canal' : 'Salva no banco de ideias e abre o Início com a ideia preenchida', onclick: (e) => { e.currentTarget.disabled = true; salvarTopico(t, c.id); } }, (topicoSalvo(t, c.id) ? ic('check', 13) : null), c.id))));
   return h('div', { class: 'stack', style: 'gap:18px' },
     h('section', { class: 'panel stack', style: 'gap:14px' },
       h('div', { class: 'row', style: 'justify-content:space-between;gap:10px' },
