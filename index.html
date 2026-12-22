@@ -305,6 +305,9 @@ input[type=checkbox]{accent-color:#5C88FF}
 .topico{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.06),rgba(255,255,255,.015));border:1px solid var(--line2)}
 .ideiabox{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;background:rgba(77,124,255,.08);border:1px solid rgba(77,124,255,.25)}
 .ideiabox b{font-size:14.5px;line-height:1.4}
+.risco{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid var(--line)}
+.rponto{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.rlinha{display:flex;flex-direction:column;gap:10px;padding:14px 0;border-top:1px solid var(--line)}
 .login form{width:min(420px,100%);display:flex;flex-direction:column;gap:14px;padding:30px}
 </style>
 <div id="app">
@@ -1674,6 +1677,100 @@ function vigiarMudancas() {
 
 /* ---------- tela Títulos ---------- */
 
+/* ---------- checagem de risco: título, roteiro e vídeo pronto (pela legenda) ---------- */
+const REGRAS_RISCO = `Você é um consultor realista de políticas do YouTube para canais de comentário sobre a família real britânica (Harry e Meghan), no estilo dos canais de autoridade como Lady C, Tom Bower, Dan Wootton, Paula M e Neil Sean, que trabalham assim há anos sem cair.
+
+CALIBRAGEM (siga à risca, não condene tudo):
+- Sensacionalismo, CAPS, emoção forte (PANICS, IN TEARS, HUMILIATED), consequências pesadas (divórcio, perder títulos, banida), "bombshell", "exposes", "leaks", opinião dura e especulação NÃO são risco por si só. São o padrão do nicho e passam todo dia.
+- Afirmação forte atribuída a alguém ("Lady C says", "Tom Bower claims", "according to insiders") é muito mais segura do que a mesma afirmação como fato do canal.
+- Só aponte o que tem chance REAL de gerar aviso, strike, remoção ou desmonetização. Na dúvida entre "médio" e "baixo", explique o motivo e prefira o mais honesto, sem exagerar.
+
+O QUE É RISCO DE VERDADE:
+1. Título ou thumb que promete algo que o vídeo não entrega (política de metadados enganosos e clickbait grave, mais cobrada em "notícia"). Se o título diz que algo aconteceu, o vídeo precisa tratar daquilo, nem que seja como alegação de alguém.
+2. Fato oficial inventado apresentado como real: decisão de tribunal, juiz, polícia, FBI, laudo de DNA ou laboratório, documento oficial, "BREAKING NEWS", "OFFICIAL ANNOUNCEMENT". Como alegação/teoria atribuída é bem mais leve.
+3. Acusar pessoa real de crime específico como fato (fraude, abuso, crime), sem atribuição.
+4. Menores de idade: Archie e Lilibet são crianças. Ridicularizar, insultar, especular sobre o corpo, a saúde ou expor as crianças pesa mais (política de assédio protege menores). Falar de custódia, nascimento e "half-siblings" como tema dos pais é comum no nicho; o risco cresce quando o foco é atacar ou expor a criança.
+5. Conteúdo sexual explícito sobre pessoas reais, discurso de ódio (raça, origem), incentivo a ataque ou assédio contra alguém.
+6. Desinformação médica ou sobre morte/doença grave de pessoa real como fato.
+7. Cena realista gerada por IA (voz ou imagem de pessoa real dizendo/fazendo algo que não fez) sem a marcação de conteúdo alterado ou sintético.
+8. Repetição em massa (o mesmo roteiro e o mesmo modelo em vários canais, só trocando o título) pesa na monetização do canal, não de um vídeo só.`;
+const NIVEL = { baixo: ['Risco baixo', 'rgba(61,214,140,.14)', '#8DECBD', 'Pode seguir.'], medio: ['Atenção', 'rgba(255,181,71,.14)', '#FFCF85', 'Vale um ajuste pontual.'], alto: ['Risco alto', 'rgba(255,107,107,.15)', '#FFA8A8', 'Ajuste antes de publicar.'] };
+/* legenda .srt / .vtt / .sbv / .txt → "[mm:ss] texto", juntando trechos de ~30 s */
+function lerLegenda(txt) {
+  const linhas = String(txt || '').replace(/\r/g, '').split('\n'); const out = []; let t0 = null, buf = [];
+  const tempo = (s) => { const m = s.match(/(\d+):(\d{2}):(\d{2})[.,]\d+|(\d+):(\d{2})[.,]\d+/); if (!m) return null; return m[1] != null ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : (+m[4]) * 60 + (+m[5]); };
+  const fecha = () => { if (buf.length) { const s = t0 || 0; out.push(`[${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}] ${buf.join(' ')}`); buf = []; } };
+  let tAtual = null;
+  for (const l of linhas) {
+    const x = l.trim(); if (!x || /^WEBVTT|^NOTE|^Kind:|^Language:/i.test(x) || /^\d+$/.test(x)) continue;
+    if (/-->|^\d+:\d{2}:\d{2}[.,]\d+,\d+:\d{2}:\d{2}/.test(x)) { tAtual = tempo(x); if (t0 == null) t0 = tAtual; if (tAtual != null && tAtual - t0 >= 30) { fecha(); t0 = tAtual; } continue; }
+    const limpo = x.replace(/<[^>]+>/g, '').trim(); if (limpo && buf[buf.length - 1] !== limpo) buf.push(limpo);
+  }
+  fecha();
+  return out.length ? out.join('\n') : String(txt || '').trim();
+}
+async function checarRisco(it, onde, legenda) {
+  const c = CH[it.canal] || { nome: it.canal };
+  const alvo = onde === 'titulo' ? `TÍTULO: ${it.titulo}${it.thumb ? '\nTEXTO DA THUMB: ' + it.thumb : ''}`
+    : onde === 'roteiro' ? `TÍTULO: ${it.titulo}\n\nROTEIRO COMPLETO:\n${String(it.roteiro || '').slice(0, 60000)}`
+    : `TÍTULO PUBLICADO: ${it.tituloYT || it.titulo}${it.thumb ? '\nTEXTO DA THUMB: ' + it.thumb : ''}\n\nTRANSCRIÇÃO COMPLETA DO VÍDEO PRONTO (com minutos):\n${String(legenda || '').slice(0, 90000)}`;
+  const tarefa = onde === 'titulo' ? 'Avalie só o título (e o texto da thumb, se houver). Diga se ele, sozinho, tem risco real e como deixá-lo seguro mantendo o impacto.'
+    : onde === 'roteiro' ? 'Avalie o roteiro inteiro e o título juntos. Aponte só os trechos que têm risco real e diga se o roteiro entrega o que o título promete.'
+    : 'Leia a transcrição INTEIRA antes de concluir. Diga se o vídeo pronto entrega o que o título promete (e em que minuto), e aponte só os trechos com risco real, com o minuto.';
+  const prompt = `${REGRAS_RISCO}
+
+Canal: ${c.nome}
+TAREFA: ${tarefa}
+
+${alvo}
+
+Responda SÓ com JSON, em português:
+{"nivel":"baixo | medio | alto","resumo":"2 frases diretas, sem alarmismo","entrega":{"cumpre":true,"explicacao":"o vídeo/roteiro trata do que o título promete? onde? (vazio se for só o título)"},"ok":["o que está tranquilo (até 3 itens curtos)"],"pontos":[{"onde":"titulo | thumb | roteiro | video","trecho":"o trecho exato (curto)","minuto":"mm:ss ou vazio","regra":"qual regra (curta)","motivo":"por que tem risco real","ajuste":"como reescrever mantendo a força"}]}
+Se não houver risco real, "pontos" fica vazio e o nível é "baixo".`;
+  const r = lerJSON(await gemini(prompt, { json: true, max: 6000 }));
+  return { nivel: NIVEL[r.nivel] ? r.nivel : 'baixo', resumo: String(r.resumo || ''), entrega: r.entrega || null, ok: (r.ok || []).slice(0, 4).map(String), pontos: (r.pontos || []).slice(0, 12).map((p) => ({ onde: String(p.onde || onde), trecho: String(p.trecho || '').slice(0, 400), minuto: String(p.minuto || ''), regra: String(p.regra || ''), motivo: String(p.motivo || ''), ajuste: String(p.ajuste || '') })), em: Date.now(), sobre: onde === 'titulo' ? it.titulo : onde === 'roteiro' ? String(it.roteiro || '').length : (legenda || '').length };
+}
+function blocoRisco(r) {
+  const n = NIVEL[r.nivel];
+  return h('div', { class: 'risco' },
+    h('div', { class: 'row', style: 'gap:8px' }, h('span', { class: 'chip', style: `background:${n[1]};color:${n[2]};height:26px;font-size:12px` }, n[0]), h('span', { class: 'sub' }, n[3] + ' · ' + quando(r.em))),
+    h('span', { style: 'font-size:14px' }, r.resumo),
+    r.entrega && r.entrega.explicacao ? h('span', { class: 'sub', style: 'font-weight:500' }, (r.entrega.cumpre ? 'Entrega o que o título promete: ' : 'Não entrega o que o título promete: ') + r.entrega.explicacao) : null,
+    r.ok.length ? h('span', { class: 'sub', style: 'font-weight:500;color:#8DECBD' }, 'Tranquilo: ' + r.ok.join(' · ')) : null,
+    r.pontos.map((p) => h('div', { class: 'rponto' },
+      h('div', { class: 'row', style: 'gap:6px' }, h('span', { class: 'chip', style: 'background:rgba(255,255,255,.08);color:var(--ink2)' }, ({ titulo: 'Título', thumb: 'Thumb', roteiro: 'Roteiro', video: 'Vídeo' })[p.onde] || p.onde), p.minuto ? h('span', { class: 'chip', style: 'background:rgba(77,124,255,.15);color:#B4C6FF' }, p.minuto) : null, h('b', { style: 'font-size:13px' }, p.regra)),
+      p.trecho ? h('span', { class: 'trecho', style: 'cursor:default' }, '“' + p.trecho + '”') : null,
+      h('span', { style: 'font-size:13.5px' }, p.motivo),
+      p.ajuste ? h('span', { class: 'sub', style: 'font-weight:500' }, 'Ajuste: ' + p.ajuste) : null)));
+}
+function painelRisco(it) {
+  S.riscoRodando = S.riscoRodando || {}; const rr = it.risco || {}; const rod = S.riscoRodando[it.id];
+  const rodar = async (onde, legenda) => {
+    if (onde === 'roteiro' && String(it.roteiro || '').trim().length < 300) return toast('O roteiro ainda está curto para checar.');
+    S.riscoRodando[it.id] = onde; render();
+    try { const r = await checarRisco(it, onde, legenda); await salvar(it.id, { risco: { ...(it.risco || {}), [onde]: r }, ...(legenda ? { legenda: legenda.slice(0, 120000) } : {}) }); }
+    catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
+    S.riscoRodando[it.id] = null; render();
+  };
+  const arq = h('input', { type: 'file', accept: '.srt,.vtt,.sbv,.txt', style: 'display:none', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; const t = lerLegenda(await f.text()); if (t.length < 500) return toast('A legenda veio muito curta. Exporte a legenda completa do vídeo (.srt ou .vtt).'); rodar('video', t); } });
+  const linha = (onde, nome, desc, acao) => { const r = rr[onde]; const n = r && NIVEL[r.nivel];
+    return h('div', { class: 'rlinha' },
+      h('div', { class: 'row', style: 'justify-content:space-between;gap:10px' },
+        h('div', { class: 'stack', style: 'gap:2px' }, h('b', null, nome), h('span', { class: 'sub', style: 'font-weight:400' }, desc)),
+        h('div', { class: 'row', style: 'gap:8px' }, n ? h('span', { class: 'chip', style: `background:${n[1]};color:${n[2]}` }, n[0]) : null,
+          rod === onde ? h('span', { class: 'gerando', style: 'font-size:13px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), 'Checando…') : acao)),
+      r && (S.riscoAberto || {})[it.id + onde] !== false ? blocoRisco(r) : null,
+      r ? h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: () => { S.riscoAberto = { ...(S.riscoAberto || {}), [it.id + onde]: (S.riscoAberto || {})[it.id + onde] === false }; render(); } }, (S.riscoAberto || {})[it.id + onde] === false ? 'Mostrar a análise' : 'Esconder a análise') : null); };
+  return h('section', { class: 'panel stack', style: 'gap:14px' },
+    h('div', { class: 'stack', style: 'gap:4px' }, h('h2', null, 'Checagem de risco do canal'),
+      h('span', { class: 'sub', style: 'font-weight:400' }, 'A IA olha as regras do YouTube com o olhar do nicho: sensacionalismo e opinião forte são normais (Lady C, Dan Wootton e Paula M fazem há anos). Ela só aponta o que pode gerar aviso, strike ou desmonetização de verdade.')),
+    linha('titulo', 'Título', 'O título e o texto da thumb, sozinhos.', h('button', { class: 'btn sm', disabled: !!rod, onclick: () => rodar('titulo') }, rr.titulo ? 'Checar de novo' : 'Checar título')),
+    linha('roteiro', 'Roteiro', 'O roteiro inteiro junto com o título.', h('button', { class: 'btn sm', disabled: !!rod, onclick: () => rodar('roteiro') }, rr.roteiro ? 'Checar de novo' : 'Checar roteiro')),
+    linha('video', 'Vídeo pronto', 'Exporte a legenda do vídeo (.srt ou .vtt) e envie aqui: a IA lê a transcrição inteira antes de dizer se pode cair.', h('span', { class: 'row', style: 'gap:6px' }, arq,
+      h('button', { class: 'btn sm dark', disabled: !!rod, onclick: () => arq.click() }, ic('file', 14), rr.video ? 'Enviar outra legenda' : 'Enviar a legenda'),
+      it.legenda && rr.video ? h('button', { class: 'btn sm', disabled: !!rod, onclick: () => rodar('video', it.legenda) }, 'Checar de novo') : null)));
+}
+
 /* ---------- v5: ganhos, equipe e nicho ---------- */
 const PAGA = { porRoteiro: 30, metaMes: 60, porDia: 2, bonus: 30, cadaViews: 100000 };
 const mesAtual = () => hoje().slice(0, 7);
@@ -1982,7 +2079,9 @@ function painelResultados(canal, st) {
           h('button', { class: 'btn sm dark', onclick: () => enviarTitulo(canal, it) }, S.dono ? 'Aprovar e agendar' : 'Enviar para a Livia aprovar'),
           S.dono ? null : h('button', { class: 'btn sm' + ((st.marcados || []).includes(k) ? ' ok' : ''), 'aria-pressed': (st.marcados || []).includes(k) ? 'true' : 'false', onclick: () => { const m = st.marcados || []; st.marcados = m.includes(k) ? m.filter((x) => x !== k) : [...m, k].slice(-3); render(); } }, (st.marcados || []).includes(k) ? [ic('check', 14), 'Opção marcada'] : 'Marcar como opção'),
           h('button', { class: 'btn sm', onclick: async () => { try { await navigator.clipboard.writeText(it.titulo); toast('Título copiado.'); } catch (e) { toast('Não consegui copiar.'); } } }, 'Copiar'),
-          h('button', { class: 'btn sm', onclick: () => { st.ideia = it.ideia || st.ideia; st.conseq = it.consequencia || st.conseq; st.res = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Usar esta ideia e consequência')));
+          h('button', { class: 'btn sm', disabled: !!(st.riscoRod || {})[k], onclick: async () => { st.riscoRod = { ...(st.riscoRod || {}), [k]: true }; render(); try { it.risco = await checarRisco({ titulo: it.titulo, thumb: it.thumb, canal }, 'titulo'); } catch (e) { toast(e.message); } st.riscoRod[k] = false; render(); } }, (st.riscoRod || {})[k] ? 'Checando…' : it.risco ? 'Checar de novo' : 'Checar risco'),
+          h('button', { class: 'btn sm', onclick: () => { st.ideia = it.ideia || st.ideia; st.conseq = it.consequencia || st.conseq; st.res = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Usar esta ideia e consequência')),
+        it.risco ? blocoRisco(it.risco) : null);
     }));
 }
 function enviarTitulo(canal, it, extras) {
@@ -2073,7 +2172,7 @@ function pgFluxo() {
         h('span', { class: 'sub' }, 'Próximo passo: ', h('b', { style: 'color:var(--ink)' }, a.txt), a.quem ? ' · ' + a.quem : '')),
       h('h2', { style: 'font-size:22px;line-height:1.3' }, sel.titulo),
       passosEl(sel)),
-    ...(tituloSt(sel) === 'aprovado' ? [painelGemini(sel), editor(sel, 'pagina')] : [painelTitulo(sel)]),
+    ...(tituloSt(sel) === 'aprovado' ? [painelGemini(sel), painelRisco(sel), editor(sel, 'pagina')] : [painelTitulo(sel), painelRisco(sel)]),
     linhaDoTempo(sel)
   ];
 }
