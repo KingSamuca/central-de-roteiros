@@ -1863,7 +1863,13 @@ async function checarRisco(it, onde, legenda) {
   const tarefa = onde === 'titulo' ? 'Avalie só o título (e o texto da thumb, se houver). Diga se ele, sozinho, tem risco real e como deixá-lo seguro mantendo o impacto.'
     : onde === 'roteiro' ? 'Avalie o roteiro inteiro e o título juntos. Aponte só os trechos que têm risco real e diga se o roteiro entrega o que o título promete.'
     : 'Leia a transcrição INTEIRA antes de concluir. Diga se o vídeo pronto entrega o que o título promete (e em que minuto), e aponte só os trechos com risco real, com o minuto.';
+  const autTit = nichoReal().filter((v) => v.tipo_canal === 'authority' || MONITORADOS.test(v.canal || '')).sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 25).map((v) => `- ${v.canal}: ${v.titulo}`).join('\n');
   const prompt = `${REGRAS_RISCO}
+
+RÉGUA REAL: estes títulos de canais de autoridade estão NO AR agora, monetizados, e esses canais nunca caíram. Tudo que é do mesmo nível destes é risco BAIXO. Compare antes de marcar qualquer coisa:
+${autTit || '- (sem dados agora)'}
+
+NÃO SEJA EXTREMISTA: não reescreva o título. Se houver uma palavra de risco real, diga SÓ a palavra (ou expressão curta) e 2 ou 3 trocas que mantêm a força (ex.: "Proves" → "Suggests" / "Points To"; "Court" → "Insiders"). Se nada passa do nível dos títulos acima, nível "baixo" e "trocas" vazia.
 
 Canal: ${c.nome}
 TAREFA: ${tarefa}
@@ -1871,17 +1877,22 @@ TAREFA: ${tarefa}
 ${alvo}
 
 Responda SÓ com JSON, em português:
-{"nivel":"baixo | medio | alto","resumo":"2 frases diretas, sem alarmismo","entrega":{"cumpre":true,"explicacao":"o vídeo/roteiro trata do que o título promete? onde? (vazio se for só o título)"},"ok":["o que está tranquilo (até 3 itens curtos)"],"pontos":[{"onde":"titulo | thumb | roteiro | video","trecho":"o trecho exato (curto)","minuto":"mm:ss ou vazio","regra":"qual regra (curta)","motivo":"por que tem risco real","ajuste":"como reescrever mantendo a força"}]}
+{"nivel":"baixo | medio | alto","resumo":"2 frases diretas, sem alarmismo","trocas":[{"palavra":"a palavra ou expressão curta exata do título/thumb","por":["troca 1","troca 2"],"motivo":"por que (curto)"}],"entrega":{"cumpre":true,"explicacao":"o vídeo/roteiro trata do que o título promete? onde? (vazio se for só o título)"},"ok":["o que está tranquilo (até 3 itens curtos)"],"pontos":[{"onde":"titulo | thumb | roteiro | video","trecho":"o trecho exato (curto)","minuto":"mm:ss ou vazio","regra":"qual regra (curta)","motivo":"por que tem risco real","ajuste":"como reescrever mantendo a força"}]}
 Se não houver risco real, "pontos" fica vazio e o nível é "baixo".`;
   const r = lerJSON(await gemini(prompt, { json: true, max: 6000 }));
-  return { nivel: NIVEL[r.nivel] ? r.nivel : 'baixo', resumo: String(r.resumo || ''), entrega: r.entrega || null, ok: (r.ok || []).slice(0, 4).map(String), pontos: (r.pontos || []).slice(0, 12).map((p) => ({ onde: String(p.onde || onde), trecho: String(p.trecho || '').slice(0, 400), minuto: String(p.minuto || ''), regra: String(p.regra || ''), motivo: String(p.motivo || ''), ajuste: String(p.ajuste || '') })), em: Date.now(), sobre: onde === 'titulo' ? it.titulo : onde === 'roteiro' ? String(it.roteiro || '').length : (legenda || '').length };
+  return { trocas: (r.trocas || []).filter((t) => t && t.palavra && (t.por || []).length).slice(0, 5).map((t) => ({ palavra: String(t.palavra).slice(0, 60), por: (Array.isArray(t.por) ? t.por : [t.por]).slice(0, 3).map((x) => String(x).slice(0, 60)), motivo: String(t.motivo || '').slice(0, 200) })), nivel: NIVEL[r.nivel] ? r.nivel : 'baixo', resumo: String(r.resumo || ''), entrega: r.entrega || null, ok: (r.ok || []).slice(0, 4).map(String), pontos: (r.pontos || []).slice(0, 12).map((p) => ({ onde: String(p.onde || onde), trecho: String(p.trecho || '').slice(0, 400), minuto: String(p.minuto || ''), regra: String(p.regra || ''), motivo: String(p.motivo || ''), ajuste: String(p.ajuste || '') })), em: Date.now(), sobre: onde === 'titulo' ? it.titulo : onde === 'roteiro' ? String(it.roteiro || '').length : (legenda || '').length };
 }
-function blocoRisco(r) {
+function blocoRisco(r, it) {
   const n = NIVEL[r.nivel];
+  const aplicar = (de, para) => { if (!it) return; const re = new RegExp(de.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); if (!re.test(it.titulo || '')) return toast('Não achei "' + de + '" no título.'); salvar(it.id, { titulo: it.titulo.replace(re, para) }); toast('Trocado no título: ' + de + ' → ' + para); render(); };
   return h('div', { class: 'risco' },
     h('div', { class: 'row', style: 'gap:8px' }, h('span', { class: 'chip', style: `background:${n[1]};color:${n[2]};height:26px;font-size:12px` }, n[0]), h('span', { class: 'sub' }, n[3] + ' · ' + quando(r.em))),
     h('span', { style: 'font-size:14px' }, r.resumo),
     r.entrega && r.entrega.explicacao ? h('span', { class: 'sub', style: 'font-weight:500' }, (r.entrega.cumpre ? 'Entrega o que o título promete: ' : 'Não entrega o que o título promete: ') + r.entrega.explicacao) : null,
+    (r.trocas || []).length ? h('div', { class: 'stack', style: 'gap:8px' }, h('b', { style: 'font-size:13px' }, 'Só trocar a palavra:'), ...r.trocas.map((t) => h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
+      h('span', { class: 'chip', style: 'background:rgba(255,107,107,.15);color:#FFA8A8;text-decoration:line-through' }, t.palavra), ic('right', 13),
+      ...t.por.map((p) => it ? h('button', { class: 'cchip', style: 'flex-direction:row;padding:6px 11px', title: 'Trocar no título', onclick: () => aplicar(t.palavra, p) }, p) : h('span', { class: 'chip' }, p)),
+      t.motivo ? h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;flex-basis:100%' }, t.motivo) : null))) : null,
     r.ok.length ? h('span', { class: 'sub', style: 'font-weight:500;color:#8DECBD' }, 'Tranquilo: ' + r.ok.join(' · ')) : null,
     r.pontos.map((p) => h('div', { class: 'rponto' },
       h('div', { class: 'row', style: 'gap:6px' }, h('span', { class: 'chip', style: 'background:rgba(255,255,255,.08);color:var(--ink2)' }, ({ titulo: 'Título', thumb: 'Thumb', roteiro: 'Roteiro', video: 'Vídeo' })[p.onde] || p.onde), p.minuto ? h('span', { class: 'chip', style: 'background:rgba(77,124,255,.15);color:#B4C6FF' }, p.minuto) : null, h('b', { style: 'font-size:13px' }, p.regra)),
@@ -1894,8 +1905,9 @@ function painelRisco(it) {
   const rodar = async (onde, legenda) => {
     if (onde === 'roteiro' && String(it.roteiro || '').trim().length < 300) return toast('O roteiro ainda está curto para checar.');
     S.riscoRodando[it.id] = onde; render();
-    try { const r = await checarRisco(it, onde, legenda); await salvar(it.id, { risco: { ...(it.risco || {}), [onde]: r }, ...(legenda ? { legenda: legenda.slice(0, 120000) } : {}) }); }
-    catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
+    S.riscoErro = { ...(S.riscoErro || {}), [it.id + onde]: null };
+    try { const r = await checarRisco(it, onde, legenda); it.risco = { ...(it.risco || {}), [onde]: r }; await salvar(it.id, { risco: it.risco, ...(legenda ? { legenda: legenda.slice(0, 120000) } : {}) }); }
+    catch (e) { if (e.message !== 'Cancelado.') { toast(e.message); S.riscoErro[it.id + onde] = e.message; } }
     S.riscoRodando[it.id] = null; render();
   };
   const arq = h('input', { type: 'file', accept: '.srt,.vtt,.sbv,.txt', style: 'display:none', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; const t = lerLegenda(await f.text()); if (t.length < 500) return toast('A legenda veio muito curta. Exporte a legenda completa do vídeo (.srt ou .vtt).'); rodar('video', t); } });
@@ -1905,7 +1917,8 @@ function painelRisco(it) {
         h('div', { class: 'stack', style: 'gap:2px' }, h('b', null, nome), h('span', { class: 'sub', style: 'font-weight:400' }, desc)),
         h('div', { class: 'row', style: 'gap:8px' }, n ? h('span', { class: 'chip', style: `background:${n[1]};color:${n[2]}` }, n[0]) : null,
           rod === onde ? h('span', { class: 'gerando', style: 'font-size:13px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), 'Checando…') : acao)),
-      r && (S.riscoAberto || {})[it.id + onde] !== false ? blocoRisco(r) : null,
+      (S.riscoErro || {})[it.id + onde] ? h('span', { style: 'color:#FFB4A0;font-size:13px' }, 'Não deu certo: ' + S.riscoErro[it.id + onde]) : null,
+      r && (S.riscoAberto || {})[it.id + onde] !== false ? blocoRisco(r, onde === 'titulo' ? it : null) : null,
       r ? h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: () => { S.riscoAberto = { ...(S.riscoAberto || {}), [it.id + onde]: (S.riscoAberto || {})[it.id + onde] === false }; render(); } }, (S.riscoAberto || {})[it.id + onde] === false ? 'Mostrar a análise' : 'Esconder a análise') : null); };
   return h('section', { class: 'panel stack', style: 'gap:14px' },
     h('div', { class: 'stack', style: 'gap:4px' }, h('h2', null, 'Checagem de risco do canal'),
@@ -2822,7 +2835,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22s';
+const VERSAO = '2026-12-22t';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
