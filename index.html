@@ -229,6 +229,25 @@ main input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.titin):n
 main input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.titin){min-height:40px}
 .composer textarea{background:transparent!important;border:0!important;padding:4px 0!important;border-radius:0!important}
 input[type=checkbox]{accent-color:#5C88FF}
+/* início instagramável */
+.hero{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding:34px 0 8px;isolation:isolate}
+.hero::before{content:'';position:absolute;z-index:-1;top:-30px;left:50%;width:min(720px,90%);height:320px;transform:translateX(-50%);border-radius:50%;
+  background:radial-gradient(closest-side,rgba(92,136,255,.42),transparent),radial-gradient(closest-side at 70% 60%,rgba(255,138,61,.3),transparent);filter:blur(30px);animation:breathe 9s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.75;transform:translateX(-50%) scale(1)}50%{opacity:1;transform:translateX(-50%) scale(1.08)}}
+.hero h1{font-size:clamp(38px,4.6vw,62px);font-weight:800;letter-spacing:-.045em;line-height:1.02;
+  background:linear-gradient(100deg,#fff 0%,#fff 35%,#C9D6FF 50%,#fff 65%,#FFD7BA 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:brilho 7s ease-in-out infinite}
+@keyframes brilho{0%,100%{background-position:0% 0}50%{background-position:100% 0}}
+.hero .when{font-size:12.5px;font-weight:700;color:var(--ink2);display:inline-flex;gap:8px;align-items:center;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line2);backdrop-filter:blur(10px)}
+.quote{position:relative;max-width:640px;padding:18px 26px 18px 54px;border-radius:20px;background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid var(--line2);backdrop-filter:blur(14px);text-align:left;display:flex;flex-direction:column;gap:8px;box-shadow:0 20px 60px -30px rgba(0,0,0,.8)}
+.quote::before{content:'\201C';position:absolute;left:16px;top:2px;font:800 56px/1 Manrope,sans-serif;background:linear-gradient(180deg,#7A9BFF,#FF8A3D);-webkit-background-clip:text;background-clip:text;color:transparent}
+.quote p{margin:0;font-size:17px;line-height:1.5;font-weight:600;color:#fff;letter-spacing:-.01em}
+.quote .rod{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.quote small{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.quote button{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.06);color:var(--ink);font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.quote button:hover{background:rgba(255,255,255,.12)}
+.ribbon{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.rib{display:flex;align-items:baseline;gap:8px;padding:10px 16px;border-radius:14px;background:rgba(18,18,24,.6);border:1px solid var(--line);backdrop-filter:blur(12px)}
+.rib b{font-size:20px;font-weight:800;letter-spacing:-.02em}.rib span{font-size:12.5px;color:var(--mute);font-weight:700}
 .login form{width:min(420px,100%);display:flex;flex-direction:column;gap:14px;padding:30px}
 </style>
 <div id="app">
@@ -779,6 +798,16 @@ async function salvarAgenda(canal, dia, valor) {
 }
 
 /* ---------- garimpo do nicho (Editorial do KGD Cloud) ---------- */
+/* o nicho agora é buscado pela própria Central (canais de autoridade e faceless), no máximo a cada 90 min */
+async function renovarNicho(forcar) {
+  if (S.nichoRenovando) return; S.nichoRenovando = true; S.nichoErro = null; if (forcar) render();
+  try {
+    const r = await yt('nicho', forcar ? { forcar: true } : {});
+    S.nichoEm = r.atualizado || S.nichoEm;
+    if (!r.pulado) { S.nichoRenovando = false; await carregarNicho(); if (forcar) toast(`Nicho atualizado: ${r.videos} vídeos de ${r.canais} canais.`); }
+  } catch (e) { S.nichoErro = e.message; if (forcar) toast('Não consegui atualizar o nicho: ' + e.message); }
+  S.nichoRenovando = false; refresh();
+}
 async function carregarNicho() {
   if (!sb || S.nichoCarregando) return; S.nichoCarregando = true;
   let lista = null;
@@ -1586,6 +1615,38 @@ function vigiarMudancas() {
 }
 
 /* ---------- tela Títulos ---------- */
+
+/* números da semana no topo do Início (views só para quem vê métricas) */
+function ribbonSemana() {
+  const ini = iso(segunda(0)); const fim = iso(new Date(segunda(0).getTime() + 6 * 864e5));
+  const daSemana = S.itens.filter((i) => i.fase === 'producao' && i.dataPost >= ini && i.dataPost <= fim);
+  const noAr = daSemana.filter((i) => (i.etapa || 0) >= 6);
+  const andando = S.itens.filter((i) => i.fase === 'producao' && (i.etapa || 0) < 6 && ['pendente', 'ajustes', 'aprovado'].includes(tituloSt(i))).length;
+  const views = noAr.reduce((a, i) => a + (+((i.metricas || {}).viewsTotal) || 0), 0);
+  return h('div', { class: 'ribbon' },
+    h('div', { class: 'rib' }, h('b', null, noAr.length), h('span', null, 'vídeos no ar esta semana')),
+    h('div', { class: 'rib' }, h('b', null, andando), h('span', null, 'roteiros em andamento')),
+    pode('metricas') && views ? h('div', { class: 'rib' }, h('b', null, fmtK(views)), h('span', null, 'views dos vídeos da semana')) : null);
+}
+/* imagem 1080x1920 com a frase do momento, para postar no story */
+async function salvarStory() {
+  try { await document.fonts.load('800 80px Manrope'); await document.fonts.load('600 60px Manrope'); } catch (e) { /* segue com a fonte do sistema */ }
+  const W = 1080, H = 1920; const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  x.fillStyle = '#07070A'; x.fillRect(0, 0, W, H);
+  const blob = (cx, cy, r, cor) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, cor); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+  blob(700, 120, 900, 'rgba(64,104,255,.75)'); blob(250, 300, 600, 'rgba(122,92,255,.35)'); blob(120, 1900, 900, 'rgba(255,120,40,.7)'); blob(1000, 1800, 700, 'rgba(255,160,70,.4)');
+  const fonte = (w, px) => `${w} ${px}px Manrope, Inter, system-ui, sans-serif`;
+  x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.75)'; x.font = fonte(700, 34);
+  x.fillText(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase(), W / 2, 560);
+  x.fillStyle = '#FFFFFF'; x.font = fonte(800, 92); x.fillText('“', W / 2, 700);
+  const frase = fraseDoMomento(); x.font = fonte(700, 64); const linhasF = []; let l = '';
+  for (const p of frase.split(' ')) { const t = l ? l + ' ' + p : p; if (x.measureText(t).width > 860 && l) { linhasF.push(l); l = p; } else l = t; } if (l) linhasF.push(l);
+  const y0 = 960 - (linhasF.length - 1) * 44; linhasF.forEach((ln, k) => x.fillText(ln, W / 2, y0 + k * 88));
+  x.fillStyle = 'rgba(255,255,255,.6)'; x.font = fonte(700, 30); x.fillText({ manha: 'FRASE DA MANHÃ', tarde: 'FRASE DA TARDE', noite: 'FRASE DA NOITE' }[periodo()], W / 2, y0 + linhasF.length * 88 + 60);
+  x.fillStyle = '#FFFFFF'; x.font = fonte(800, 44); x.fillText('central', W / 2 + 14, 1760);
+  const gd = x.createLinearGradient(W / 2 - 92, 0, W / 2 - 68, 0); gd.addColorStop(0, '#5A86FF'); gd.addColorStop(1, '#FF8A3D'); x.fillStyle = gd; x.beginPath(); x.arc(W / 2 - 84, 1745, 11, 0, Math.PI * 2); x.fill();
+  const a = document.createElement('a'); a.download = 'frase-do-dia.png'; a.href = cv.toDataURL('image/png'); a.click(); toast('Imagem salva. É só postar no story.');
+}
 function pgCriar() {
   const canal = canalAtivo(); const c = CH[canal]; const st = cria(); st.modo = st.modo || 'titulos';
   const auto = (e) => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 260) + 'px'; };
@@ -1617,10 +1678,13 @@ function pgCriar() {
   const agendaHoje = proximosDias(canal, 5).filter((x) => !x.ocupado && x.sug).slice(0, 2);
   const minhas = S.itens.filter((i) => i.fase === 'producao' && (i.etapa || 0) < 6 && ['pendente', 'ajustes', 'aprovado'].includes(tituloSt(i))).filter((i) => { const a = andamento(i); return S.dono ? a.quem === dono() : meu(i) && (a.est === 'ajuste' || a.n === 2); }).sort((a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9'));
   return [
-    h('section', { class: 'hello' },
+    h('section', { class: 'hero' },
       h('span', { class: 'when' }, ic(quandoIc, 15), dataLonga),
       h('h1', null, `${saudacao()}, ${primeiroNome()}`),
-      h('q', null, fraseDoMomento())),
+      h('div', { class: 'quote' }, h('p', null, fraseDoMomento()),
+        h('div', { class: 'rod' }, h('small', null, { manha: 'Frase da manhã', tarde: 'Frase da tarde', noite: 'Frase da noite' }[periodo()]),
+          h('button', { onclick: () => salvarStory() }, ic('image', 14), 'Salvar para o story'))),
+      ribbonSemana()),
     h('div', { style: 'display:flex;justify-content:center' }, h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Canal' }, CANAIS.map((x) => h('button', { class: x.id === canal ? 'on' : '', role: 'radio', 'aria-checked': x.id === canal ? 'true' : 'false', onclick: () => escolherCanal(x.id) }, h('span', { class: 'dot', style: `background:${x.cor};box-shadow:0 0 10px ${x.cor}` }), x.nome)))),
     h('div', { class: 'composer' }, h('div', { class: 'in' },
       (st.temas.length || st.origem) ? h('div', { class: 'tags' },
@@ -1739,9 +1803,11 @@ function pgGarimpo2() {
   const canal = canalAtivo(); const lst = nichoReal(); S.garTipo = S.garTipo || 'faceless';
   const vs = lst.filter((v) => S.garTipo === 'todos' || tipoNicho(v) === S.garTipo).slice(0, 40);
   return [cabecalho('Só vídeos sobre a família real, dos últimos 7 dias, do mais rápido para o mais lento (views por hora)', 'Garimpo do nicho',
-    h('div', { class: 'row' }, [['faceless', 'Faceless'], ['autoridade', 'Autoridades'], ['todos', 'Todos']].map(([k, n]) => h('button', { class: 'pill' + (S.garTipo === k ? ' on' : ''), onclick: () => { S.garTipo = k; render(); } }, n)))),
+    h('div', { class: 'row' }, [['faceless', 'Faceless'], ['autoridade', 'Autoridades'], ['todos', 'Todos']].map(([k, n]) => h('button', { class: 'pill' + (S.garTipo === k ? ' on' : ''), onclick: () => { S.garTipo = k; render(); } }, n)),
+      h('button', { class: 'btn sm', disabled: !!S.nichoRenovando, onclick: () => renovarNicho(true) }, ic('refresh', 15), S.nichoRenovando ? 'Atualizando…' : 'Atualizar agora'))),
+    h('span', { class: 'sub' }, S.nichoErro ? 'Erro ao atualizar: ' + S.nichoErro : S.nichoEm ? 'Atualizado ' + quando(Date.parse(S.nichoEm)) + ` · ${lst.length} vídeos sobre a realeza` : `${lst.length} vídeos sobre a realeza`),
     h('span', { class: 'sub', style: 'font-weight:400' }, `Clique em "Trazer pro nosso canal": a IA explica por que o vídeo clicou e devolve 10 títulos no nosso formato, para o ${CH[canal].nome}.`),
-    vs.length ? h('div', { class: 'vgrid' }, vs.map((v) => cardVideo(v, canal))) : h('div', { class: 'panel empty' }, S.nichoOk ? 'Nada nesse grupo nos últimos 7 dias.' : 'Carregando o nicho…')];
+    vs.length ? h('div', { class: 'vgrid' }, vs.map((v) => cardVideo(v, canal))) : h('div', { class: 'panel empty' }, S.nichoRenovando ? 'Buscando os vídeos novos dos canais do nicho…' : S.nichoOk ? 'Nada nesse grupo nos últimos 7 dias.' : 'Carregando o nicho…')];
 }
 
 /* ---------- Roteiros: título → aprovação → roteiro e recursos no Gemini → aprovação ---------- */
@@ -2621,6 +2687,18 @@ function painelVoltar(f) {
         h('td', { style: 'white-space:nowrap;font-size:12px' }, naAgenda(x.canal, (v) => v.ref && v.ref.id === x.video.id)))))))
     : h('span', { class: 'empty' }, 'Nenhum vídeo validado esperando para voltar.'));
 }
+/* tema sugerido para um vídeo sem tema: o tema já usado no canal que bate com as palavras do título */
+function sugerirSubnicho(i) {
+  const t = normT(i.titulo || ''); const usos = {};
+  S.itens.forEach((x) => { const sn = (x.subnicho || '').trim(); if (sn && x.canal === i.canal) usos[sn] = (usos[sn] || 0) + 1; });
+  let melhor = null, pts = 0;
+  for (const [n, re] of Object.entries(TEMA_RE)) {
+    if (!re.test(t)) continue;
+    for (const [sn, q] of Object.entries(usos)) { const p = (re.test(normT(sn)) ? 10 : 0) + (normT(sn) === normT(n) ? 5 : 0) + Math.min(q, 9) / 10; if (p >= 10 && p > pts) { melhor = sn; pts = p; } }
+    if (!melhor) { melhor = n; pts = 1; }
+  }
+  return melhor;
+}
 function pgTemas() {
   const f = S.filtro === 'Todos' || CH[S.filtro] ? S.filtro : 'Todos';
   const r = radar(f);
@@ -2646,9 +2724,12 @@ function pgTemas() {
     semTema.length ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' },
       h('h2', null, `Vídeos sem tema (${semTema.length})`),
       h('span', { class: 'sub', style: 'font-weight:400' }, 'Sem tema o vídeo não entra no radar. Escreva o tema (ou escolha um que já existe) e saia do campo para salvar.'),
+      (() => { const comSug = semTema.map((i) => [i, sugerirSubnicho(i)]).filter(([, t]) => t);
+        return comSug.length ? h('div', { class: 'row' }, h('button', { class: 'btn sm dark', onclick: async () => { for (const [i, t] of comSug) await salvar(i.id, { subnicho: t }); toast(`${comSug.length} vídeos ganharam tema.`); } }, ic('bolt', 15), `Dar o tema sugerido a ${comSug.length} vídeos`), h('span', { class: 'sub' }, 'Confira a sugestão ao lado de cada um antes.')) : null; })(),
       h('datalist', { id: 'temas-dl' }, nomes.map((s) => h('option', { value: s }))),
       semTema.slice(0, 40).map((i) => h('div', { class: 'row', style: 'flex-wrap:nowrap;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)' }, chipC(i.canal),
         h('span', { style: 'flex:1;font-size:13px' }, i.titulo || 'Sem título', h('span', { style: 'color:var(--mute)' }, ' · ' + fmtK(vw(i)))),
+        sugerirSubnicho(i) ? h('button', { class: 'btn sm', title: 'Usar o tema sugerido', onclick: () => salvar(i.id, { subnicho: sugerirSubnicho(i) }) }, sugerirSubnicho(i)) : null,
         h('input', { type: 'text', list: 'temas-dl', 'aria-label': 'Tema do vídeo', placeholder: 'Tema', style: 'width:220px;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--field);font-size:14px', onchange: (e) => { if (e.target.value.trim()) salvar(i.id, { subnicho: e.target.value.trim() }); } })))) : null,
     h('details', { class: 'panel' }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Como o status é calculado'),
       h('ul', { style: 'font-size:14px;line-height:1.6;margin:10px 0 0;padding-left:20px' },
@@ -2667,8 +2748,8 @@ function pgTemas() {
 function painelNicho() {
   const lista = (S.nicho || []).filter((v) => !meusCanais.has(normT(v.canal))).slice(0, 15);
   return h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:10px' },
-    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Em alta no nicho (últimos 7 dias)'), h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Do garimpo do Editorial do KGD Cloud · views por hora desde a publicação')),
-    !S.nichoOk ? h('span', { class: 'empty' }, S.nichoCarregando ? 'Carregando o garimpo…' : 'O garimpo do Editorial ainda não está liberado para esta conta.')
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Em alta no nicho (últimos 7 dias)'), h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Dos canais de autoridade e faceless do nicho · views por hora desde a publicação')),
+    !S.nichoOk ? h('span', { class: 'empty' }, S.nichoCarregando || S.nichoRenovando ? 'Buscando o nicho…' : 'Não consegui ler o nicho agora.')
     : lista.length ? h('div', { class: 'scroll' }, h('table', null, h('thead', null, h('tr', null, ['Vídeo', 'Canal', 'Views', 'Views/h', ''].map((t) => h('th', null, t)))),
       h('tbody', null, lista.map((v) => h('tr', null,
         h('td', { style: 'max-width:420px;font-weight:600' }, v.url ? h('a', { href: v.url, target: '_blank', rel: 'noopener', style: 'color:inherit' }, v.titulo) : v.titulo),
@@ -3310,7 +3391,7 @@ async function iniciar() {
   S.db.collection('ia').onSnapshot((snap) => { S.iaDocs = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); }, () => {});
   S.db.collection('config').onSnapshot((snap) => { S.config = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
   S.db.collection('agenda').onSnapshot((snap) => { S.agenda = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]).filter(([, v]) => v)); refresh(); }, () => {});
-  carregarNicho(); setInterval(carregarNicho, 30 * 60 * 1000); carregarYT(true); setInterval(() => carregarYT(true), 60 * 60 * 1000); carregarComentarios(); setTimeout(() => { const ult = ((S.iaDocs || {}).garimpo_comentarios || {}).em || 0; if (S.admin && S.yt && S.yt.comentarios && Date.now() - ult > 20 * 3600e3) garimparAgora(); }, 15000); setTimeout(() => provedores().then(manterBancoTestes), 8000);
+  carregarNicho(); setTimeout(() => renovarNicho(false), 2500); setInterval(() => renovarNicho(false), 30 * 60 * 1000); carregarYT(true); setInterval(() => carregarYT(true), 60 * 60 * 1000); carregarComentarios(); setTimeout(() => { const ult = ((S.iaDocs || {}).garimpo_comentarios || {}).em || 0; if (S.admin && S.yt && S.yt.comentarios && Date.now() - ult > 20 * 3600e3) garimparAgora(); }, 15000); setTimeout(() => provedores().then(manterBancoTestes), 8000);
 }
 
 S.ytMsg = null;

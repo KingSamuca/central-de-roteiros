@@ -218,13 +218,15 @@ async function garimparComentarios() {
     const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || "Erro " + r.status); return j;
   };
   const desde = new Date(Date.now() - 7 * 864e5).toISOString();
-  const { data: vids } = await admin.from("kgd_editorial_radar_videos").select("video_id,owner_id,data").gte("data->>published_at", desde).limit(1000);
+  const { data: vids0 } = await admin.from("kgd_editorial_radar_videos").select("video_id,owner_id,data").gte("data->>published_at", desde).limit(1000);
+  const { data: proprios } = await admin.from("kgd_roteiros_nicho_videos").select("video_id,channel_id,canal,kind,titulo,publicado,views,observado").gte("publicado", desde).limit(1000);
+  const vids = [...(vids0 || []), ...(proprios || []).map((p: any) => ({ video_id: p.video_id, owner_id: "proprio", kind: p.kind, data: { channel_id: p.channel_id, channel_title: p.canal, title: p.titulo, published_at: p.publicado, views: p.views, observed_at: p.observado } }))];
   const { data: kinds } = await admin.from("kgd_editorial_channel_kinds").select("owner_id,channel_id,kind");
   const kindDe: Record<string, string> = {}; (kinds || []).forEach((k: any) => { kindDe[k.owner_id + "|" + k.channel_id] = k.kind; });
   const nossos = /daily spill|crown wire|royal column|palace gazette/i;
   const cand = (vids || []).map((v: any) => {
     const d = v.data || {}; const h = Math.max(1, (Date.parse(d.observed_at || new Date().toISOString()) - Date.parse(d.published_at)) / 3600e3);
-    return { id: v.video_id, canal: d.channel_title || "", titulo: d.title || "", views: +d.views || 0, pub: d.published_at, vph: (+d.views || 0) / h, kind: kindDe[v.owner_id + "|" + d.channel_id] || "" };
+    return { id: v.video_id, canal: d.channel_title || "", titulo: d.title || "", views: +d.views || 0, pub: d.published_at, vph: (+d.views || 0) / h, kind: v.kind || kindDe[v.owner_id + "|" + d.channel_id] || "" };
   }).filter((v: any) => v.id && !nossos.test(v.canal));
   const uniq: Record<string, any> = {}; cand.forEach((v: any) => { if (!uniq[v.id] || uniq[v.id].vph < v.vph) uniq[v.id] = v; });
   const todos = Object.values(uniq).sort((a: any, b: any) => b.vph - a.vph);
@@ -246,6 +248,50 @@ async function garimparComentarios() {
     } catch (e) { falhas++; ultimoErro = (e as Error).message; }
   }
   return { coletados: n, falhas, alvo: alvo.length, erro: falhas && !n ? ultimoErro : undefined };
+}
+
+// ---------- nicho próprio: vídeos recentes dos canais de autoridade e faceless (chave pública do YouTube) ----------
+// O radar do KGD Cloud parou de ser alimentado; a Central passa a buscar sozinha. Custa ~130 unidades da cota diária (10 mil).
+async function atualizarNicho(forcar: boolean) {
+  const KEY = Deno.env.get("YOUTUBE_API_KEY") || "";
+  if (!KEY) throw new Error("Falta a chave YOUTUBE_API_KEY nos segredos do Supabase.");
+  const { data: ult } = await admin.from("kgd_roteiros_nicho_videos").select("observado").order("observado", { ascending: false }).limit(1);
+  const idade = ult && ult[0] ? Date.now() - Date.parse(ult[0].observado) : Infinity;
+  if (!forcar && idade < 90 * 60e3) return { pulado: true, atualizado: ult![0].observado };
+  const pegar = async (u: string) => { const r = await fetch(u + "&key=" + KEY); const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || "Erro " + r.status); return j; };
+  const { data: kinds } = await admin.from("kgd_editorial_channel_kinds").select("channel_id,kind,label").in("kind", ["authority", "faceless"]);
+  const canais: Record<string, { kind: string; label: string }> = {};
+  (kinds || []).forEach((k: any) => { if (/^UC[\w-]{22}$/.test(k.channel_id) && !canais[k.channel_id]) canais[k.channel_id] = { kind: k.kind, label: k.label }; });
+  const desde = Date.now() - 10 * 864e5; const ids: string[] = []; let falhas = 0; let ultimoErro = "";
+  const lista = Object.keys(canais);
+  for (let i = 0; i < lista.length; i += 10) {
+    await Promise.all(lista.slice(i, i + 10).map(async (cid) => {
+      try {
+        const j = await pegar(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=8&playlistId=UU${cid.slice(2)}`);
+        (j.items || []).forEach((x: any) => { const p = Date.parse(x.contentDetails?.videoPublishedAt || ""); if (p > desde) ids.push(x.contentDetails.videoId); });
+      } catch (e) { falhas++; ultimoErro = (e as Error).message; }
+    }));
+  }
+  const { data: antes } = await admin.from("kgd_roteiros_nicho_videos").select("video_id,views,observado").in("video_id", ids.length ? ids : ["-"]);
+  const ant: Record<string, any> = {}; (antes || []).forEach((a: any) => { ant[a.video_id] = a; });
+  const linhas: any[] = []; const agora = new Date().toISOString();
+  for (let i = 0; i < ids.length; i += 50) {
+    try {
+      const j = await pegar(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${ids.slice(i, i + 50).join(",")}`);
+      for (const v of j.items || []) {
+        const dur = String(v.contentDetails?.duration || ""); const m = dur.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/) || [];
+        const seg = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+        if (seg && seg < 180) continue; // tira Shorts e cortes
+        const a = ant[v.id]; const ch = canais[v.snippet.channelId] || { kind: "", label: "" };
+        linhas.push({ video_id: v.id, channel_id: v.snippet.channelId, canal: v.snippet.channelTitle || ch.label, kind: ch.kind, titulo: String(v.snippet.title || "").slice(0, 300),
+          publicado: v.snippet.publishedAt, views: +v.statistics?.viewCount || 0, views_ant: a ? a.views : null, obs_ant: a ? a.observado : null, observado: agora });
+      }
+    } catch (e) { falhas++; ultimoErro = (e as Error).message; }
+  }
+  for (let k = 0; k < linhas.length; k += 200) await admin.from("kgd_roteiros_nicho_videos").upsert(linhas.slice(k, k + 200));
+  await admin.from("kgd_roteiros_nicho_videos").delete().lt("publicado", new Date(Date.now() - 30 * 864e5).toISOString());
+  if (!linhas.length && falhas) throw new Error(ultimoErro);
+  return { canais: lista.length, videos: linhas.length, falhas, atualizado: agora };
 }
 
 Deno.serve(async (req) => {
@@ -274,6 +320,9 @@ Deno.serve(async (req) => {
   const configurado = !!(CID && CSECRET);
   if (acao === "garimpar_comentarios") {
     try { return json(await garimparComentarios()); } catch (e) { return json({ erro: (e as Error).message }, 400); }
+  }
+  if (acao === "nicho") {
+    try { return json(await atualizarNicho(!!body.forcar)); } catch (e) { return json({ erro: (e as Error).message }, 400); }
   }
   if (acao === "status") {
     const { data } = await admin.from("kgd_roteiros_youtube").select("canal,channel_title,ultimo_sync,erro,conectado_em");
