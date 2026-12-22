@@ -75,7 +75,7 @@ ${FORMATO}`;
 let semBusca = false;
 // limite do Gemini gratuito: por minuto (volta em segundos) ou por dia (volta à meia-noite do Pacífico = 05:00 em Recife)
 let limite: { tipo: string; espera: number; modelo: string } | null = null;
-async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000, busca = false): Promise<string> {
+async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000, busca = false, forte = false): Promise<string> {
   const k = Deno.env.get(PROV[p].chave)!; const modelo = PROV[p].modelo; void modelo;
   if (p === 'claude') {
     const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': k, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -94,7 +94,8 @@ async function chamar(p: Prov, prompt: string, comoJson = true, max = 4000, busc
   // Medido em 18/12: o Flash-Lite responde em ~4 s com a mesma qualidade de título; o Flash comum leva ~45-55 s ou vem lotado (503)
   // pesquisa (busca no Google): Flash comum primeiro, que pesquisa melhor; precisa do Gemini pago. Sem busca: Flash-Lite primeiro, mais rápido.
   const leve = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite'];
-  const fila = [...new Set(busca ? [Deno.env.get('GEMINI_MODEL_BUSCA') || 'gemini-flash-latest', ...leve] : [Deno.env.get('GEMINI_MODEL') || leve[0], ...leve, 'gemini-flash-latest'])];
+  // forte: tarefas criativas (dossiê, caminhos indiretos) começam no modelo mais capaz e caem para os rápidos se estiver lotado ou sem cota
+  const fila = [...new Set(forte ? ['gemini-pro-latest', 'gemini-flash-latest', ...leve] : busca ? [Deno.env.get('GEMINI_MODEL_BUSCA') || 'gemini-flash-latest', ...leve] : [Deno.env.get('GEMINI_MODEL') || leve[0], ...leve, 'gemini-flash-latest'])];
   let ultimo = ''; const t0 = Date.now(); semBusca = false; limite = null;
   for (const m of fila) {
     const resta = 135000 - (Date.now() - t0); if (resta < 8000) break;
@@ -183,7 +184,7 @@ Deno.serve(async (req) => {
     if (!ordem.length) return json({ erro: 'Nenhuma chave de IA configurada no Supabase.' }, 503);
     let ultimoErro = '';
     for (const pv of ordem) {
-      try { return json({ provedor: pv, texto: await chamar(pv, prompt, b.json !== false, Math.min(Math.max(+b.max || 8192, 512), 32768)) }); }
+      try { return json({ provedor: pv, texto: await chamar(pv, prompt, b.json !== false, Math.min(Math.max(+b.max || 8192, 512), 32768), false, !!b.forte) }); }
       catch (e) { ultimoErro = `${PROV[pv].nome}: ${(e as Error).message}`; }
     }
     return json({ erro: ultimoErro.slice(0, 300), limite }, 502);

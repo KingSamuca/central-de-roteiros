@@ -1673,7 +1673,7 @@ function pilulaGemini() {
 async function iaLivre(prompt, op) {
   op = op || {};
   for (let t = 0; t < 2; t++) {
-    const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'livre', prompt, json: op.json !== false, max: op.max || 8192, ordem: ['claude', 'gpt', 'gemini'] } });
+    const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'livre', prompt, json: op.json !== false, max: op.max || 8192, forte: !!op.forte, ordem: ['claude', 'gpt', 'gemini'] } });
     if (!error && data && data.texto) { S.ultimoProv = data.provedor; return data.texto; }
     let j = data; if (error) { try { j = await error.context.json(); } catch (e) { j = null; } }
     const msg = (j && j.erro) || (error && error.message) || 'A IA não respondeu.';
@@ -2320,31 +2320,46 @@ function rotulosDoCanal(canal) { const meus = (((S.config || {}).rotulos || {}).
 /* "Mesmo sentido, contexto diferente": em vez de trocar a palavra, conta um OUTRO FATO que leva o público à mesma conclusão sozinho.
    Ex.: "a Meghan não é a mãe" → "Archie e Lili são meio-irmãos" (se são meio-irmãos, têm mães diferentes).
         "barriga de aluguel" → "Harry doou o DNA" (se ele doou, ela não gerou). */
-const PROMPT_INDIRETO = (base, top, temas, n) => `Você é o roteirista mais criativo do nicho da família real britânica (Harry e Meghan) no YouTube.
-Tarefa: para cada IDEIA CENTRAL polêmica do canal, crie VÁRIAS formas diferentes de contar a mesma coisa. Não é sinônimo: cada forma é um contexto diferente que leva o público à mesma conclusão.
+const PROMPT_INDIRETO = (base, top, temas, n) => `Você escreve para um canal de fofoca sobre o Harry e a Meghan no YouTube.
+Tarefa: "TELEFONE SEM FIO". Pegue uma fofoca central do canal e conte a MESMA fofoca do jeito que ela muda quando passa de boca em boca: cada pessoa repete com outro ângulo, mas é a mesma história e leva à mesma conclusão. Não invente fatos novos nem cenas; mude só o ÂNGULO da fofoca.
 
-O ESPÍRITO (exemplos da dona do canal):
-- "A Meghan não é a mãe" = "Archie e Lili são meio-irmãos" = "o Harry doou o DNA" = "ninguém viu a Meghan grávida" = "a barriga dela era falsa".
-- "O Harry tem uma nova namorada" = "o Harry pediu o divórcio" = "o Harry apareceu com uma mulher misteriosa" = "o Harry quer uma mulher mais nova que a Meghan".
+OS EXEMPLOS DA DONA DO CANAL (é exatamente isso):
+Fofoca: "A Meghan não é a mãe"
+= "Archie e Lili são meio-irmãos"   (o que isso faz deles: a relação)
+= "O Harry doou o DNA"               (o que precisou acontecer: a causa)
+= "Ninguém viu a Meghan grávida"     (o que as pessoas notaram: o indício)
+= "A barriga dela era falsa"         (o que estava por trás: a revelação)
+Fofoca: "O Harry tem uma nova namorada"
+= "O Harry pediu o divórcio"         (a consequência)
+= "O Harry apareceu com uma mulher misteriosa" (o indício)
+= "O Harry quer uma mulher mais nova que a Meghan" (o desejo/motivo)
 
-REGRAS:
-- Frases CURTAS, simples e amplas, de 4 a 12 palavras, no nível de manchete de fofoca. O público (mulheres de 45 a 75+ anos) entende em 1 segundo.
-- NADA específico demais ou inventado: sem nomes de hotéis, números de quarto, cidades, médicos, documentos técnicos, datas exatas. Pense "o Harry apareceu com uma mulher misteriosa", não "o Harry reservou o quarto 302 do hotel Goring".
-- Nada técnico: impostos, contratos, registros, leis, burocracia. É drama de família: amor, traição, ciúme, filhos, mãe, pai, irmãos, dinheiro, família real, vingança, solidão, humilhação.
-- Cada forma precisa ser uma porta de entrada diferente: outra pessoa, outro gesto, outra consequência, outro ponto de vista (do Harry, da Meghan, do Rei, do William, da Kate, das crianças, da Doria, do Thomas).
-- As ideias centrais saem das HISTÓRIAS que mais validaram nos títulos abaixo.
+OS ÂNGULOS do telefone sem fio (use 5 diferentes em cada fofoca):
+1. A CONSEQUÊNCIA: o que acontece por causa disso (divórcio, separação, perder os filhos, perder o título, ser expulsa, ficar sozinha).
+2. A CAUSA ou o que precisou acontecer para isso ser verdade.
+3. O INDÍCIO: o que as pessoas viram, notaram ou estranharam (em geral, não um detalhe de cena).
+4. O DESEJO ou o MOTIVO: o que ele ou ela quer de verdade.
+5. A RELAÇÃO: o que isso muda entre as pessoas (meio-irmãos, rivais, inimigos, "não é mais da família").
+6. A REAÇÃO de outra pessoa da família (o Rei, o William, a Kate, a Doria, o Thomas) que só faz sentido se for verdade.
+
+COMO ESCREVER:
+- Cada forma é uma FOFOCA completa com uma PESSOA como sujeito e um verbo: "O Harry pediu o divórcio", "A Kate se recusou a ficar na mesma sala que a Meghan".
+- Curta: 4 a 10 palavras. Simples como conversa de vizinha.
+- PROIBIDO descrever cenas, objetos ou lugares ("o portão fechado", "a cadeira vazia", "o vestido na loja", "a caixa de sapatos com fotos", "a fita cassete na garagem"). Isso é inventar, e não é fofoca.
+- PROIBIDO detalhe específico inventado: nomes de lugares, números, datas, marcas.
+- As fofocas centrais saem dos NOSSOS TÍTULOS abaixo (as histórias que já deram views).
 
 Já temos (não repita):
 ${base}
 
-O NOSSO NICHO (títulos reais, do que mais deu views para o menos):
+NOSSOS TÍTULOS (do que mais deu views para o menos):
 ${top}
 
 Temas do canal:
 ${temas}
 
-Crie ${n} ideias centrais diferentes, cada uma com 5 formas. Tudo em português.
-Responda SÓ com JSON: {"rotulos":[{"original":"a ideia central polêmica, curta","novos":["forma 1","forma 2","forma 3","forma 4","forma 5"],"exemplo_titulo":"um título em inglês no estilo dos nossos usando uma das formas","baseado_em":"o título nosso que inspirou"}]}`;
+Crie ${n} fofocas centrais diferentes, cada uma com 5 formas, em português.
+Responda SÓ com JSON: {"rotulos":[{"original":"a fofoca central, curta","novos":["forma 1","forma 2","forma 3","forma 4","forma 5"],"exemplo_titulo":"um título em inglês no estilo dos nossos usando uma das formas","baseado_em":"o título nosso de onde saiu a fofoca"}]}`;
 async function gerarRotulos(canal) {
   if (S.rotCarregando) return; S.rotCarregando = true; render();
   try {
@@ -2353,9 +2368,9 @@ async function gerarRotulos(canal) {
     const top = [...new Map(todosT.map((i) => [normT(i.titulo), i])).values()].slice(0, 140).map((i) => `- [${i.canal}] ${i.titulo} (${fmtK(vw(i))})`).join('\n');
     const temas = radar(canal).map((t) => '- ' + t.nome + ' (' + t.st + ')').join('\n');
     const p = PROMPT_INDIRETO(base, top, temas, 10);
-    const r = lerJSON(await iaLivre(p, { json: true, max: 6000 }));
+    const r = lerJSON(await iaLivre(p, { json: true, max: 6000, forte: true }));
     const PROIB = /impost|fiscal|tribut|patente|marca registrada|registro de marca|consular|curadoria|ducado|duchy|trust|domic[ií]lio|contador|auditor|cart[oó]rio/i;
-    const novos = (r.rotulos || []).filter((x) => x && x.original && (x.novo || (x.novos || []).length)).map((x) => ({ ...x, novos: (x.novos || []).filter((t) => t && !PROIB.test(t)).slice(0, 6), novo: x.novo || ((x.novos || []).filter((t) => t && !PROIB.test(t))[0] || '') })).filter((x) => x.novo).map((x) => ({ novos: x.novos.map((t) => String(t).slice(0, 140)), base: String(x.baseado_em || '').slice(0, 160), original: String(x.original).slice(0, 160), novo: String(x.novo).slice(0, 200), por_que: String(x.como_leva || x.por_que || '').slice(0, 260), titulo: String(x.exemplo_titulo || '').slice(0, 140), ia: true, prov: S.ultimoProv || '' }));
+    const novos = (r.rotulos || []).filter((x) => x && x.original && (x.novo || (x.novos || []).length)).map((x) => ({ ...x, novos: (x.novos || []).filter((t) => t && !PROIB.test(t) && !/^(o|a|os|as|um|uma)\s+(port[aã]o|cadeira|buqu[eê]|nome riscado|luz|vestido|corte|postura|colar|chap[eé]u|caixa|entrevista concedida|[aá]lbum|fita|bilhete|quarto|reserva|registro|mudan[cç]a de)/i.test(t)).slice(0, 6), novo: x.novo || ((x.novos || []).filter((t) => t && !PROIB.test(t))[0] || '') })).filter((x) => x.novo).map((x) => ({ novos: x.novos.map((t) => String(t).slice(0, 140)), base: String(x.baseado_em || '').slice(0, 160), original: String(x.original).slice(0, 160), novo: String(x.novo).slice(0, 200), por_que: String(x.como_leva || x.por_que || '').slice(0, 260), titulo: String(x.exemplo_titulo || '').slice(0, 140), ia: true, prov: S.ultimoProv || '' }));
     if (!novos.length) throw new Error('A IA não trouxe novos caminhos. Tente de novo.');
     const lista = novos; /* cada geração substitui a anterior da IA (os seus e os de base ficam) */
     S.iaDocs = { ...(S.iaDocs || {}), rotulos_ia: { lista, em: Date.now() } }; await salvarDoc('ia/rotulos_ia', { lista, em: Date.now() });
@@ -2462,7 +2477,7 @@ async function gerarDossie(canal) {
     const rot = rotulosDoCanal(canal).filter((x) => !x.ia).map((x) => `- "${x.original}" → "${x.novo}"`);
     const outros = S.itens.filter((i) => i.canal !== canal && i.ytId && i.dataPost && idadeDe(i.dataPost) <= 21).slice(0, 25).map((i) => `- [${i.canal}] ${i.titulo}`);
     const p = `SKILL royal-youtube-strategist DA LIVIA (siga à risca):\n${skillTitulos()}\n\n---\nVocê é o estrategista criativo mais afiado do nicho da família real britânica (Harry e Meghan) no YouTube, trabalhando para o canal ${CH[canal].nome}. Sua missão: trazer o que NINGUÉM no nicho está enxergando, sem perder o que já valida. Pense como um roteirista de série: conexões improváveis, personagens esquecidos, objetos concretos (documentos, fotos, mensagens, registros), datas que voltam, contradições entre falas antigas e atuais, o próximo capítulo de cada história.\n\nTÍTULOS QUE VALIDARAM NO CANAL (estrutura que funciona):\n${lst(top)}\n\nA SEMANA DO CANAL (últimos 14 dias, comparado à média de ${fmtK(med)}):\n${lst(semana)}\n\nTEMAS E SITUAÇÃO:\n${lst(temas)}\n\nAGENDA DOS PRÓXIMOS DIAS:\n${lst(agenda)}\n\nTEORIAS E TÓPICOS DOS COMENTÁRIOS:\n${lst(teo)}\n\nAUTORIDADES (Lady C, Dan Wootton, Mark Dolan, Paula M) NAS ÚLTIMAS 72H:\n${lst(aut)}\n\nNICHO CRESCENDO AGORA:\n${lst(nicho)}\n\nREDDIT (fóruns da realeza, mais discutidos):\n${lst(red)}\n\nCONSEQUÊNCIAS QUE MAIS RENDEM NO CANAL:\n${lst(cons)}\n\nOUTROS NOMES JÁ USADOS (mesma história, rótulo novo):\n${lst(rot)}\n\nVÍDEOS RECENTES DOS CANAIS IRMÃOS (não repita: evita conteúdo reutilizado entre os canais):\n${lst(outros)}\n\nTudo em português (a equipe escreve os títulos em inglês depois). Ideias concretas, polêmicas, com consequência pesada, sem "talvez". Cada item precisa dizer de onde veio (por_que / origem), nada aleatório. Respeite os limites da skill (nada de crime, tribunal ou exame apresentado como fato; nada sexual; nada de doença ou morte).\n\nResponda SÓ com JSON:\n{"remodelar":[{"base":"título do vídeo que funcionou na semana","ideia":"o próximo capítulo ou o ângulo novo","consequencia":"...","por_que":"..."}],\n"teorias":[{"teoria":"a teoria em 1 frase forte","ideia":"como vira vídeo","consequencia":"...","origem":"comentários / autoridade X / Reddit / nicho","por_que":"..."}],\n"consequencias":[{"consequencia":"consequência nova e pesada que o nicho quase não usa","gatilho":"raiva / humilhação / medo de perder / curiosidade","exemplo_titulo":"um título em inglês com ela"}],\n"rotulos":[{"original":"a afirmação direta polêmica que NÃO vamos dizer","novo":"um OUTRO FATO, em outro contexto, que faz o público chegar sozinho à mesma conclusão (ex.: 'a Meghan não é a mãe' → 'Archie e Lili são meio-irmãos'; 'barriga de aluguel' → 'Harry doou o DNA'). NUNCA só um sinônimo da mesma coisa","por_que":"se [novo], então [original]"}],\n"testes":[{"tema":"tema novo ou pouco testado","ideia":"...","consequencia":"...","por_que":"por que agora"}],\n"cegos":[{"tipo":"Conexão improvável | Personagem esquecido | Data que volta | Contradição | Próximo capítulo | Bastidor","ideia":"...","consequencia":"...","por_que":"por que ninguém está vendo isso"}]}\nQuantidades: remodelar 4, teorias 8, consequencias 8, rotulos 6, testes 6, cegos 8.`;
-    const r1 = lerJSON(await iaLivre(p, { json: true, max: 12000 }));
+    const r1 = lerJSON(await iaLivre(p, { json: true, max: 12000, forte: true }));
     const lim = (a, n) => (Array.isArray(a) ? a : []).filter((x) => x && typeof x === 'object').slice(0, n);
     const doc = { em: Date.now(), por: eu(), prov: S.ultimoProv || '', remodelar: lim(r1.remodelar, 6), teorias: lim(r1.teorias, 10), consequencias: lim(r1.consequencias, 10), rotulos: lim(r1.rotulos, 8).map((x) => ({ ...x, ia: true })), testes: lim(r1.testes, 8), cegos: lim(r1.cegos, 10) };
     if (!doc.teorias.length && !doc.cegos.length) throw new Error('A IA não trouxe o dossiê. Tente de novo.');
@@ -2745,7 +2760,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22o';
+const VERSAO = '2026-12-22p';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
