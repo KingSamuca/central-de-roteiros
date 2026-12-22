@@ -1713,8 +1713,20 @@ function geminiManual(prompt, op) {
 }
 function lerJSON(txt) {
   const t = String(txt || '').replace(/```json|```/g, ''); const ini = t.indexOf('{'), fim = t.lastIndexOf('}');
-  if (ini < 0 || fim < ini) throw new Error('A resposta não veio no formato esperado. Tente de novo.');
-  return JSON.parse(t.slice(ini, fim + 1));
+  if (ini < 0) throw new Error('A resposta não veio no formato esperado. Tente de novo.');
+  try { if (fim > ini) return JSON.parse(t.slice(ini, fim + 1)); } catch (e) { /* tenta consertar abaixo */ }
+  /* resposta cortada no meio (a IA passou do limite de texto): aproveita tudo até o último item completo e fecha o JSON */
+  const pilha = []; let str = false, esc = false, ultimo = -1, pilhaUlt = null;
+  for (let k = ini; k < t.length; k++) {
+    const c = t[k];
+    if (str) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') str = false; continue; }
+    if (c === '"') str = true;
+    else if (c === '{' || c === '[') pilha.push(c === '{' ? '}' : ']');
+    else if (c === '}' || c === ']') { pilha.pop(); if (pilha.length >= 1) { ultimo = k; pilhaUlt = [...pilha]; } else { ultimo = k; pilhaUlt = []; } }
+  }
+  if (ultimo < 0) throw new Error('A resposta veio cortada. Tente de novo.');
+  const texto = t.slice(ini, ultimo + 1).replace(/,\s*$/, '') + pilhaUlt.reverse().join('');
+  try { return JSON.parse(texto); } catch (e) { throw new Error('A resposta veio incompleta. Tente de novo.'); }
 }
 async function pedirTitulos(canal, pedido) {
   const r = lerJSON(await gemini(promptTitulos(canal, pedido), { json: true }));
@@ -2371,7 +2383,7 @@ async function gerarRotulos(canal) {
     const top = [...new Map(todosT.map((i) => [normT(i.titulo), i])).values()].slice(0, 140).map((i) => `- [${i.canal}] ${i.titulo} (${fmtK(vw(i))})`).join('\n');
     const temas = radar(canal).map((t) => '- ' + t.nome + ' (' + t.st + ')').join('\n');
     const p = PROMPT_INDIRETO(base, top, temas, 10);
-    const r = lerJSON(await iaLivre(p, { json: true, max: 6000, forte: true }));
+    const r = lerJSON(await iaLivre(p, { json: true, max: 16000, forte: true }));
     const PROIB = /impost|fiscal|tribut|patente|marca registrada|registro de marca|consular|curadoria|ducado|duchy|trust|domic[ií]lio|contador|auditor|cart[oó]rio/i;
     const novos = (r.rotulos || []).filter((x) => x && x.original && (x.novo || (x.novos || []).length)).map((x) => ({ ...x, novos: (x.novos || []).filter((t) => t && !PROIB.test(t) && !/^(o|a|os|as|um|uma)\s+(port[aã]o|cadeira|buqu[eê]|nome riscado|luz|vestido|corte|postura|colar|chap[eé]u|caixa|entrevista concedida|[aá]lbum|fita|bilhete|quarto|reserva|registro|mudan[cç]a de)/i.test(t) && !/devastad|p[aâ]nico|chocad|furios|desesperad|em l[aá]grimas|perdeu o controle|revelou|revelad|veio [àa] tona|foi descobert|descobriu tudo|exp[oô]s|provas irrefut|segredo mais|associada a|chegou ao fim/i.test(t)).slice(0, 6), novo: x.novo || ((x.novos || []).filter((t) => t && !PROIB.test(t))[0] || '') })).filter((x) => x.novo && x.novos.length >= 2).map((x) => ({ novos: x.novos.map((t) => String(t).slice(0, 140)), base: String(x.baseado_em || '').slice(0, 160), original: String(x.original).slice(0, 160), novo: String(x.novo).slice(0, 200), por_que: String(x.como_leva || x.por_que || '').slice(0, 260), titulo: String(x.exemplo_titulo || '').slice(0, 140), ia: true, prov: S.ultimoProv || '' }));
     if (!novos.length) throw new Error('A IA não trouxe novos caminhos. Tente de novo.');
@@ -2480,7 +2492,7 @@ async function gerarDossie(canal) {
     const rot = rotulosDoCanal(canal).filter((x) => !x.ia).map((x) => `- "${x.original}" → "${x.novo}"`);
     const outros = S.itens.filter((i) => i.canal !== canal && i.ytId && i.dataPost && idadeDe(i.dataPost) <= 21).slice(0, 25).map((i) => `- [${i.canal}] ${i.titulo}`);
     const p = `SKILL royal-youtube-strategist DA LIVIA (siga à risca):\n${skillTitulos()}\n\n---\nVocê é o estrategista criativo mais afiado do nicho da família real britânica (Harry e Meghan) no YouTube, trabalhando para o canal ${CH[canal].nome}. Sua missão: trazer o que NINGUÉM no nicho está enxergando, sem perder o que já valida. Pense como um roteirista de série: conexões improváveis, personagens esquecidos, objetos concretos (documentos, fotos, mensagens, registros), datas que voltam, contradições entre falas antigas e atuais, o próximo capítulo de cada história.\n\nTÍTULOS QUE VALIDARAM NO CANAL (estrutura que funciona):\n${lst(top)}\n\nA SEMANA DO CANAL (últimos 14 dias, comparado à média de ${fmtK(med)}):\n${lst(semana)}\n\nTEMAS E SITUAÇÃO:\n${lst(temas)}\n\nAGENDA DOS PRÓXIMOS DIAS:\n${lst(agenda)}\n\nTEORIAS E TÓPICOS DOS COMENTÁRIOS:\n${lst(teo)}\n\nAUTORIDADES (Lady C, Dan Wootton, Mark Dolan, Paula M) NAS ÚLTIMAS 72H:\n${lst(aut)}\n\nNICHO CRESCENDO AGORA:\n${lst(nicho)}\n\nREDDIT (fóruns da realeza, mais discutidos):\n${lst(red)}\n\nCONSEQUÊNCIAS QUE MAIS RENDEM NO CANAL:\n${lst(cons)}\n\nOUTROS NOMES JÁ USADOS (mesma história, rótulo novo):\n${lst(rot)}\n\nVÍDEOS RECENTES DOS CANAIS IRMÃOS (não repita: evita conteúdo reutilizado entre os canais):\n${lst(outros)}\n\nTudo em português (a equipe escreve os títulos em inglês depois). Ideias concretas, polêmicas, com consequência pesada, sem "talvez". Cada item precisa dizer de onde veio (por_que / origem), nada aleatório. Respeite os limites da skill (nada de crime, tribunal ou exame apresentado como fato; nada sexual; nada de doença ou morte).\n\nResponda SÓ com JSON:\n{"remodelar":[{"base":"título do vídeo que funcionou na semana","ideia":"o próximo capítulo ou o ângulo novo","consequencia":"...","por_que":"..."}],\n"teorias":[{"teoria":"a teoria em 1 frase forte","ideia":"como vira vídeo","consequencia":"...","origem":"comentários / autoridade X / Reddit / nicho","por_que":"..."}],\n"consequencias":[{"consequencia":"consequência nova e pesada que o nicho quase não usa","gatilho":"raiva / humilhação / medo de perder / curiosidade","exemplo_titulo":"um título em inglês com ela"}],\n"rotulos":[{"original":"a afirmação direta polêmica que NÃO vamos dizer","novo":"um OUTRO FATO, em outro contexto, que faz o público chegar sozinho à mesma conclusão (ex.: 'a Meghan não é a mãe' → 'Archie e Lili são meio-irmãos'; 'barriga de aluguel' → 'Harry doou o DNA'). NUNCA só um sinônimo da mesma coisa","por_que":"se [novo], então [original]"}],\n"testes":[{"tema":"tema novo ou pouco testado","ideia":"...","consequencia":"...","por_que":"por que agora"}],\n"cegos":[{"tipo":"Conexão improvável | Personagem esquecido | Data que volta | Contradição | Próximo capítulo | Bastidor","ideia":"...","consequencia":"...","por_que":"por que ninguém está vendo isso"}]}\nQuantidades: remodelar 4, teorias 8, consequencias 8, rotulos 6, testes 6, cegos 8.`;
-    const r1 = lerJSON(await iaLivre(p, { json: true, max: 12000, forte: true }));
+    const r1 = lerJSON(await iaLivre(p, { json: true, max: 20000, forte: true }));
     const lim = (a, n) => (Array.isArray(a) ? a : []).filter((x) => x && typeof x === 'object').slice(0, n);
     const doc = { em: Date.now(), por: eu(), prov: S.ultimoProv || '', remodelar: lim(r1.remodelar, 6), teorias: lim(r1.teorias, 10), consequencias: lim(r1.consequencias, 10), rotulos: lim(r1.rotulos, 8).map((x) => ({ ...x, ia: true })), testes: lim(r1.testes, 8), cegos: lim(r1.cegos, 10) };
     if (!doc.teorias.length && !doc.cegos.length) throw new Error('A IA não trouxe o dossiê. Tente de novo.');
@@ -2763,7 +2775,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22q';
+const VERSAO = '2026-12-22r';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
