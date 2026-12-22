@@ -2889,7 +2889,7 @@ function pgFluxo() {
         h('span', { class: 'sub' }, 'Próximo passo: ', h('b', { style: 'color:var(--ink)' }, a.txt), a.quem ? ' · ' + a.quem : '')),
       h('h2', { style: 'font-size:22px;line-height:1.3' }, sel.titulo), btnTrad(sel.titulo),
       passosEl(sel)),
-    ...(tituloSt(sel) === 'aprovado' ? [painelOrigem(sel), painelGemini(sel), S.dono ? painelRisco(sel) : null, editor(sel, 'pagina')] : [painelOrigem(sel), painelTitulo(sel), S.dono ? painelRisco(sel) : null]),
+    ...(tituloSt(sel) === 'aprovado' ? [painelEdicao(sel), painelOrigem(sel), painelGemini(sel), S.dono ? painelRisco(sel) : null, editor(sel, 'pagina')] : [painelOrigem(sel), painelTitulo(sel), S.dono ? painelRisco(sel) : null]),
     linhaDoTempo(sel)
   ];
 }
@@ -3172,7 +3172,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22zb';
+const VERSAO = '2026-12-22zc';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -3383,13 +3383,51 @@ function abrirNotificacoes() {
 }
 function avisarComputador(txt) { try { if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification('Central de Roteiros', { body: txt }); } catch (e) { /* sem notificação */ } }
 
+/* ---------- edição: bot do Discord e KGD Fila (o banco grava em it.edicao e it.fila; a Central atualiza sozinha) ---------- */
+const ED_ST = { entregue: ['Entregue, esperando o editor iniciar', '#B4C6FF', 'rgba(77,124,255,.15)'], producao: ['Editando', '#FFCF85', 'rgba(255,181,71,.14)'], pausado: ['Pausado', '#C9CDD6', 'rgba(255,255,255,.08)'],
+  problema: ['Parado por um problema', '#FFA8A8', 'rgba(255,107,107,.15)'], upload: ['Edição concluída, subindo o vídeo', '#8DECBD', 'rgba(61,214,140,.14)'], nao_listado: ['Não listado: falta a thumb e publicar', '#8DECBD', 'rgba(61,214,140,.14)'],
+  agendado: ['Agendado', '#8DECBD', 'rgba(61,214,140,.14)'], publicado: ['Publicado', '#8DECBD', 'rgba(61,214,140,.14)'] };
+const FILA_ST = { production: 'Produzindo no PC', ready: 'Pronto no PC', edit: 'Em edição', published: 'Publicado' };
+const FASE_JOB = { materials: 'Baixando os materiais', downloads: 'Baixando', transcription: 'Transcrevendo', decupagem: 'Decupando', clips: 'Cortando os clipes', complements: 'Imagens complementares', images: 'Imagens', footage: 'Footage', premiere: 'Pacote do Premiere', render: 'Renderizando' };
+const hm = (seg) => { seg = Math.max(0, Math.round(seg || 0)); const hh = Math.floor(seg / 3600), mm = Math.floor(seg % 3600 / 60); return hh ? `${hh}h${String(mm).padStart(2, '0')}` : `${mm} min`; };
+const gastoEdicao = (e) => (e.segundos || 0) + (e.correndoDesde ? (Date.now() - Date.parse(e.correndoDesde)) / 1000 : 0);
+function statusEdicao(i) {
+  const e = i.edicao, f = i.fila;
+  if (e && ED_ST[e.status]) return (e.editor ? e.editor + ': ' : '') + (e.status === 'producao' ? 'editando há ' + hm(gastoEdicao(e)) : ED_ST[e.status][0].split(':')[0].split(',')[0].toLowerCase());
+  if (f && FILA_ST[f.stage]) return (f.pc ? f.pc + ': ' : '') + FILA_ST[f.stage].toLowerCase() + (f.stage === 'production' && f.job && f.job.pct != null ? ` ${f.job.pct}%` : '');
+  return '';
+}
+function painelEdicao(it) {
+  const e = it.edicao, f = it.fila; if (!e && !f) return null;
+  const st = e && ED_ST[e.status]; const hora = (d) => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+  const passos = e ? [['Entregue', e.entregueEm], ['Começou', e.iniciadoEm], ['Terminou', e.concluidoEm]] : [];
+  return h('section', { class: 'panel stack', style: 'gap:12px' },
+    h('div', { class: 'row', style: 'justify-content:space-between;gap:10px' },
+      h('div', { class: 'stack', style: 'gap:2px' }, h('h2', null, 'Edição' + (it.numero ? ` · ${it.canal} ${it.numero}` : '')),
+        h('span', { class: 'sub', style: 'font-weight:400' }, 'Atualiza sozinho quando o editor clica no Discord ou quando a Fila anda.')),
+      st ? h('span', { class: 'chip', style: `background:${st[2]};color:${st[1]};height:30px;padding:0 14px` }, st[0]) : null),
+    e ? h('div', { class: 'row', style: 'gap:18px;flex-wrap:wrap' },
+      h('div', { class: 'stack', style: 'gap:2px' }, h('span', { class: 'sub' }, 'Editor'), h('b', null, e.editor || '—')),
+      ...passos.map(([n, d]) => h('div', { class: 'stack', style: 'gap:2px' }, h('span', { class: 'sub' }, n), h('b', { style: d ? '' : 'color:var(--mute)' }, hora(d)))),
+      h('div', { class: 'stack', style: 'gap:2px' }, h('span', { class: 'sub' }, 'Tempo de edição'), h('b', null, hm(gastoEdicao(e)) + (e.correndoDesde ? ' (contando)' : ''))),
+      e.prazo ? h('div', { class: 'stack', style: 'gap:2px' }, h('span', { class: 'sub' }, 'Prazo'), h('b', { style: Date.parse(e.prazo) < Date.now() && !e.concluidoEm ? 'color:#FFA8A8' : '' }, hora(e.prazo))) : null) : null,
+    e && e.status === 'problema' && e.motivo ? h('span', { class: 'banner erro' }, 'Problema: ' + e.motivo) : null,
+    e && e.link ? h('div', { class: 'row', style: 'gap:8px' }, h('span', { class: 'sub' }, 'Vídeo não listado:'), h('a', { href: e.link, target: '_blank', rel: 'noopener', style: 'color:#B4C6FF' }, e.link)) : null,
+    f ? h('div', { class: 'rlinha' }, h('div', { class: 'row', style: 'justify-content:space-between;gap:10px' },
+      h('div', { class: 'stack', style: 'gap:2px' }, h('b', null, 'KGD Fila' + (f.pc ? ' · ' + f.pc : '')),
+        h('span', { class: 'sub', style: 'font-weight:400' }, [FILA_ST[f.stage] || f.stage, f.job && f.job.fase ? (FASE_JOB[f.job.fase] || f.job.fase) : '', f.job && f.job.msg ? f.job.msg : ''].filter(Boolean).join(' · '))),
+      h('span', { class: 'chip' }, (f.job && f.job.pct != null ? f.job.pct : f.progresso || 0) + '%')),
+      h('div', { class: 'barra', style: 'height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:8px' }, h('i', { style: `display:block;height:100%;width:${Math.min(100, f.job && f.job.pct != null ? f.job.pct : f.progresso || 0)}%;background:linear-gradient(90deg,#4D7CFF,#3DD68C)` })),
+      h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;margin-top:6px;display:block' }, 'Atualizado ' + quando(Date.parse(f.em)))) : null);
+}
+
 /* barra lateral: roteiros em andamento */
 function marcarRecentes() {
   const el = document.getElementById('recentes'); if (!el || !S.carregado) return;
   const l = S.itens.filter((i) => i.fase === 'producao' && (i.etapa || 0) < 6 && ['pendente', 'ajustes', 'aprovado'].includes(tituloSt(i)) && (S.dono || S.admin || meu(i))).sort((a, b) => (a.dataPost || '9').localeCompare(b.dataPost || '9')).slice(0, 7);
   el.replaceChildren(...l.map((i) => { const c = CH[i.canal] || {}; const a = andamento(i);
     return h('div', { class: 'rec', onclick: () => { S.sel = i.id; irPara('roteiro'); } }, h('span', { class: 'sq', style: `background:linear-gradient(135deg,${c.cor || '#555'},${c.cor || '#555'}88)` }, i.canal),
-      h('span', { class: 'tx' }, h('b', null, i.titulo), h('span', null, (i.dataPost ? fmtDia(i.dataPost) + ' · ' : '') + PASSOS[Math.min(a.n, 7)]))); }));
+      h('span', { class: 'tx' }, h('b', null, i.titulo), h('span', null, (i.dataPost ? fmtDia(i.dataPost) + ' · ' : '') + (statusEdicao(i) || PASSOS[Math.min(a.n, 7)])))); }));
   if (!l.length) el.append(h('div', { class: 'sub', style: 'padding:4px 10px;font-weight:500' }, 'Nada em andamento.'));
 }
 
