@@ -276,6 +276,9 @@ input[type=checkbox]{accent-color:#5C88FF}
 .lcons2{display:flex;flex-wrap:wrap;gap:8px}.cchip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 13px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;font:600 13px/1.3 inherit}.cchip span{font-size:11.5px;color:var(--mute)}.cchip:hover{border-color:rgba(255,140,90,.5)}
 .rot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:13.5px}
 .ltit{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 10px;border-radius:10px;background:rgba(77,124,255,.08);border:1px solid rgba(77,124,255,.22)}.ltt{font-size:13.5px;font-weight:700;color:#E3E9FF;line-height:1.35}
+.cesta{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;width:min(760px,calc(100% - 32px));display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:rgba(22,22,30,.94);backdrop-filter:blur(16px);border:1px solid rgba(77,124,255,.45);box-shadow:0 12px 40px rgba(0,0,0,.45);animation:rise .3s var(--ease)}
+@media (min-width:901px){.cesta{margin-left:145px}} @media (max-width:900px){.cesta{bottom:84px}}
+.cmp{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03)}.cmp.top{border-color:rgba(255,138,80,.55);box-shadow:0 0 0 1px rgba(255,138,80,.25)}
 .labvazio{padding:18px;border-radius:14px;border:1px dashed var(--line2);color:var(--ink2);font-size:13.5px}
 .ghead{width:min(980px,100%);margin:0 auto 10px;display:flex;justify-content:flex-end}.olho{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--ink2);border-radius:999px;padding:6px 12px;font:600 12.5px/1 inherit;cursor:pointer;transition:background .2s}.olho:hover{background:rgba(255,255,255,.1);color:#fff}.gnum.oculto{letter-spacing:.12em}
 .gwrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;width:min(980px,100%);margin:0 auto}
@@ -1878,14 +1881,15 @@ TAREFA: ${tarefa}
 ${alvo}
 
 Responda SÓ com JSON, em português:
-{"nivel":"baixo | medio | alto","resumo":"2 frases diretas, sem alarmismo","trocas":[{"palavra":"a palavra ou expressão curta exata do título/thumb","por":["troca 1","troca 2"],"motivo":"por que (curto)"}],"titulos_ajustados":["SÓ se o nível for medio ou alto: 3 títulos PRONTOS em inglês com o mesmo assunto, a mesma estrutura e a mesma força, mudando o mínimo para ficar no nível dos títulos de autoridade acima (vazio se baixo)"],"entrega":{"cumpre":true,"explicacao":"o vídeo/roteiro trata do que o título promete? onde? (vazio se for só o título)"},"ok":["o que está tranquilo (até 3 itens curtos)"],"pontos":[{"onde":"titulo | thumb | roteiro | video","trecho":"o trecho exato (curto)","minuto":"mm:ss ou vazio","regra":"qual regra (curta)","motivo":"por que tem risco real","ajuste":"como reescrever mantendo a força"}]}
+{"nivel":"baixo | medio | alto","resumo":"2 frases diretas, sem alarmismo","trocas":[{"palavra":"a palavra ou expressão curta exata do título/thumb","por":["troca 1","troca 2"],"motivo":"por que (curto)"}],"titulos_ajustados":["SÓ se o nível for medio ou alto: 3 títulos PRONTOS em inglês com EXATAMENTE a mesma ideia, a mesma estrutura e a mesma força, mudando o mínimo; em vez de afirmar como fato, terminam com ?! (ex.: '... Archie Isn't His Son?!') (vazio se baixo)"],"entrega":{"cumpre":true,"explicacao":"o vídeo/roteiro trata do que o título promete? onde? (vazio se for só o título)"},"ok":["o que está tranquilo (até 3 itens curtos)"],"pontos":[{"onde":"titulo | thumb | roteiro | video","trecho":"o trecho exato (curto)","minuto":"mm:ss ou vazio","regra":"qual regra (curta)","motivo":"por que tem risco real","ajuste":"como reescrever mantendo a força"}]}
 Se não houver risco real, "pontos" fica vazio e o nível é "baixo".`;
   const r = lerJSON(await gemini(prompt, { json: true, max: 6000 }));
   return { titulosAjustados: (r.nivel === 'baixo' ? [] : (r.titulos_ajustados || [])).filter((t) => t && typeof t === 'string').slice(0, 3).map((t) => t.slice(0, 140)), trocas: (r.trocas || []).filter((t) => t && t.palavra && (t.por || []).length).slice(0, 5).map((t) => ({ palavra: String(t.palavra).slice(0, 60), por: (Array.isArray(t.por) ? t.por : [t.por]).slice(0, 3).map((x) => String(x).slice(0, 60)), motivo: String(t.motivo || '').slice(0, 200) })), nivel: NIVEL[r.nivel] ? r.nivel : 'baixo', resumo: String(r.resumo || ''), entrega: r.entrega || null, ok: (r.ok || []).slice(0, 4).map(String), pontos: (r.pontos || []).slice(0, 12).map((p) => ({ onde: String(p.onde || onde), trecho: String(p.trecho || '').slice(0, 400), minuto: String(p.minuto || ''), regra: String(p.regra || ''), motivo: String(p.motivo || ''), ajuste: String(p.ajuste || '') })), em: Date.now(), sobre: onde === 'titulo' ? it.titulo : onde === 'roteiro' ? String(it.roteiro || '').length : (legenda || '').length };
 }
-function blocoRisco(r, it) {
+function blocoRisco(r, it, onTroca) {
   const n = NIVEL[r.nivel];
-  const aplicar = (de, para) => { if (!it) return; const re = new RegExp(de.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); if (!re.test(it.titulo || '')) return toast('Não achei "' + de + '" no título.'); salvar(it.id, { titulo: it.titulo.replace(re, para) }); toast('Trocado no título: ' + de + ' → ' + para); render(); };
+  const trocar = (novo) => { if (onTroca) return onTroca(novo); salvar(it.id, { titulo: novo }); render(); };
+  const aplicar = (de, para) => { if (!it) return; const re = new RegExp(de.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); if (!re.test(it.titulo || '')) return toast('Não achei "' + de + '" no título.'); trocar(it.titulo.replace(re, para)); toast('Trocado no título: ' + de + ' → ' + para); };
   return h('div', { class: 'risco' },
     h('div', { class: 'row', style: 'gap:8px' }, h('span', { class: 'chip', style: `background:${n[1]};color:${n[2]};height:26px;font-size:12px` }, n[0]), h('span', { class: 'sub' }, n[3] + ' · ' + quando(r.em))),
     h('span', { style: 'font-size:14px' }, r.resumo),
@@ -1896,7 +1900,7 @@ function blocoRisco(r, it) {
       t.motivo ? h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;flex-basis:100%' }, t.motivo) : null))) : null,
     (r.titulosAjustados || []).length ? h('div', { class: 'stack', style: 'gap:6px' }, h('b', { style: 'font-size:13px' }, 'Títulos prontos ajustados (mesma ideia, mesma força):'),
       ...r.titulosAjustados.map((t) => h('div', { class: 'ltit' }, h('span', { class: 'ltt' }, t), h('div', { class: 'row', style: 'gap:4px' },
-        it ? h('button', { class: 'btn sm dark', onclick: () => { salvar(it.id, { titulo: t }); toast('Título trocado.'); render(); } }, 'Usar este') : null,
+        it ? h('button', { class: 'btn sm dark', onclick: () => { trocar(t); toast('Título trocado.'); } }, 'Usar este') : null,
         h('button', { class: 'btn sm', onclick: async () => { try { await navigator.clipboard.writeText(t); toast('Copiado.'); } catch (e) { toast('Não consegui copiar.'); } } }, 'Copiar'), btnTrad(t))))) : null,
     r.ok.length ? h('span', { class: 'sub', style: 'font-weight:500;color:#8DECBD' }, 'Tranquilo: ' + r.ok.join(' · ')) : null,
     r.pontos.map((p) => h('div', { class: 'rponto' },
@@ -2167,7 +2171,7 @@ function pgCriar() {
   const rodar = async (pedido, rotulo) => {
     if (st.carregando) return; st.carregando = rotulo; st.res = null; render();
     setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
-    try { const r = await pedirTitulos(canal, pedido); st.res = { ...r, rotulo }; }
+    try { const r = await pedirTitulos(canal, pedido); st.res = { ...r, rotulo, pedido }; }
     catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
     st.carregando = false; render();
     setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
@@ -2210,6 +2214,7 @@ function pgCriar() {
         st.ideia || st.conseq || st.temas.length ? h('button', { class: 'modo', onclick: () => { S.cria = { modo: st.modo, ideia: '', conseq: '', temas: [], res: null }; render(); } }, 'Limpar') : null,
         h('button', { class: 'send', disabled: !!st.carregando, title: 'Gerar ' + MODOS[st.modo][1], 'aria-label': 'Gerar ' + MODOS[st.modo][1], onclick: ir }, ic('up'))))),
     faixaHoje(canal),
+    barraCesta(),
     S.verChips ? h('div', { class: 'sugs' },
       temasVis.map(({ cat, n, s }) => { const on = st.temas.includes(n);
         return h('button', { class: 'sugc' + (on ? ' on' : ''), title: s.melhor ? `Melhor: ${s.melhor.titulo} (${fmtK(vw(s.melhor))})` : 'Ainda não testado neste canal', onclick: () => { st.temas = on ? st.temas.filter((x) => x !== n) : [...st.temas, n].slice(-3); if (!on && st.temas.length > 1 && st.modo === 'titulos') st.modo = 'misturar'; render(); } }, h('small', null, cat), s.bons ? h('span', { class: 'ok' }) : null, n); }),
@@ -2475,7 +2480,7 @@ function linhaTitulos(canal, tits, x) {
   return h('div', { class: 'stack', style: 'gap:6px;margin-top:2px' }, tits.map((t) => h('div', { class: 'ltit' },
     h('span', { class: 'ltt' }, t),
     h('div', { class: 'row', style: 'gap:4px' },
-      h('button', { class: 'btn sm dark', title: S.dono ? 'Aprovar e agendar' : 'Enviar para a Livia aprovar', onclick: () => enviarTitulo(canal, { titulo: t, ideia: (x && (x.ideia || x.teoria || x.original)) || '', consequencia: (x && x.consequencia) || '', thumb: '' }) }, S.dono ? 'Aprovar' : 'Enviar'),
+      btnEscolher(canal, { titulo: t, ideia: (x && (x.ideia || x.teoria || x.original)) || '', consequencia: (x && x.consequencia) || '', thumb: '', origemCriacao: { modo: 'Criatividade' + (S.labAba ? ' · ' + ((ABAS_LAB.find((a) => a[0] === S.labAba) || [])[1] || '') : ''), ideia: (x && (x.teoria || x.original || x.ideia)) || '', conseq: (x && x.consequencia) || '', inspiracao: (x && (x.origem || x.base || x.baseado_em || x.por_que)) || '', formas: (x && x.novos) || [], em: Date.now(), por: eu() } }),
       h('button', { class: 'btn sm', title: 'Copiar', onclick: async () => { try { await navigator.clipboard.writeText(t); toast('Copiado.'); } catch (e) { toast('Não consegui copiar.'); } } }, 'Copiar'), btnTrad(t)))));
 }
 function cartaoCriativo(canal, x, origem, extra) {
@@ -2593,9 +2598,7 @@ function painelResultados(canal, st) {
   return h('section', { class: 'panel stack', id: 'resultados', style: 'gap:12px' },
     h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, `10 ${r.rotulo}`), h('button', { class: 'btn sm', onclick: () => { st.res = null; render(); } }, 'Fechar')),
     r.analise ? h('div', { class: 'banner', style: 'background:var(--soft);color:var(--ink)' }, h('b', null, 'Por que o vídeo clicou: '), r.analise) : null,
-    (st.marcados || []).length >= 2 ? h('div', { class: 'banner row', style: 'justify-content:space-between;background:rgba(77,124,255,.12);border-color:rgba(77,124,255,.4);color:#DCE5FF;position:sticky;top:10px;z-index:5' },
-      h('span', null, h('b', null, `${st.marcados.length} títulos marcados. `), 'A Livia escolhe um deles.'),
-      h('button', { class: 'btn sm dark', onclick: () => { const [p, ...resto] = st.marcados.map((k) => r.itens[k]); enviarTitulo(canal, p, resto); } }, ic('send', 14), `Enviar as ${st.marcados.length} opções`)) : null,
+    h('span', { class: 'sub', style: 'font-weight:400' }, 'Escolha os 3 melhores. Depois a Central checa o risco dos 3 e mostra qual ficou mais chocante, antes de aprovar.'),
     r.itens.map((it, k) => {
       const tit = h('input', { value: it.titulo, 'aria-label': 'Título ' + (k + 1), class: 'titin', oninput: (e) => { it.titulo = e.target.value; cont.textContent = e.target.value.length + '/100'; } });
       const cont = h('span', { class: 'sub' }, it.titulo.length + '/100');
@@ -2606,13 +2609,105 @@ function painelResultados(canal, st) {
         it.thumb ? h('div', { class: 'sub', style: 'font-weight:400;font-size:12px' }, h('b', null, 'Lower third: '), it.thumb) : null,
         it.por_que ? h('div', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'De onde veio: ' + it.por_que) : null,
         h('div', { class: 'row' },
-          h('button', { class: 'btn sm dark', onclick: () => enviarTitulo(canal, it) }, S.dono ? 'Aprovar e agendar' : 'Enviar para a Livia aprovar'),
-          S.dono ? null : h('button', { class: 'btn sm' + ((st.marcados || []).includes(k) ? ' ok' : ''), 'aria-pressed': (st.marcados || []).includes(k) ? 'true' : 'false', onclick: () => { const m = st.marcados || []; st.marcados = m.includes(k) ? m.filter((x) => x !== k) : [...m, k].slice(-3); render(); } }, (st.marcados || []).includes(k) ? [ic('check', 14), 'Opção marcada'] : 'Marcar como opção'),
+          btnEscolher(canal, { ...it, origemCriacao: origemDe(st) }),
           h('button', { class: 'btn sm', onclick: async () => { try { await navigator.clipboard.writeText(it.titulo); toast('Título copiado.'); } catch (e) { toast('Não consegui copiar.'); } } }, 'Copiar'),
           h('button', { class: 'btn sm', disabled: !!(st.riscoRod || {})[k], onclick: async () => { st.riscoRod = { ...(st.riscoRod || {}), [k]: true }; render(); try { it.risco = await checarRisco({ titulo: it.titulo, thumb: it.thumb, canal }, 'titulo'); } catch (e) { toast(e.message); } st.riscoRod[k] = false; render(); } }, (st.riscoRod || {})[k] ? 'Checando…' : it.risco ? 'Checar de novo' : 'Checar risco'),
           h('button', { class: 'btn sm', onclick: () => { st.ideia = it.ideia || st.ideia; st.conseq = it.consequencia || st.conseq; st.res = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Usar esta ideia e consequência')),
         it.risco ? blocoRisco(it.risco) : null);
     }));
+}
+
+/* ================= ESCOLHA DO TÍTULO: sempre 3, checados e comparados antes de aprovar ================= */
+function checadoPara(it, titulo) {
+  const r = it && it.risco && it.risco.titulo; if (r && normT(String(r.sobre || '')) === normT(String(titulo || ''))) return true;
+  const op = (it.opcoes || []).find((o) => normT(o.titulo) === normT(titulo || '')); return !!(op && op.risco);
+}
+function origemDe(st) {
+  return { modo: (st.res && st.res.rotulo) || st.modo || '', pedido: String((st.res && st.res.pedido) || '').slice(0, 1500), ideia: st.ideia || '', conseq: st.conseq || '', temas: st.temas || [], inspiracao: st.origem || '', em: Date.now(), por: eu() };
+}
+const naCesta = (t) => (S.cesta || []).some((x) => normT(x.titulo) === normT(t));
+function alternarCesta(canal, x) {
+  S.cesta = S.cesta || [];
+  if (S.cesta.length && S.cestaCanal !== canal) { S.cesta = []; toast('Os títulos escolhidos eram de outro canal: comecei de novo.'); }
+  S.cestaCanal = canal;
+  if (naCesta(x.titulo)) S.cesta = S.cesta.filter((y) => normT(y.titulo) !== normT(x.titulo));
+  else { if (S.cesta.length >= 3) return toast('Já tem 3 títulos escolhidos. Tire um para trocar.'); S.cesta.push({ ...x, titulo: String(x.titulo).trim(), risco: null }); }
+  render();
+}
+function btnEscolher(canal, x) {
+  const on = naCesta(x.titulo);
+  return h('button', { class: 'btn sm' + (on ? ' ok' : ' dark'), 'aria-pressed': on ? 'true' : 'false', onclick: () => alternarCesta(canal, x) }, on ? [ic('check', 14), 'Escolhido'] : `Escolher (${(S.cesta || []).length}/3)`);
+}
+function barraCesta() {
+  const c = S.cesta || []; if (!c.length) return null;
+  return h('div', { class: 'cesta' },
+    h('div', { class: 'stack', style: 'gap:2px;min-width:0;flex:1' }, h('b', null, `${c.length}/3 títulos escolhidos · ${S.cestaCanal || ''}`),
+      h('span', { class: 'sub', style: 'font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, c.length < 3 ? 'Escolha mais ' + (3 - c.length) + '. Depois a Central checa o risco e mostra qual é o mais forte.' : c.map((x) => x.titulo).join('  ·  '))),
+    h('button', { class: 'btn sm', onclick: () => { S.cesta = []; render(); } }, 'Limpar'),
+    h('button', { class: 'btn sm dark', disabled: c.length < 3, onclick: () => abrirComparar() }, ic('spark', 14), 'Checar e escolher'));
+}
+function abrirComparar() {
+  const canal = S.cestaCanal; const c = S.cesta.map((x) => ({ ...x }));
+  const est = c.map(() => ({ rod: true, r: null, erro: null, trocado: false }));
+  let rank = null, rankRod = false, rankErro = null;
+  const fundo = h('div', { class: 'modalfundo', onclick: (e) => { if (e.target === fundo) fundo.remove(); } });
+  const caixa = h('div', { class: 'modal panel', role: 'dialog', 'aria-label': 'Checar e escolher', style: 'width:min(880px,100%)' });
+  fundo.append(caixa); document.body.append(fundo);
+  const ranquear = async () => {
+    rankRod = true; rankErro = null; desenhar();
+    try {
+      const top = videosDe(canal).filter(validado).sort((a, b) => vw(b) - vw(a)).slice(0, 12).map((i) => `- ${i.titulo} (${fmtK(vw(i))})`).join('\n');
+      const p = `SKILL royal-youtube-strategist DA LIVIA:\n${skillTitulos()}\n\n---\nVocê decide qual destes 3 títulos do canal ${CH[canal].nome} vai dar MAIS CLIQUE: o mais chocante, com mais clickbait e o gatilho mental mais forte (curiosidade, raiva, medo de perder, humilhação, traição), comparando com o que já validou no canal:\n${top}\n\nTÍTULOS:\n${c.map((x, k) => k + ') ' + x.titulo).join('\n')}\n\nResponda SÓ com JSON: {"ordem":[índices do mais forte para o mais fraco],"motivos":["por que, em 1 frase em português, para o título 0","para o 1","para o 2"]}`;
+      const r = lerJSON(await gemini(p, { json: true, max: 1500 }));
+      const ordem = (r.ordem || []).map(Number).filter((k) => k >= 0 && k < c.length);
+      [0, 1, 2].forEach((k) => { if (!ordem.includes(k) && k < c.length) ordem.push(k); });
+      rank = { ordem, motivos: (r.motivos || []).map(String) };
+    } catch (e) { rankErro = e.message; }
+    rankRod = false; desenhar();
+  };
+  const checar = async (k) => {
+    est[k] = { ...est[k], rod: true, erro: null }; desenhar();
+    try { est[k].r = await checarRisco({ titulo: c[k].titulo, thumb: c[k].thumb, canal }, 'titulo'); } catch (e) { est[k].erro = e.message; }
+    est[k].rod = false; desenhar();
+  };
+  const escolher = (k) => {
+    const p = { ...c[k], risco: est[k].r, comparacao: { titulos: c.map((x, i) => ({ titulo: x.titulo, nivel: est[i].r ? est[i].r.nivel : null, posicao: rank ? rank.ordem.indexOf(i) + 1 : null, motivo: rank ? rank.motivos[i] || '' : '' })), em: Date.now() } };
+    fundo.remove(); enviarTitulo(canal, p, c.filter((_, i) => i !== k).map((x, i2) => ({ ...x })));
+  };
+  const desenhar = () => {
+    const prontos = est.every((e) => !e.rod);
+    caixa.replaceChildren(
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Checar e escolher o título'), h('button', { class: 'btn sm', 'aria-label': 'Fechar', onclick: () => fundo.remove() }, ic('x', 14))),
+      h('span', { class: 'sub', style: 'font-weight:400' }, '1. A Central checa o risco dos 3, comparando com os títulos de autoridade que estão no ar. 2. Se precisar, troque a palavra ou use um título ajustado. 3. A IA mostra qual ficou mais chocante e com mais gatilho. 4. Você escolhe.'),
+      ...(rank ? rank.ordem : c.map((_, k) => k)).map((k) => { const x = c[k]; const e = est[k]; const pos = rank ? rank.ordem.indexOf(k) : -1;
+        return h('div', { class: 'cmp' + (pos === 0 ? ' top' : '') },
+          h('div', { class: 'row', style: 'gap:8px;justify-content:space-between;align-items:flex-start' },
+            h('div', { class: 'stack', style: 'gap:6px' }, h('div', { class: 'row', style: 'gap:6px' }, pos === 0 ? h('span', { class: 'chip', style: 'background:rgba(255,138,80,.18);color:#FFC8A8' }, ic('bolt', 12), 'Mais forte') : pos > 0 ? h('span', { class: 'chip', style: 'background:rgba(255,255,255,.08);color:var(--ink2)' }, (pos + 1) + 'º') : null, e.trocado ? h('span', { class: 'chip', style: 'background:rgba(77,124,255,.15);color:#B4C6FF' }, 'Ajustado') : null),
+              h('b', { style: 'font-size:16px;line-height:1.35' }, x.titulo)), btnTrad(x.titulo)),
+          rank && rank.motivos[k] ? h('span', { class: 'sub', style: 'font-weight:500' }, rank.motivos[k]) : null,
+          e.rod ? h('div', { class: 'gerando', style: 'font-size:13px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), 'Checando o risco…')
+            : e.erro ? h('div', { class: 'row', style: 'gap:8px' }, h('span', { style: 'color:#FFB4A0;font-size:13px' }, 'Não deu certo: ' + e.erro), h('button', { class: 'btn sm', onclick: () => checar(k) }, 'Tentar de novo'))
+            : e.r ? blocoRisco(e.r, { titulo: x.titulo }, (novo) => { c[k].titulo = novo; est[k].trocado = true; rank = null; desenhar(); }) : null,
+          h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm ' + (pos === 0 ? 'ok' : 'dark'), disabled: !prontos || e.erro, onclick: () => escolher(k) }, S.dono ? 'Escolher este e aprovar' : 'Escolher este e enviar')));
+      }),
+      prontos ? h('div', { class: 'row', style: 'gap:8px;justify-content:flex-end' }, rankRod ? h('div', { class: 'gerando', style: 'font-size:13px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), 'Comparando qual é o mais forte…')
+        : h('button', { class: 'btn sm', onclick: ranquear }, ic('spark', 13), rank ? 'Comparar de novo' : 'Qual é o mais forte?'), rankErro ? h('span', { style: 'color:#FFB4A0;font-size:13px' }, rankErro) : null) : null);
+  };
+  desenhar();
+  (async () => { for (let k = 0; k < c.length; k++) await checar(k); ranquear(); })();
+}
+/* como o título nasceu: ideia, comando, temas, inspiração, os 3 títulos comparados e a checagem */
+function painelOrigem(it) {
+  const o = it.origemCriacao; const cmp = it.comparacao;
+  if (!o && !cmp && !it.ideia) return null;
+  const linha = (rot, v) => v ? h('div', { style: 'font-size:13.5px' }, h('b', null, rot + ': '), Array.isArray(v) ? v.join(', ') : v) : null;
+  return h('details', { class: 'panel gvdet', open: S.origemAberta ? true : null, ontoggle: (e) => { S.origemAberta = e.currentTarget.open; } },
+    h('summary', null, 'Como esse título nasceu'),
+    h('div', { class: 'stack', style: 'gap:8px;margin-top:12px' },
+      linha('Como foi gerado', o && o.modo), linha('Ideia', (o && o.ideia) || it.ideia), linha('Consequência', (o && o.conseq) || it.consequencia), linha('Temas', o && o.temas && o.temas.length ? o.temas : null),
+      linha('Inspiração', o && o.inspiracao), linha('Formas da mesma fofoca', o && o.formas && o.formas.length ? o.formas : null), linha('Quem gerou', o && o.por ? o.por + (o.em ? ' · ' + quando(o.em) : '') : null),
+      o && o.pedido ? h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer' }, 'Ver o comando enviado à IA'), h('pre', { style: 'white-space:pre-wrap;font-size:12px;max-height:220px;overflow:auto;margin:8px 0 0' }, o.pedido)) : null,
+      cmp && (cmp.titulos || []).length ? h('div', { class: 'stack', style: 'gap:6px' }, h('b', { style: 'font-size:13px' }, 'Os 3 títulos comparados'), ...cmp.titulos.map((t) => h('div', { class: 'gvv' }, h('span', { class: 'gvd ' + (t.nivel === 'alto' ? 'ruim' : t.nivel === 'medio' ? 'mediano' : 'bom') }), h('span', { class: 'gvt', style: 'white-space:normal' }, (t.posicao ? t.posicao + 'º · ' : '') + t.titulo + (t.motivo ? ' — ' + t.motivo : ''))))) : null));
 }
 function enviarTitulo(canal, it, extras) {
   extras = (extras || []).filter(Boolean);
@@ -2630,8 +2725,9 @@ function enviarTitulo(canal, it, extras) {
         if (it.titulo.length > 100) return toast('Encurte o título: o YouTube aceita até 100 caracteres.');
         const t0 = (st.temas || [])[0] || ''; const tr = t0 && TEMA_RE[t0] ? radar(canal).find((t) => TEMA_RE[t0].test(normT(t.nome))) : null; const temaNome = tr ? tr.nome : t0;
         const id = await criar({ fase: 'producao', etapa: 0, canal, titulo: it.titulo.trim(), thumb: thumb.value.trim(), ideia: it.ideia || st.ideia, consequencia: it.consequencia || st.conseq, angulo: it.consequencia || '', subnicho: temaNome, temas: st.temas || [], origemTitulo: it.por_que || '', pessoa: eu(), criadoPor: eu(), dataPost: sel.value,
-          tituloStatus: S.dono ? 'aprovado' : 'pendente', ...(S.dono ? { tituloAprovadoEm: Date.now() } : {}), tituloEnviadoEm: Date.now(), aprovacao: 'rascunho', tipo: 'Teste', pessoa: S.dono ? 'Livia' : eu(), ...(extras.length ? { opcoes: [it, ...extras].map((x) => ({ titulo: x.titulo.trim(), thumb: x.thumb || '', ideia: x.ideia || '', consequencia: x.consequencia || '' })) } : {}) });
-        st.marcados = [];
+          origemCriacao: it.origemCriacao || origemDe(st), ...(it.risco ? { risco: { titulo: it.risco } } : {}), ...(it.comparacao ? { comparacao: it.comparacao } : {}),
+          tituloStatus: S.dono ? 'aprovado' : 'pendente', ...(S.dono ? { tituloAprovadoEm: Date.now() } : {}), tituloEnviadoEm: Date.now(), aprovacao: 'rascunho', tipo: 'Teste', pessoa: S.dono ? 'Livia' : eu(), ...(extras.length ? { opcoes: [it, ...extras].map((x) => ({ titulo: x.titulo.trim(), thumb: x.thumb || '', ideia: x.ideia || '', consequencia: x.consequencia || '', ...(x.risco ? { risco: x.risco } : {}) })) } : {}) });
+        st.marcados = []; S.cesta = [];
         fundo.remove(); toast(S.dono ? 'Aprovado e agendado. Já pode fazer o roteiro.' : 'Enviado! Você recebe um aviso quando a Livia aprovar.');
         S.cria = { ...st, res: null }; S.sel = id; render();
       } }, S.dono ? 'Aprovar' : 'Enviar'))));
@@ -2702,7 +2798,7 @@ function pgFluxo() {
         h('span', { class: 'sub' }, 'Próximo passo: ', h('b', { style: 'color:var(--ink)' }, a.txt), a.quem ? ' · ' + a.quem : '')),
       h('h2', { style: 'font-size:22px;line-height:1.3' }, sel.titulo), btnTrad(sel.titulo),
       passosEl(sel)),
-    ...(tituloSt(sel) === 'aprovado' ? [painelGemini(sel), painelRisco(sel), editor(sel, 'pagina')] : [painelTitulo(sel), painelRisco(sel)]),
+    ...(tituloSt(sel) === 'aprovado' ? [painelOrigem(sel), painelGemini(sel), painelRisco(sel), editor(sel, 'pagina')] : [painelOrigem(sel), painelTitulo(sel), painelRisco(sel)]),
     linhaDoTempo(sel)
   ];
 }
@@ -2719,7 +2815,13 @@ function painelTitulo(it) {
     it.tituloNota && !pend ? h('div', { class: 'banner' }, h('b', null, 'Ajuste pedido: '), it.tituloNota) : null,
     S.dono ? h('div', { class: 'stack', style: 'gap:8px' }, h('label', { class: 'field' }, 'Pedir ajuste (opcional)', nota),
       h('div', { class: 'row' },
-        h('button', { class: 'btn ok', onclick: () => { { const esc = (it.opcoes || []).find((o) => normT(o.titulo) === normT(tit.value)); salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'aprovado', tituloAprovadoEm: Date.now(), tituloNota: '', ...(esc ? { thumb: esc.thumb || it.thumb, ideia: esc.ideia || it.ideia, consequencia: esc.consequencia || it.consequencia } : {}) }); } toast('Título aprovado. A pessoa já recebeu o aviso.'); } }, 'Aprovar título'),
+        h('button', { class: 'btn ok', onclick: async (ev) => {
+          const esc = (it.opcoes || []).find((o) => normT(o.titulo) === normT(tit.value));
+          /* checagem antes de aprovar: o título escolhido precisa ter passado pela checagem de risco */
+          if (!checadoPara(it, tit.value)) { const b = ev.currentTarget; b.disabled = true; b.textContent = 'Checando o risco antes…';
+            try { const r = await checarRisco({ ...it, titulo: tit.value.trim() }, 'titulo'); await salvar(it.id, { risco: { ...(it.risco || {}), titulo: r } }); toast('Checagem feita. Veja o resultado embaixo e aprove de novo.'); } catch (e) { toast(e.message); }
+            render(); return; }
+          salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'aprovado', tituloAprovadoEm: Date.now(), tituloNota: '', ...(esc ? { thumb: esc.thumb || it.thumb, ideia: esc.ideia || it.ideia, consequencia: esc.consequencia || it.consequencia } : {}) }); toast('Título aprovado. A pessoa já recebeu o aviso.'); } }, checadoPara(it, it.titulo) ? 'Aprovar título' : 'Checar e aprovar'),
         h('button', { class: 'btn warn', onclick: () => { if (!nota.value.trim()) return toast('Escreva o que ajustar.'); salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'ajustes', tituloNota: nota.value.trim() }); toast('Ajuste pedido.'); } }, 'Pedir ajuste'),
         h('button', { class: 'btn danger', onclick: () => { salvar(it.id, { fase: 'ideia', tituloStatus: 'recusado', dataPost: null }); toast('Título recusado (foi para o banco de ideias).'); } }, 'Recusar')))
       : h('div', { class: 'row' }, h('button', { class: 'btn dark', onclick: () => { salvar(it.id, { titulo: tit.value.trim(), tituloStatus: 'pendente', tituloEnviadoEm: Date.now() }); toast('Reenviado para a Livia.'); } }, pend ? 'Salvar título' : 'Reenviar para a Livia'),
@@ -2851,7 +2953,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22v';
+const VERSAO = '2026-12-22w';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -3022,7 +3124,7 @@ function linhaDoTempo(i) {
 }
 
 function aprovarTituloRapido(i) {
-  if ((i.opcoes || []).length) { S.sel = i.id; irPara('roteiro'); return; }
+  if ((i.opcoes || []).length || !checadoPara(i, i.titulo)) { S.sel = i.id; irPara('roteiro'); if (!checadoPara(i, i.titulo)) toast('Antes de aprovar, a checagem de risco: abri o roteiro.'); return; }
   salvar(i.id, { tituloStatus: 'aprovado', tituloAprovadoEm: Date.now(), tituloNota: '' }); toast('Título aprovado. ' + (i.criadoPor || 'A pessoa') + ' já recebeu o aviso.'); render();
 }
 /* notificações: o que é para mim (ação) + o que aconteceu nos meus roteiros */
