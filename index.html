@@ -2334,20 +2334,23 @@ Fofoca: "O Harry tem uma nova namorada"
 = "O Harry apareceu com uma mulher misteriosa" (o indício)
 = "O Harry quer uma mulher mais nova que a Meghan" (o desejo/motivo)
 
-OS ÂNGULOS do telefone sem fio (use 5 diferentes em cada fofoca):
-1. A CONSEQUÊNCIA: o que acontece por causa disso (divórcio, separação, perder os filhos, perder o título, ser expulsa, ficar sozinha).
-2. A CAUSA ou o que precisou acontecer para isso ser verdade.
-3. O INDÍCIO: o que as pessoas viram, notaram ou estranharam (em geral, não um detalhe de cena).
-4. O DESEJO ou o MOTIVO: o que ele ou ela quer de verdade.
-5. A RELAÇÃO: o que isso muda entre as pessoas (meio-irmãos, rivais, inimigos, "não é mais da família").
-6. A REAÇÃO de outra pessoa da família (o Rei, o William, a Kate, a Doria, o Thomas) que só faz sentido se for verdade.
+O TESTE DE CADA FORMA (se falhar, jogue fora):
+"Essa frase, sozinha, é a PREMISSA de um vídeo de 30 minutos?" Ela precisa afirmar um FATO NOVO sobre a vida deles (o que aconteceu, o que alguém fez, o que alguém é, o que alguém quer), que o público vai querer ver explicado.
+- PASSA: "O Harry pediu o divórcio", "Archie e Lili são meio-irmãos", "O Harry quer uma mulher mais nova", "O Harry doou o DNA", "A Meghan quer um bilionário", "O Rei cortou o Harry do testamento", "A Doria vai criar as crianças".
+- NÃO PASSA, é emoção ou reação: "O Harry ficou devastado", "A Meghan entrou em pânico", "A Kate ficou furiosa". Sentimento não é ideia de vídeo, é só o tempero do título.
+- NÃO PASSA, é falar da revelação em vez do fato: "O segredo foi revelado", "O passado obscuro veio à tona", "O Tom Bower revelou tudo", "O príncipe encontrou provas", "A imprensa descobriu". Diga QUAL é o fato.
+- NÃO PASSA, é vago: "A duquesa foi associada a figuras perigosas", "O casamento chegou ao fim definitivo" (prefira "O Harry pediu o divórcio").
+- NÃO PASSA, é cena ou objeto inventado: "o portão fechado", "a cadeira vazia", "a caixa de fotos".
 
-COMO ESCREVER:
-- Cada forma é uma FOFOCA completa com uma PESSOA como sujeito e um verbo: "O Harry pediu o divórcio", "A Kate se recusou a ficar na mesma sala que a Meghan".
-- Curta: 4 a 10 palavras. Simples como conversa de vizinha.
-- PROIBIDO descrever cenas, objetos ou lugares ("o portão fechado", "a cadeira vazia", "o vestido na loja", "a caixa de sapatos com fotos", "a fita cassete na garagem"). Isso é inventar, e não é fofoca.
-- PROIBIDO detalhe específico inventado: nomes de lugares, números, datas, marcas.
-- As fofocas centrais saem dos NOSSOS TÍTULOS abaixo (as histórias que já deram views).
+A FOFOCA CENTRAL também é um fato, não a fonte: em vez de "O Tom Bower expôs fotos secretas", escreva o que as fotos mostram: "A Meghan teve um passado com o Príncipe Andrew".
+
+COMO GIRAR O TELEFONE SEM FIO (cada forma é outro fato que leva à mesma conclusão):
+- O que isso CAUSA: "nova namorada" → "pediu o divórcio".
+- O que PRECISOU acontecer: "não é a mãe" → "o Harry doou o DNA".
+- O que as pessoas VIRAM: "nova namorada" → "apareceu com uma mulher misteriosa".
+- O que a pessoa QUER: "nova namorada" → "quer uma mulher mais nova".
+- O que isso FAZ DELES: "não é a mãe" → "são meio-irmãos".
+- O que OUTRA PESSOA DA FAMÍLIA FEZ por causa disso: "não é a mãe" → "o Rei pediu um exame das crianças".
 
 Já temos (não repita):
 ${base}
@@ -2358,8 +2361,8 @@ ${top}
 Temas do canal:
 ${temas}
 
-Crie ${n} fofocas centrais diferentes, cada uma com 5 formas, em português.
-Responda SÓ com JSON: {"rotulos":[{"original":"a fofoca central, curta","novos":["forma 1","forma 2","forma 3","forma 4","forma 5"],"exemplo_titulo":"um título em inglês no estilo dos nossos usando uma das formas","baseado_em":"o título nosso de onde saiu a fofoca"}]}`;
+Crie ${n} fofocas centrais diferentes, cada uma com 6 formas que passam no teste, em português.
+Responda SÓ com JSON: {"rotulos":[{"original":"a fofoca central, curta","novos":["forma 1","forma 2","forma 3","forma 4","forma 5","forma 6"],"exemplo_titulo":"um título em inglês no estilo dos nossos usando uma das formas","baseado_em":"o título nosso de onde saiu a fofoca"}]}`;
 async function gerarRotulos(canal) {
   if (S.rotCarregando) return; S.rotCarregando = true; render();
   try {
@@ -2370,7 +2373,7 @@ async function gerarRotulos(canal) {
     const p = PROMPT_INDIRETO(base, top, temas, 10);
     const r = lerJSON(await iaLivre(p, { json: true, max: 6000, forte: true }));
     const PROIB = /impost|fiscal|tribut|patente|marca registrada|registro de marca|consular|curadoria|ducado|duchy|trust|domic[ií]lio|contador|auditor|cart[oó]rio/i;
-    const novos = (r.rotulos || []).filter((x) => x && x.original && (x.novo || (x.novos || []).length)).map((x) => ({ ...x, novos: (x.novos || []).filter((t) => t && !PROIB.test(t) && !/^(o|a|os|as|um|uma)\s+(port[aã]o|cadeira|buqu[eê]|nome riscado|luz|vestido|corte|postura|colar|chap[eé]u|caixa|entrevista concedida|[aá]lbum|fita|bilhete|quarto|reserva|registro|mudan[cç]a de)/i.test(t)).slice(0, 6), novo: x.novo || ((x.novos || []).filter((t) => t && !PROIB.test(t))[0] || '') })).filter((x) => x.novo).map((x) => ({ novos: x.novos.map((t) => String(t).slice(0, 140)), base: String(x.baseado_em || '').slice(0, 160), original: String(x.original).slice(0, 160), novo: String(x.novo).slice(0, 200), por_que: String(x.como_leva || x.por_que || '').slice(0, 260), titulo: String(x.exemplo_titulo || '').slice(0, 140), ia: true, prov: S.ultimoProv || '' }));
+    const novos = (r.rotulos || []).filter((x) => x && x.original && (x.novo || (x.novos || []).length)).map((x) => ({ ...x, novos: (x.novos || []).filter((t) => t && !PROIB.test(t) && !/^(o|a|os|as|um|uma)\s+(port[aã]o|cadeira|buqu[eê]|nome riscado|luz|vestido|corte|postura|colar|chap[eé]u|caixa|entrevista concedida|[aá]lbum|fita|bilhete|quarto|reserva|registro|mudan[cç]a de)/i.test(t) && !/devastad|p[aâ]nico|chocad|furios|desesperad|em l[aá]grimas|perdeu o controle|revelou|revelad|veio [àa] tona|foi descobert|descobriu tudo|exp[oô]s|provas irrefut|segredo mais|associada a|chegou ao fim/i.test(t)).slice(0, 6), novo: x.novo || ((x.novos || []).filter((t) => t && !PROIB.test(t))[0] || '') })).filter((x) => x.novo && x.novos.length >= 2).map((x) => ({ novos: x.novos.map((t) => String(t).slice(0, 140)), base: String(x.baseado_em || '').slice(0, 160), original: String(x.original).slice(0, 160), novo: String(x.novo).slice(0, 200), por_que: String(x.como_leva || x.por_que || '').slice(0, 260), titulo: String(x.exemplo_titulo || '').slice(0, 140), ia: true, prov: S.ultimoProv || '' }));
     if (!novos.length) throw new Error('A IA não trouxe novos caminhos. Tente de novo.');
     const lista = novos; /* cada geração substitui a anterior da IA (os seus e os de base ficam) */
     S.iaDocs = { ...(S.iaDocs || {}), rotulos_ia: { lista, em: Date.now() } }; await salvarDoc('ia/rotulos_ia', { lista, em: Date.now() });
@@ -2760,7 +2763,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22p';
+const VERSAO = '2026-12-22q';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
