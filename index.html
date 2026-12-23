@@ -3202,7 +3202,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22zj';
+const VERSAO = '2026-12-23a';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -3285,7 +3285,12 @@ const FRASES = {
     ['Acredite que você pode e você já está no meio do caminho.', 'Theodore Roosevelt'],
   ],
 };
-const fraseIdx = () => { const p = periodo(); const d = new Date(); const dia = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); const lista = FRASES[p]; const n = lista.length; const mdc = (a, b) => (b ? mdc(b, a % b) : a); const passo = [5, 7, 11, 13].find((k) => mdc(k, n) === 1) || 1; return lista[(dia * passo + { manha: 0, tarde: 3, noite: 5 }[p]) % n]; }; /* passo primo com o tamanho da lista: passa por todas as frases, misturando Bíblia e livros */
+const fraseIdx = () => { /* alterna sempre: um período livro ou autor, o seguinte versículo; cada grupo gira por todas as suas frases */
+  const p = periodo(); const d = new Date(); const dia = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+  const k = dia * 3 + { manha: 0, tarde: 1, noite: 2 }[p];
+  const bib = FRASES[p].filter((f) => /Bíblia/.test(f[1])), liv = FRASES[p].filter((f) => !/Bíblia/.test(f[1]));
+  const lista = k % 2 === 1 ? liv : bib; const n = lista.length; const mdc = (a, b) => (b ? mdc(b, a % b) : a); const passo = [5, 7, 11, 13].find((x) => mdc(x, n) === 1) || 1;
+  return lista[(Math.floor(k / 2) * passo) % n]; };
 const autorDoMomento = () => fraseIdx()[1];
 function periodo() { const hr = new Date().getHours(); return hr >= 5 && hr < 12 ? 'manha' : hr >= 12 && hr < 18 ? 'tarde' : 'noite'; }
 function saudacao() { return { manha: 'Bom dia', tarde: 'Boa tarde', noite: 'Boa noite' }[periodo()]; }
