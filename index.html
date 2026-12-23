@@ -45,6 +45,7 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .cantes { background:rgba(255,107,107,.06); border-left:3px solid #FF6B6B; }
 .cdepois { background:rgba(61,214,140,.06); border-left:3px solid #3DD68C; }
 .aovivo{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:#FF8A8A}.aovivo i{width:7px;height:7px;border-radius:50%;background:#FF5A5A;animation:pulsa 1.4s infinite}@keyframes pulsa{0%,100%{opacity:1}50%{opacity:.25}}
+#olhoMet.on{color:#B4C6FF;background:rgba(77,124,255,.15)}
 </style>
 </head>
 <body>
@@ -368,7 +369,7 @@ input[type=checkbox]{accent-color:#5C88FF}
 </style>
 <div id="app">
 <nav id="nav" aria-label="Menu">
-<div class="brand"><b><i></i>central</b><button class="icobtn" id="sino" title="Notificações" aria-label="Notificações"><span data-ic="bell"></span></button></div>
+<div class="brand"><b><i></i>central</b><span class="row" style="gap:2px"><button class="icobtn" id="olhoMet" title="Ocultar métricas dos canais" aria-label="Ocultar métricas dos canais" aria-pressed="false"><span data-ic="eyeOff"></span></button><button class="icobtn" id="sino" title="Notificações" aria-label="Notificações"><span data-ic="bell"></span></button></span></div>
 <a data-g="criar"><span data-ic="home"></span>Início</a>
 <a data-g="roteiro"><span data-ic="flow"></span>Roteiros</a>
 <a data-g="agenda"><span data-ic="cal"></span>Agenda</a>
@@ -2105,6 +2106,29 @@ function cartaoGanhos() {
   return h('div', { class: 'stack', style: 'gap:0' }, olho, h('section', { class: 'gwrap' }, cRec, cGanhos));
 }
 /* olho de banco: esconde receita e ganhos no Início; fica lembrado neste aparelho, para cada pessoa */
+/* olho das métricas: esconde views, CTR, % assistido e multiplicadores em toda a Central (lembrado neste aparelho, por pessoa) */
+function metOcultas(novo) {
+  const k = 'central-ocultar-met:' + (S.nome || '');
+  try { if (novo !== undefined) localStorage.setItem(k, novo ? '1' : '0'); return localStorage.getItem(k) === '1'; }
+  catch (_) { if (novo !== undefined) S.metMem = novo; return !!S.metMem; }
+}
+const PAG_METRICAS = { metricas: 1, mensal: 1, relatorio: 1 };
+function atualizaOlhoMet() { const b = document.getElementById('olhoMet'); if (!b) return; const on = metOcultas();
+  b.replaceChildren(ic(on ? 'eye' : 'eyeOff')); b.title = on ? 'Mostrar métricas dos canais' : 'Ocultar métricas dos canais'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('on', on); }
+function mascararMetricas(raiz) {
+  const RX = [[/\d[\d.,]*\s*(?:mil|mi|M|k)?\s*(views|visualizações|visualizacoes)/gi, '••• $1'], [/CTR\s*(?:de\s*)?\d[\d.,]*\s*%/gi, 'CTR •••'],
+    [/\d[\d.,]*\s*%\s*(assistido|de retenção|retenção)/gi, '•••% $1'], [/\d[\d.,]*\s*×/g, '•×']];
+  const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT); const nos = []; while (w.nextNode()) nos.push(w.currentNode);
+  for (const n of nos) {
+    if (n.parentElement && n.parentElement.closest('input,textarea,select,.gwrap,script,style')) continue;
+    let t = n.nodeValue, t2 = t; RX.forEach(([r, x]) => { t2 = t2.replace(r, x); });
+    if (t2 === t && /^\s*[\d.,]+\s*(mil|mi)?\s*$/.test(t)) { // número sozinho com o rótulo ao lado (ex.: <b>12 mil</b><span>views…</span>)
+      const el = n.parentElement; const prox = (el && el.nextSibling ? el.nextSibling.textContent : '') || (n.nextSibling ? n.nextSibling.textContent : '');
+      if (/^\s*(views|visualiza|ctr|%|assistido|em 48h)/i.test(prox)) t2 = '•••';
+    }
+    if (t2 !== t) n.nodeValue = t2;
+  }
+}
 function valoresOcultos(novo) {
   const k = 'central-ocultar:' + (S.nome || '');
   try { if (novo !== undefined) localStorage.setItem(k, novo ? '1' : '0'); return localStorage.getItem(k) === '1'; }
@@ -3172,7 +3196,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22zh';
+const VERSAO = '2026-12-22zi';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -4811,9 +4835,11 @@ function render() {
   if (caidos.length && (S.admin || S.dono)) kids.push(h('div', { class: 'banner erro row', style: 'justify-content:space-between' },
     h('b', null, `YouTube desconectado (${caidos.map((c) => c.canal).join(', ')}) desde ${caidos.map((c) => fmtDia(String(c.ultimo_sync || '').slice(0, 10))).sort()[0]}. `),
     'Vídeos e números novos pararam de entrar. ', h('button', { class: 'btn sm dark', onclick: () => { S.page = 'metricas'; render(); } }, 'Reconectar agora')));
-  try { kids.push(...pg()); } catch (e) { console.error(e); kids.push(h('div', { class: 'banner erro' }, 'Algo deu errado nesta tela: ' + e.message)); }
+  if (metOcultas() && PAG_METRICAS[S.page]) kids.push(h('section', { class: 'panel stack', style: 'gap:10px;align-items:flex-start' }, h('h2', null, 'Métricas ocultas'), h('span', { class: 'sub', style: 'font-weight:400' }, 'Views, CTR, % assistido e projeções estão escondidos nesta tela. Clique no olho, ao lado do sino, para mostrar de novo.'), h('button', { class: 'btn sm', onclick: () => { metOcultas(false); atualizaOlhoMet(); render(); } }, ic('eye', 14), 'Mostrar métricas')));
+  else try { kids.push(...pg()); } catch (e) { console.error(e); kids.push(h('div', { class: 'banner erro' }, 'Algo deu errado nesta tela: ' + e.message)); }
   const novaTela = S._telaAnt !== S.page + '|' + (S.page === 'roteiro' ? S.sel || '' : ''); S._telaAnt = S.page + '|' + (S.page === 'roteiro' ? S.sel || '' : '');
   main.replaceChildren(...kids.filter((k) => k != null && k !== false));
+  if (metOcultas()) { mascararMetricas(main); const rc = document.getElementById('recentes'); if (rc) mascararMetricas(rc); }
   if (novaTela) { main.classList.remove('entrar'); void main.offsetWidth; main.classList.add('entrar'); clearTimeout(S._tEntrar); S._tEntrar = setTimeout(() => main.classList.remove('entrar'), 900); }
   marcarNav(); marcarSino(); marcarRecentes();
   if (S.aberto) { const it = S.itens.find((i) => i.id === S.aberto); if (it && !sheet.contains(document.activeElement)) { const y = sheet.scrollTop; abrir(S.aberto); sheet.scrollTop = y; } }
@@ -4914,6 +4940,8 @@ async function iniciar() {
   me.replaceChildren(h('div', { class: 'mecard' }, avatarDe(S.nome, 'av'), h('span', { class: 'tx' }, h('b', null, S.nome), h('span', null, S.dono ? 'Gerente geral' : 'Roteirista')),
     h('button', { class: 'icobtn', title: 'Sair', 'aria-label': 'Sair', onclick: sair }, ic('logout', 17))));
   document.getElementById('sino').onclick = (e) => { e.stopPropagation(); abrirNotificacoes(); };
+  document.getElementById('olhoMet').onclick = () => { metOcultas(!metOcultas()); atualizaOlhoMet(); render(); toast(metOcultas() ? 'Métricas ocultas em toda a Central.' : 'Métricas visíveis.'); };
+  atualizaOlhoMet();
   S.db = criarDb();
   main.replaceChildren(h('div', { class: 'empty' }, 'Carregando os dados da equipe…'));
   const fim = setTimeout(() => { if (!S.carregado) { S.carregado = true; render(); } }, 10000);
