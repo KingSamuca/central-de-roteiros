@@ -3172,7 +3172,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22zg';
+const VERSAO = '2026-12-22zh';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -3552,7 +3552,7 @@ function cenariosMes(canal, mes) {
 }
 function blocoCenarios(canal, mes) {
   const c = cenariosMes(canal, mes); const verRev = pode('receita');
-  if (!c) return h('span', { style: 'font-size:13px;color:var(--mute)' }, 'Projeção do mês: conecte este canal ao YouTube (Números → Métricas). Ela usa as views e a receita do canal inteiro dia a dia, e não só dos vídeos novos.');
+  if (!c) return h('span', { style: 'font-size:13px;color:var(--mute)' }, 'Projeção do mês: conecte este canal ao YouTube (Números → Métricas). Ela usa as views ' + (pode('receita') ? 'e a receita ' : '') + 'do canal inteiro dia a dia, e não só dos vídeos novos.');
   const lin = (nome, x, cor) => h('tr', null, h('td', null, h('b', { style: 'color:' + cl(cor) }, nome)), h('td', null, fmtK(x.views) + ' views'), h('td', { class: 'sub' }, `~${fmtK(x.diario)}/dia daqui pra frente`), verRev ? h('td', null, h('b', null, brl(x.rev))) : null);
   return h('div', { class: 'stack', style: 'gap:6px;font-size:13px' },
     h('span', null, h('b', null, 'Projeção do mês'), ` · até agora (${c.dias} de ${c.diasMes} dias, dados até ${fmtDia(c.ultimo)}${c.est.length ? ', ' + c.est.map((d) => d.slice(8, 10) + '/' + d.slice(5, 7)).join(' e ') + ' estimado' + (c.est.length > 1 ? 's' : '') + ' pelo contador do canal' : ''}): ${fmtK(c.views)} views` + (verRev ? ` e ${brl(c.rev)} · RPM ${brl(c.rpm).replace('R$ ', 'R$ ')}` : '')),
@@ -3909,7 +3909,7 @@ function pgEquipe() {
 function aberto(el) { if (el && el.tagName === 'DETAILS') el.open = true; return el; }
 function pgRelatorio() {
   const leit = leituraSemana();
-  return [cabecalho('Views e faturamento contra a meta, e a estratégia de cada canal.', 'Relatório e estratégia'),
+  return [cabecalho(pode('receita') ? 'Views e faturamento contra a meta, e a estratégia de cada canal.' : 'Views contra a meta e a estratégia de cada canal.', 'Relatório e estratégia'),
     aberto(painelRelatorio(segunda(0))),
     leit.length ? h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:8px' }, h('h2', null, 'Leitura dos temas'), leit.map(([cn, cor, txt]) => h('div', { class: 'row', style: 'gap:8px;flex-wrap:nowrap' }, chipC(cn), h('span', { style: 'font-size:13px;color:' + cl(cor) }, txt)))) : null,
     pode('estrategia') ? painelEstrategia() : null];
@@ -4187,7 +4187,7 @@ function naAgenda(canal, pred) {
 function painelVoltar(f) {
   const lista = CANAIS.filter((c) => !c.novo && (f === 'Todos' || c.id === f)).flatMap((c) => voltarLista(c.id).map((x) => ({ ...x, canal: c.id })));
   return h('div', { class: 'panel', style: 'border-left:4px solid #1D4F91;display:flex;flex-direction:column;gap:10px' },
-    h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row' }, chip('#E7F0FB', '#1D4F91', 'Pronto pra voltar'), h('span', { style: 'font-size:14px' }, 'Só vídeos validados, com 3+ semanas, de temas sem vídeo validado recente e que ainda não foram remodelados. O plano encaixa sozinho, maior receita primeiro.')), h('span', { class: 'sub' }, lista.length + (lista.length === 1 ? ' vídeo' : ' vídeos'))),
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row' }, chip('#E7F0FB', '#1D4F91', 'Pronto pra voltar'), h('span', { style: 'font-size:14px' }, 'Só vídeos validados, com 3+ semanas, de temas sem vídeo validado recente e que ainda não foram remodelados. O plano encaixa sozinho, ' + (pode('receita') ? 'maior receita primeiro' : 'o que mais dá views primeiro') + '.')), h('span', { class: 'sub' }, lista.length + (lista.length === 1 ? ' vídeo' : ' vídeos'))),
     lista.length ? h('div', { class: 'scroll' }, h('table', null,
       h('thead', null, h('tr', null, ['Canal', 'Vídeo validado', 'Tema', 'Views', 'CTR', '% assistido', 'Agenda'].map((t) => h('th', null, t)))),
       h('tbody', null, lista.map((x) => h('tr', null,
@@ -4621,7 +4621,7 @@ function painelYouTube() {
     h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Métricas automáticas do YouTube'),
       (st.canais || []).length ? h('button', { class: 'btn sm dark', disabled: !!S.ytSync, onclick: () => sincronizarYT() }, S.ytSync ? 'Sincronizando…' : 'Sincronizar agora') : null),
     S.ytMsg ? h('div', { class: 'banner' }, S.ytMsg) : null,
-    h('span', { class: 'sub', style: 'font-weight:400' }, 'Conectado, cada canal atualiza sozinho (a cada 6 horas, quando alguém abre a Central): views, CTR, % assistido, receita, RPM, views de 48h, horário de postagem e onde o público sai. Vídeo novo entra sozinho. O CSV continua funcionando.'),
+    h('span', { class: 'sub', style: 'font-weight:400' }, 'Conectado, cada canal atualiza sozinho (a cada 6 horas, quando alguém abre a Central): views, CTR, % assistido, ' + (pode('receita') ? 'receita, RPM, ' : '') + 'views de 48h, horário de postagem e onde o público sai. Vídeo novo entra sozinho. O CSV continua funcionando.'),
     !S.yt ? h('span', { class: 'sub' }, 'Carregando…') : st.erro ? h('span', { class: 'sub', style: 'color:light-dark(#A12626,#DBACAC)' }, st.erro)
       : !st.configurado ? h('details', null, h('summary', { style: 'cursor:pointer;font-weight:600;font-size:14px' }, 'Falta uma configuração única (10 minutos, feita pelo dono da conta Google)'),
         h('ol', { style: 'font-size:14px;line-height:1.55;margin:10px 0 0;padding-left:20px' },
