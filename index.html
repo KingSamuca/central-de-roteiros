@@ -484,6 +484,12 @@ const CANAIS = [
   { id: 'PG', nome: 'The Palace Gazette', cor: '#38D9A9', bg: '#DDF4EE', fg: '#087453', novo: true, rot: 'Vitória', ed: 'Vitória' }
 ];
 const CH = Object.fromEntries(CANAIS.map((c) => [c.id, c]));
+const CANAIS_TODOS = CANAIS.slice();
+/* canais que cada pessoa vê (Equipe → Canais). A administradora vê todos. Os outros canais somem das telas,
+   mas continuam servindo de referência para a IA (os canais novos aprendem com os títulos validados do TDS e do TCW). */
+const canaisDaPessoa = () => { if (S.admin) return CANAIS_TODOS.map((c) => c.id); const v = (S.perms || {}).canais; return Array.isArray(v) && v.length ? v.filter((x) => CH[x]) : CANAIS_TODOS.map((c) => c.id); };
+const canalVisivel = (id) => canaisDaPessoa().includes(id);
+function aplicarCanais() { const v = canaisDaPessoa(); CANAIS.splice(0, CANAIS.length, ...CANAIS_TODOS.filter((c) => v.includes(c.id))); if (S.itensTodos) S.itens = S.itensTodos.filter((i) => !i.canal || canalVisivel(i.canal)); }
 const META = 2;
 const ETAPAS = ['A fazer', 'Roteiro', 'Revisão · Livia', 'Voz', 'Edição', 'Agendado', 'Postado'];
 const TIPOS = { Remodelagem: ['#E6F4EA', '#24642F'], Funciona: ['#E7F0FB', '#1D4F91'], Teste: ['#FFF1DB', '#8A4B00'], Validada: ['#ECEDF0', '#3B3F48'] };
@@ -1618,7 +1624,7 @@ const CATEGORIAS = [
 ];
 const TEMA_RE = Object.fromEntries(CATEGORIAS.flatMap((c) => c.temas.map(([n, re]) => [n, re])));
 const fonteCanais = (canal) => (CH[canal] && CH[canal].novo ? ['TDS', 'TCW'] : [canal]);
-const videosDe = (canal) => S.itens.filter((i) => fonteCanais(canal).includes(i.canal) && i.fase === 'producao' && vw(i) > 0);
+const videosDe = (canal) => (S.itensTodos || S.itens).filter((i) => fonteCanais(canal).includes(i.canal) && i.fase === 'producao' && vw(i) > 0);
 const ehBom = (i) => classeVideo(i) === 'bom' || vw(i) >= 50000;
 function statsTema(canal, nome) {
   const re = TEMA_RE[nome]; const vs = videosDe(canal).filter((i) => re.test(normT((i.subnicho || '') + ' ' + i.titulo)));
@@ -1762,7 +1768,7 @@ async function pedirTitulos(canal, pedido) {
 }
 
 /* ---------- estado da tela Títulos ---------- */
-function canalAtivo() { if (!S.canalAtivo) { try { S.canalAtivo = localStorage.getItem('central-canal') || ''; } catch (e) { /* sem storage */ } } return CH[S.canalAtivo] ? S.canalAtivo : 'TDS'; }
+function canalAtivo() { if (!S.canalAtivo) { try { S.canalAtivo = localStorage.getItem('central-canal') || ''; } catch (e) { /* sem storage */ } } return CH[S.canalAtivo] && canalVisivel(S.canalAtivo) ? S.canalAtivo : (CANAIS[0] || CANAIS_TODOS[0]).id; }
 function escolherCanal(c) { S.canalAtivo = c; try { localStorage.setItem('central-canal', c); } catch (e) { /* sem storage */ } S.cria = { ...(S.cria || {}), temas: [], res: null, dia: null, origem: null }; render(); }
 const cria = () => (S.cria = S.cria || { ideia: '', conseq: '', temas: [], res: null, carregando: false });
 function proximosDias(canal, n) {
@@ -2549,7 +2555,7 @@ async function gerarRotulos(canal) {
   if (S.rotCarregando) return; S.rotCarregando = true; render();
   try {
     const base = rotulosDoCanal(canal).map((r) => `- "${r.original}" = ${(r.novos && r.novos.length ? r.novos : [r.novo]).map((t) => '"' + t + '"').join(' = ')}`).join('\n');
-    const todosT = S.itens.filter((i) => i.fase === 'producao' && i.titulo && vw(i) && ['TDS', 'TCW', canal].includes(i.canal)).sort((a, b) => vw(b) - vw(a));
+    const todosT = (S.itensTodos || S.itens).filter((i) => i.fase === 'producao' && i.titulo && vw(i) && ['TDS', 'TCW', canal].includes(i.canal)).sort((a, b) => vw(b) - vw(a));
     const top = [...new Map(todosT.map((i) => [normT(i.titulo), i])).values()].slice(0, 140).map((i) => `- [${i.canal}] ${i.titulo} (${fmtK(vw(i))})`).join('\n');
     const temas = radar(canal).map((t) => '- ' + t.nome + ' (' + t.st + ')').join('\n');
     const p = PROMPT_INDIRETO(base, top, temas, 10, contextoReal(canal));
@@ -3196,7 +3202,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-22zi';
+const VERSAO = '2026-12-22zj';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -3528,7 +3534,7 @@ document.getElementById('nav').addEventListener('click', (e) => { const a = e.ta
 window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if ((PAGES.includes(p) || GRUPOS[p]) && p !== S.page) irPara(p); });
 
 function filtros(onPick, lista) {
-  return h('div', { class: 'row' }, (lista || ['Todos', 'TDS', 'TCW', 'RC', 'PG']).map((f) => h('button', { class: 'pill' + (S.filtro === f ? ' on' : ''), onclick: () => { S.filtro = f; onPick ? onPick() : render(); } }, f)));
+  return h('div', { class: 'row' }, (lista || ['Todos', ...CANAIS.map((c) => c.id)]).map((f) => h('button', { class: 'pill' + (S.filtro === f ? ' on' : ''), onclick: () => { S.filtro = f; onPick ? onPick() : render(); } }, f)));
 }
 function cabecalho(sub, titulo, ...extra) {
   return h('header', { class: 'head' }, h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span', { class: 'sub' }, sub), h('h1', null, titulo)), h('div', { class: 'row' }, extra));
@@ -3657,7 +3663,7 @@ function pgAgenda() {
         S.mesAg ? h('button', { class: 'pill', onclick: () => { S.mesAg = 0; render(); } }, 'Hoje') : null),
       h('span', { class: 'sub' }, 'Clique num dia para criar os títulos ou trocar o tema.')),
     resumoMesCanais(mes),
-    h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row' }, Object.keys(SLOT).map(chipSlot)), filtros(null, ['Todos', 'TDS', 'TCW'])),
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', { class: 'row' }, Object.keys(SLOT).map(chipSlot)), filtros(null, ['Todos', ...CANAIS.filter((c) => !c.novo).map((c) => c.id)])),
     h('div', { class: 'scroll' }, h('div', { class: 'cal' }, ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((n) => h('span', { class: 'calh' }, n)), cel))
   ];
 }
@@ -3925,7 +3931,11 @@ function pgEquipe() {
     h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:0' }, (Array.isArray(S.equipe) ? S.equipe : []).map((u) => h('div', { class: 'eq' },
       h('div', { style: 'min-width:180px' }, h('b', null, u.nome || 'Sem nome'), h('div', { class: 'sub' }, u.admin ? 'Administradora: vê tudo' : 'Equipe')),
       u.admin ? null : h('div', { class: 'perms' }, PERMS.map(([k, nome, dica, padrao]) => { const v = (u.perms || {})[k]; const on = v === true || (v == null && padrao);
-        return h('label', { class: 'perm', title: dica }, h('input', { type: 'checkbox', checked: on, onchange: (e) => salvarPerm(u, k, e.target.checked) }), h('span', null, nome)); }))))),
+        return h('label', { class: 'perm', title: dica }, h('input', { type: 'checkbox', checked: on, onchange: (e) => salvarPerm(u, k, e.target.checked) }), h('span', null, nome)); }),
+        (() => { const sel = Array.isArray((u.perms || {}).canais) && u.perms.canais.length ? u.perms.canais : CANAIS_TODOS.map((c) => c.id);
+          return h('div', { class: 'row', style: 'gap:6px;flex-basis:100%;margin-top:4px' }, h('span', { class: 'sub', style: 'font-size:12px' }, 'Canais que vê:'),
+            ...CANAIS_TODOS.map((c) => { const on = sel.includes(c.id); return h('button', { class: 'pill' + (on ? ' on' : ''), style: on ? `border-color:${c.cor};color:${c.cor}` : '', title: on ? 'Clique para esconder ' + c.nome : 'Clique para mostrar ' + c.nome,
+              onclick: () => { const novo = on ? sel.filter((x) => x !== c.id) : [...sel, c.id]; if (!novo.length) return toast('A pessoa precisa ver pelo menos um canal.'); salvarPerm(u, 'canais', novo.length === CANAIS_TODOS.length ? null : CANAIS_TODOS.map((x) => x.id).filter((x) => novo.includes(x))); } }, c.id); })); })())))),
     h('span', { class: 'sub' }, 'Quem ainda não tem conta no KGD Cloud aparece aqui depois que o Samuel aprovar o cadastro. Por padrão a equipe vê métricas, estratégia e comentários, e não vê receita nem o relatório.')];
 }
 
@@ -4934,7 +4944,7 @@ async function iniciar() {
   const { data: euInfo, error } = await sb.rpc('kgd_roteiros_eu');
   if (error) return telaLogin('Não consegui verificar sua conta: ' + error.message);
   if (!euInfo || !euInfo.membro) { await sb.auth.signOut(); return telaLogin('Sua conta ainda não foi aprovada. Peça para a Livia (ou o Samuel) liberar seu acesso no KGD Cloud.'); }
-  S.nome = euInfo.nome || 'Equipe'; S.dono = !!euInfo.aprovador; S.admin = !!euInfo.admin; S.perms = euInfo.perms || {}; S.podeEscrever = true; aplicarPermissoesNav(); carregarFin();
+  S.nome = euInfo.nome || 'Equipe'; S.dono = !!euInfo.aprovador; S.admin = !!euInfo.admin; S.perms = euInfo.perms || {}; S.podeEscrever = true; aplicarCanais(); aplicarPermissoesNav(); carregarFin();
   document.getElementById('nav').style.display = ''; main.style.marginLeft = '';
   const me = document.getElementById('me');
   me.replaceChildren(h('div', { class: 'mecard' }, avatarDe(S.nome, 'av'), h('span', { class: 'tx' }, h('b', null, S.nome), h('span', null, S.dono ? 'Gerente geral' : 'Roteirista')),
@@ -4945,7 +4955,7 @@ async function iniciar() {
   S.db = criarDb();
   main.replaceChildren(h('div', { class: 'empty' }, 'Carregando os dados da equipe…'));
   const fim = setTimeout(() => { if (!S.carregado) { S.carregado = true; render(); } }, 10000);
-  S.db.collection('itens').onSnapshot((snap) => { S.itens = snap.docs.map((d) => ({ id: d.id, ...d.data() })); vigiarMudancas(); if (!S.carregado) { S.carregado = true; clearTimeout(fim); render(); } else refresh(); }, (e) => { clearTimeout(fim); S.carregado = true; toast('Erro ao ler os dados: ' + (e && e.message || '')); render(); });
+  S.db.collection('itens').onSnapshot((snap) => { S.itensTodos = snap.docs.map((d) => ({ id: d.id, ...d.data() })); S.itens = S.itensTodos.filter((i) => !i.canal || canalVisivel(i.canal)); vigiarMudancas(); if (!S.carregado) { S.carregado = true; clearTimeout(fim); render(); } else refresh(); }, (e) => { clearTimeout(fim); S.carregado = true; toast('Erro ao ler os dados: ' + (e && e.message || '')); render(); });
   S.db.collection('fichas').onSnapshot((snap) => { S.fichas = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
   S.db.collection('mensal').onSnapshot((snap) => { S.mensal = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
   S.db.collection('ia').onSnapshot((snap) => { S.iaDocs = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); }, () => {});
