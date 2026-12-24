@@ -2333,6 +2333,7 @@ function pgCriar() {
         Object.entries(MODOS).map(([k, [icn, nome]]) => h('button', { class: 'modo' + (st.modo === k ? ' on' : ''), onclick: () => { st.modo = k; if (k === 'sugerir') return ir(); render(); } }, ic(icn, 16), nome)),
         h('button', { class: 'modo' + (S.verChips ? ' on' : ''), title: 'Escolher temas do canal para usar ou misturar', onclick: () => { S.verChips = !S.verChips; render(); } }, ic('plus', 16), st.temas.length ? `Temas (${st.temas.length})` : 'Temas'),
         st.ideia || st.conseq || st.temas.length ? h('button', { class: 'modo', onclick: () => { S.cria = { modo: st.modo, ideia: '', conseq: '', temas: [], res: null }; render(); } }, 'Limpar') : null,
+        h('button', { class: 'modo', title: 'Você já tem o título pronto: escreva e siga para as próximas etapas', onclick: () => abrirTituloPronto(canal) }, ic('edit', 16), 'Já tenho o título'),
         historicoGer().length ? h('button', { class: 'modo', title: 'As últimas gerações de títulos, com a ideia e a consequência usadas', onclick: () => abrirHistorico(canal) }, ic('clock', 16), 'Histórico') : null,
         h('button', { class: 'send', disabled: !!st.carregando, title: 'Gerar ' + MODOS[st.modo][1], 'aria-label': 'Gerar ' + MODOS[st.modo][1], onclick: ir }, ic('up'))))),
     faixaHoje(canal),
@@ -2858,7 +2859,9 @@ function abrirComparar(opt) {
           e.rod ? h('div', { class: 'gerando', style: 'font-size:13px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), 'Checando o risco…')
             : e.erro ? h('div', { class: 'row', style: 'gap:8px' }, h('span', { style: 'color:#FFB4A0;font-size:13px' }, 'Não deu certo: ' + e.erro), h('button', { class: 'btn sm', onclick: () => checar(k) }, 'Tentar de novo'))
             : e.r ? blocoRisco(e.r, { titulo: x.titulo }, (novo) => { c[k].titulo = novo; est[k].trocado = true; rank = null; desenhar(); }) : null,
-          h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm ' + (pos === 0 ? 'ok' : 'dark'), disabled: !prontos || e.erro || e.editando || !e.r, onclick: () => escolher(k) }, 'Escolher este e aprovar')));
+          h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn sm ' + (pos === 0 ? 'ok' : 'dark'), disabled: !prontos || e.erro || e.editando || !e.r, onclick: () => escolher(k) }, 'Escolher este e aprovar'),
+            e.erro && S.dono ? h('button', { class: 'btn sm', onclick: () => escolher(k) }, 'Aprovar sem a checagem') : null,
+            (() => { const pq = e.editando ? 'Salve a edição para liberar.' : e.rod ? 'Esperando a checagem deste título.' : !prontos ? 'Esperando a checagem dos outros títulos.' : e.erro ? 'A checagem falhou: tente de novo' + (S.dono ? ' ou aprove sem a checagem.' : '.') : !e.r ? 'Falta checar este título.' : ''; return pq ? h('span', { class: 'sub', style: 'font-weight:400;font-size:12.5px' }, pq) : null; })()));
       }),
       prontos ? h('div', { class: 'row', style: 'gap:8px;justify-content:flex-end' }, rankRod ? h('div', { class: 'gerando', style: 'font-size:13px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), 'Comparando qual é o mais forte…')
         : h('button', { class: 'btn sm', onclick: ranquear }, ic('spark', 13), rank ? 'Comparar de novo' : 'Qual é o mais forte?'), rankErro ? h('span', { style: 'color:#FFB4A0;font-size:13px' }, rankErro) : null) : null);
@@ -2879,6 +2882,38 @@ function painelOrigem(it) {
       o && o.pedido ? h('details', null, h('summary', { class: 'sub', style: 'cursor:pointer' }, 'Ver o comando enviado à IA'), h('pre', { style: 'white-space:pre-wrap;font-size:12px;max-height:220px;overflow:auto;margin:8px 0 0' }, o.pedido)) : null,
       cmp && (cmp.titulos || []).length ? h('div', { class: 'stack', style: 'gap:6px' }, h('b', { style: 'font-size:13px' }, 'Os 3 títulos comparados'), ...cmp.titulos.map((t) => h('div', { class: 'gvv' }, h('span', { class: 'gvd ' + (t.nivel === 'alto' ? 'ruim' : t.nivel === 'medio' ? 'mediano' : 'bom') }), h('span', { class: 'gvt', style: 'white-space:normal' }, (t.posicao ? t.posicao + 'º · ' : '') + t.titulo + (t.motivo ? ' — ' + t.motivo : ''))))) : null));
 }
+/* título pronto: escreve, checa o risco (opcional) e segue para aprovar/agendar, sem gerar nada */
+function abrirTituloPronto(canal) {
+  const st = cria(); let risco = null, rod = false, erro = null;
+  const fundo = h('div', { class: 'modalfundo', onclick: (e) => { if (e.target === fundo) fundo.remove(); } });
+  const caixa = h('div', { class: 'modal panel', role: 'dialog', 'aria-label': 'Já tenho o título', style: 'width:min(760px,100%)' });
+  fundo.append(caixa); document.body.append(fundo);
+  const tit = h('textarea', { class: 'edtit', rows: 2, placeholder: 'Cole ou escreva o título pronto', value: S.tituloPronto || '' });
+  const conta = h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' });
+  const ideia = h('input', { placeholder: 'Ideia (opcional): de onde veio esse título', value: st.ideia || '' });
+  const thumb = h('input', { placeholder: 'Lower third (opcional, 2 a 4 palavras)' });
+  const atual = () => tit.value.replace(/\s+/g, ' ').trim();
+  const corConta = () => { const n = atual().length; conta.textContent = `${n}/100 caracteres`; conta.style.color = n > 100 ? '#FFA8A8' : ''; S.tituloPronto = tit.value; };
+  tit.oninput = () => { corConta(); risco = null; erro = null; desenharRisco(); };
+  const areaRisco = h('div', { class: 'stack', style: 'gap:8px' });
+  const desenharRisco = () => areaRisco.replaceChildren(...[
+    rod ? h('div', { class: 'gerando', style: 'font-size:13px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), 'Checando o risco…') : null,
+    erro ? h('span', { style: 'color:#FFB4A0;font-size:13px' }, 'A checagem não deu certo: ' + erro + '. Você pode seguir mesmo assim.') : null,
+    risco ? blocoRisco(risco, { titulo: atual() }, (novo) => { tit.value = novo; corConta(); risco = null; checar(); }) : null].filter(Boolean));
+  const checar = async () => { if (!atual()) return toast('Escreva o título.'); rod = true; erro = null; desenharRisco();
+    try { risco = await checarRisco({ titulo: atual(), thumb: thumb.value.trim(), canal }, 'titulo'); } catch (e) { erro = e.message; } rod = false; desenharRisco(); };
+  const seguir = () => { const t = atual(); if (!t) return toast('Escreva o título.'); if (t.length > 100) return toast('Encurte o título: o YouTube aceita até 100 caracteres.');
+    fundo.remove(); S.tituloPronto = '';
+    enviarTitulo(canal, { titulo: t, thumb: thumb.value.trim(), ideia: ideia.value.trim(), ...(risco ? { risco } : {}), origemCriacao: { modo: 'título pronto (escrito à mão)', ideia: ideia.value.trim(), conseq: '', temas: [], inspiracao: '', pedido: '', em: Date.now(), por: eu() } }, []); };
+  caixa.append(
+    h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Já tenho o título · ' + CH[canal].nome), h('button', { class: 'btn sm', 'aria-label': 'Fechar', onclick: () => fundo.remove() }, ic('x', 14))),
+    h('span', { class: 'sub', style: 'font-weight:400' }, 'Escreva o título que você já tem. Se quiser, a Central checa o risco antes. Depois é só escolher o dia e ' + (S.dono ? 'aprovar.' : 'enviar para a Livia.')),
+    h('label', { class: 'field' }, 'Título', tit), conta,
+    h('label', { class: 'field' }, 'Lower third', thumb), h('label', { class: 'field' }, 'Ideia', ideia),
+    areaRisco,
+    h('div', { class: 'row', style: 'gap:8px;justify-content:flex-end' }, h('button', { class: 'btn', onclick: checar }, ic('spark', 14), 'Checar o risco'), h('button', { class: 'btn ok', onclick: seguir }, S.dono ? 'Seguir para aprovar' : 'Seguir para enviar')));
+  corConta(); setTimeout(() => tit.focus(), 0);
+}
 function enviarTitulo(canal, it, extras) {
   extras = (extras || []).filter(Boolean);
   const st = cria(); const dias = proximosDias(canal, 12);
@@ -2891,15 +2926,17 @@ function enviarTitulo(canal, it, extras) {
     h('b', { style: 'font-size:16px' }, it.titulo), extras.length ? h('div', { class: 'stack', style: 'gap:4px' }, h('span', { class: 'sub' }, 'Outras opções para a Livia escolher:'), extras.map((x) => h('span', { style: 'font-size:14px' }, '· ' + x.titulo))) : null,
     h('label', { class: 'field' }, 'Dia de postar', sel), h('label', { class: 'field' }, 'Lower third', thumb),
     h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn', onclick: () => fundo.remove() }, 'Cancelar'),
-      h('button', { class: 'btn ok', onclick: async () => {
-        if (it.titulo.length > 100) return toast('Encurte o título: o YouTube aceita até 100 caracteres.');
+      h('button', { class: 'btn ok', onclick: async (ev) => { const btn = ev.currentTarget; if (btn.disabled) return; btn.disabled = true; const txt0 = btn.textContent; btn.textContent = 'Salvando…';
+       try {
+        if (it.titulo.length > 100) { btn.disabled = false; btn.textContent = txt0; return toast('Encurte o título: o YouTube aceita até 100 caracteres (está com ' + it.titulo.length + ').'); }
         const t0 = (st.temas || [])[0] || ''; const tr = t0 && TEMA_RE[t0] ? radar(canal).find((t) => TEMA_RE[t0].test(normT(t.nome))) : null; const temaNome = tr ? tr.nome : t0;
         const id = await criar({ fase: 'producao', etapa: 0, canal, titulo: it.titulo.trim(), thumb: thumb.value.trim(), ideia: it.ideia || st.ideia, consequencia: it.consequencia || st.conseq, angulo: it.consequencia || '', subnicho: temaNome, temas: st.temas || [], origemTitulo: it.por_que || '', pessoa: eu(), criadoPor: eu(), dataPost: sel.value,
           origemCriacao: it.origemCriacao || origemDe(st), ...(it.risco ? { risco: { titulo: it.risco } } : {}), ...(it.comparacao ? { comparacao: it.comparacao } : {}),
           tituloStatus: S.dono ? 'aprovado' : 'pendente', ...(S.dono ? { tituloAprovadoEm: Date.now() } : {}), tituloEnviadoEm: Date.now(), aprovacao: 'rascunho', tipo: 'Teste', pessoa: S.dono ? 'Livia' : eu(), ...(extras.length ? { opcoes: [it, ...extras].map((x) => ({ titulo: x.titulo.trim(), thumb: x.thumb || '', ideia: x.ideia || '', consequencia: x.consequencia || '', ...(x.risco ? { risco: x.risco } : {}) })) } : {}) });
         st.marcados = []; S.cesta = [];
         fundo.remove(); toast(S.dono ? 'Aprovado e agendado. Já pode fazer o roteiro.' : 'Enviado! Você recebe um aviso quando a Livia aprovar.');
-        S.cria = { ...st, res: null }; S.sel = id; render();
+        S.cria = { ...st, res: null }; S.sel = id; if (S.dono) irPara('roteiro'); else render();
+       } catch (e) { btn.disabled = false; btn.textContent = txt0; toast('Não deu para salvar: ' + (e && e.message || e) + '. O título não foi perdido: tente de novo.'); console.error(e); }
       } }, S.dono ? 'Aprovar' : 'Enviar'))));
   document.body.append(fundo); sel.focus();
 }
@@ -3251,7 +3288,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-23c';
+const VERSAO = '2026-12-23d';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
