@@ -2293,7 +2293,7 @@ function pgCriar() {
   const rodar = async (pedido, rotulo) => {
     if (st.carregando) return; st.carregando = rotulo; st.res = null; render();
     setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
-    try { const r = await pedirTitulos(canal, pedido); st.res = { ...r, rotulo, pedido }; }
+    try { const r = await pedirTitulos(canal, pedido); st.res = { ...r, rotulo, pedido }; guardarGeracao(canal, st); }
     catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
     st.carregando = false; render();
     setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
@@ -2333,6 +2333,7 @@ function pgCriar() {
         Object.entries(MODOS).map(([k, [icn, nome]]) => h('button', { class: 'modo' + (st.modo === k ? ' on' : ''), onclick: () => { st.modo = k; if (k === 'sugerir') return ir(); render(); } }, ic(icn, 16), nome)),
         h('button', { class: 'modo' + (S.verChips ? ' on' : ''), title: 'Escolher temas do canal para usar ou misturar', onclick: () => { S.verChips = !S.verChips; render(); } }, ic('plus', 16), st.temas.length ? `Temas (${st.temas.length})` : 'Temas'),
         st.ideia || st.conseq || st.temas.length ? h('button', { class: 'modo', onclick: () => { S.cria = { modo: st.modo, ideia: '', conseq: '', temas: [], res: null }; render(); } }, 'Limpar') : null,
+        historicoGer().length ? h('button', { class: 'modo', title: 'As últimas gerações de títulos, com a ideia e a consequência usadas', onclick: () => abrirHistorico(canal) }, ic('clock', 16), 'Histórico') : null,
         h('button', { class: 'send', disabled: !!st.carregando, title: 'Gerar ' + MODOS[st.modo][1], 'aria-label': 'Gerar ' + MODOS[st.modo][1], onclick: ir }, ic('up'))))),
     faixaHoje(canal),
     barraCesta(),
@@ -2714,6 +2715,48 @@ function usarAgenda(canal, x) {
   if (s.nicho) st.origem = `${s.nicho.canal}: "${s.nicho.titulo}"`;
   render(); toast('Tema da agenda carregado. Agora gere os títulos.');
 }
+/* histórico das gerações de títulos: sobrevive a atualizar a página (neste aparelho e na nuvem, por pessoa) */
+const HIST_MAX = 25;
+const chaveHist = () => 'central-hist:' + (S.nome || '');
+const pathHist = () => 'hist/' + normT(S.nome || 'pessoa').replace(/\s+/g, '-');
+function historicoGer() { if (S.histGer) return S.histGer; try { S.histGer = JSON.parse(localStorage.getItem(chaveHist()) || '[]'); } catch (e) { S.histGer = []; } return S.histGer; }
+function gravarHist(lista) { S.histGer = lista.slice(0, HIST_MAX); try { localStorage.setItem(chaveHist(), JSON.stringify(S.histGer)); } catch (e) { /* cheio: fica só na nuvem */ }
+  if (sb) sb.from('kgd_roteiros_docs').upsert({ path: pathHist(), data: { lista: S.histGer } }).then(() => {}, () => {}); }
+function guardarGeracao(canal, st) {
+  const r = st.res; if (!r) return;
+  gravarHist([{ em: Date.now(), canal, rotulo: r.rotulo || '', ideia: st.ideia || '', conseq: st.conseq || '', temas: (st.temas || []).slice(), origem: st.origem || '', modo: st.modo || '', res: r }, ...historicoGer()]);
+}
+async function carregarHistNuvem() {
+  if (!sb || S.histNuvem) return; S.histNuvem = true;
+  try { const { data } = await sb.from('kgd_roteiros_docs').select('data').eq('path', pathHist()).maybeSingle();
+    const nuvem = (data && data.data && data.data.lista) || []; const vistos = new Set(historicoGer().map((x) => x.em));
+    const junto = [...historicoGer(), ...nuvem.filter((x) => !vistos.has(x.em))].sort((a, b) => b.em - a.em); S.histGer = junto.slice(0, HIST_MAX); try { localStorage.setItem(chaveHist(), JSON.stringify(S.histGer)); } catch (e) { /* ok */ } refresh(); } catch (e) { /* sem nuvem */ }
+}
+function abrirHistorico(canalAtual) {
+  const fundo = h('div', { class: 'modalfundo', onclick: (e) => { if (e.target === fundo) fundo.remove(); } });
+  const caixa = h('div', { class: 'modal panel', role: 'dialog', 'aria-label': 'Histórico de gerações', style: 'width:min(820px,100%)' });
+  fundo.append(caixa); document.body.append(fundo);
+  const desenhar = () => {
+    const lista = historicoGer().filter((x) => canalVisivel(x.canal));
+    caixa.replaceChildren(
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', null, 'Histórico de gerações'), h('button', { class: 'btn sm', 'aria-label': 'Fechar', onclick: () => fundo.remove() }, ic('x', 14))),
+      h('span', { class: 'sub', style: 'font-weight:400' }, `As suas últimas ${HIST_MAX} gerações de títulos, com a ideia, a consequência e os temas que você usou. Ficam guardadas mesmo se atualizar a página.`),
+      ...(lista.length ? [] : [h('div', { class: 'empty' }, 'Nenhuma geração guardada ainda.')]),
+      ...lista.map((g) => { const tits = ((g.res && (g.res.titulos || g.res.itens)) || []).map((t) => typeof t === 'string' ? t : t.titulo).filter(Boolean);
+        return h('div', { class: 'cmp' },
+          h('div', { class: 'row', style: 'gap:8px;justify-content:space-between' }, h('div', { class: 'row', style: 'gap:6px' }, h('span', { class: 'chip' }, g.canal), h('b', null, g.rotulo || 'títulos'), h('span', { class: 'sub', style: 'font-weight:400' }, new Date(g.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' · ' + quando(g.em)))),
+          g.ideia ? h('div', { style: 'font-size:14px' }, h('b', null, 'Ideia: '), g.ideia) : null,
+          g.conseq ? h('div', { style: 'font-size:14px' }, h('b', null, 'Consequência: '), g.conseq) : null,
+          g.temas && g.temas.length ? h('div', { style: 'font-size:13px' }, h('b', null, 'Temas: '), g.temas.join(', ')) : null,
+          g.origem ? h('div', { style: 'font-size:13px' }, h('b', null, 'Inspirado em: '), g.origem) : null,
+          tits.length ? h('ul', { style: 'margin:4px 0 0;padding-left:18px;font-size:13.5px;line-height:1.5' }, tits.slice(0, 4).map((t) => h('li', null, t)), tits.length > 4 ? h('li', { class: 'sub', style: 'list-style:none;margin-left:-18px' }, `+ ${tits.length - 4} títulos`) : null) : null,
+          h('div', { class: 'row', style: 'gap:6px' },
+            h('button', { class: 'btn sm dark', onclick: () => { fundo.remove(); if (g.canal !== canalAtual) escolherCanal(g.canal); const st = cria(); st.ideia = g.ideia; st.conseq = g.conseq; st.temas = (g.temas || []).slice(); st.origem = g.origem || null; st.res = g.res; render(); setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); } }, 'Abrir os títulos'),
+            h('button', { class: 'btn sm', onclick: () => { fundo.remove(); if (g.canal !== canalAtual) escolherCanal(g.canal); const st = cria(); st.ideia = g.ideia; st.conseq = g.conseq; st.temas = (g.temas || []).slice(); st.origem = g.origem || null; st.res = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Usar esta ideia de novo')));
+      }));
+  };
+  desenhar(); carregarHistNuvem().then(desenhar);
+}
 function painelResultados(canal, st) {
   const r = st.res;
   return h('section', { class: 'panel stack', id: 'resultados', style: 'gap:12px' },
@@ -2886,7 +2929,7 @@ async function modelarVideo(canal, v) {
     const r = await pedirTitulos(canal, `MODELAR um vídeo que está forte no nicho agora: ${v.canal} — "${v.titulo}" (${fmtK(v.views)} views, ${fmtN(Math.round(v.vph || 0))} por hora).
 ${coms ? 'Comentários do público nesse vídeo:\n' + coms + '\n' : ''}Primeiro, no campo "analise", explique em português, em 2 ou 3 frases simples, o que fez as pessoas clicarem (qual a ideia, qual a consequência e qual o gatilho).
 Depois traga 10 títulos para o NOSSO canal, no nosso formato validado: mantenha o que fez clicar, mas troque a consequência ou a ideia para combinar com um tema que já validou no nosso canal. Diga em "por_que" com qual tema nosso você misturou.`);
-    st.res = { ...r, rotulo: 'títulos modelados' };
+    st.res = { ...r, rotulo: 'títulos modelados' }; guardarGeracao(canal, st);
   } catch (e) { if (e.message !== 'Cancelado.') toast(e.message); }
   st.carregando = false; render();
   setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
@@ -3208,7 +3251,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-23b';
+const VERSAO = '2026-12-23c';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
