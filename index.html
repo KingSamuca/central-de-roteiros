@@ -1662,7 +1662,8 @@ const SKILL_PADRAO = `MÉTODO DE TÍTULOS DA LIVIA (canais de comentário sobre 
 const skillTitulos = () => (((S.config || {}).skill_titulos || {}).texto || '').trim() || SKILL_PADRAO;
 const REGRAS_TIT = `REGRAS FIXAS
 - 10 opções diferentes entre si. Se o PEDIDO trouxe IDEIA e CONSEQUÊNCIA, as 10 mantêm AS DUAS: o que varia é quem revela, o objeto concreto, a palavra de emoção e a estrutura. Só crie consequências novas quando o pedido não trouxe uma (ou quando ele pedir consequências novas). Títulos em inglês; o resto em português.
-- CONCRETO, NUNCA VAGO: cada título mostra um fato que dá para imaginar, com objeto visível (um valor em dinheiro, um lugar, um documento, uma pessoa com nome, uma idade, um número). Palavras genéricas sozinhas (Plot, Scheme, Secret, Truth, Shocking, Behind) sem dizer O QUÊ deixam o título vago: proibido.
+- O MAIS IMPORTANTE: cada título tem que provocar REVOLTA no público. O leitor precisa sentir raiva, choque, nojo, indignação ou traição na hora ("como ela teve coragem?", "que absurdo", "coitado do Harry"). Se o título só informa e não revolta, está errado: reescreva.
+- NA MEDIDA CERTA: nem vago nem carregado demais. Um fato que dá para imaginar, com UM elemento concreto (uma pessoa, um lugar, um objeto, um valor ou uma idade: escolha só um ou dois, nunca empilhe nomes, números e lugares). Palavras genéricas sozinhas (Plot, Scheme, Secret, Truth, Shocking, Behind) sem dizer O QUÊ deixam o título vago; detalhe demais deixa pesado e difícil de ler numa olhada. O leitor tem que entender a história em 2 segundos.
 - Sempre numa das 3 estruturas validadas da skill e no estilo dos títulos que mais deram views acima. Entre 70 e 95 caracteres (nunca 100 ou mais).
 - "thumb" é o LOWER THIRD: 2 a 4 palavras em inglês que completam o título sem repetir as palavras dele.
 - Siga as palavras proibidas da skill (row, teen, Epstein, Allegedly, The Truth Behind etc.) e use as substituições dela (Soho House Circle, VIP Yacht Past, Sealed 1995 Record…).
@@ -1671,7 +1672,7 @@ const REGRAS_TIT = `REGRAS FIXAS
 - Limites mesmo no rascunho: nada de crime, polícia, prisão, tribunal ou exame de laboratório apresentado como fato; nada sexual; nada de doença ou morte.`;
 const FORMATO_TIT = `Responda SÓ com JSON, sem nada fora dele:
 {"analise":"(só quando pedido) em português","itens":[{"titulo":"...","ideia":"a ideia em português, 1 frase","consequencia":"a consequência em português, 1 frase","gatilho":"o gatilho em 1-3 palavras","thumb":"2 a 4 palavras","por_que":"1 frase: cite UM título validado da lista ESTRUTURA VALIDADA (nunca o próprio título) em que esta estrutura se apoia","tem_ideia":"as palavras do título que mostram a ideia","tem_conseq":"as palavras do título que mostram a consequência"}]}
-Antes de responder, confira título por título: a ideia aparece de forma concreta? a consequência aparece? Se faltar uma das duas, reescreva aquele título.`;
+Antes de responder, confira título por título: provoca revolta (raiva, choque, nojo, indignação)? a ideia aparece de forma clara, sem excesso de detalhe? a consequência aparece? Se falhar em qualquer um, reescreva aquele título. No campo "gatilho", diga qual sentimento o título desperta (raiva, choque, nojo, indignação, traição).`;
 function promptTitulos(canal, pedido) {
   const e = estruturaCanal(canal); const c = CH[canal];
   const lst = (a) => a.map((i) => `- ${i.titulo} (${fmtK(vw(i))} views)`).join('\n') || '- (sem dados ainda)';
@@ -2325,9 +2326,10 @@ IDEIA (o que aconteceu): ${st.ideia.trim()}
 CONSEQUÊNCIA (o que isso causa): ${st.conseq.trim()}
 
 Como montar cada título:
-1. Transforme a ideia num FATO CONCRETO em inglês, com objeto visível. Exemplos: "sugar heranças" vira Inheritance, Will, $50M Fortune; "encontros secretos" vira Secret Hotel Meetings, Private Jet Trips, Montecito Dinner; "bilionário idoso" vira 80-Year-Old Billionaire.
+1. Transforme a ideia num fato que REVOLTA, em inglês, com UM elemento concreto (não mais que dois). Exemplos: "sugar heranças" vira Inheritance ou Fortune; "bilionário idoso" vira 80-Year-Old Billionaire. Nada de juntar idade + valor + lugar + nome no mesmo título.
 2. A consequência aparece explícita, com o verbo em CAPS (ex.: Harry DUMPED, Harry FILES FOR DIVORCE, CUT OFF, KICKED OUT, LEFT WITH NOTHING). Não troque a consequência por outra.
-3. Junte as duas partes: [quem revela ou quem sofre] + [fato concreto da ideia] + [consequência]. Varie entre os 10 quem revela, o objeto concreto e a palavra de emoção.
+3. Junte as duas partes: [quem revela ou quem sofre] + [fato da ideia] + [consequência]. Varie entre os 10 quem revela, o elemento concreto e a palavra de emoção.
+4. Teste de cada título: o público sente raiva, nojo, choque ou indignação lendo só o título? Entende a história em 2 segundos? Se não, reescreva.
 ${[st.temas.length ? 'Temas escolhidos (já validados):\n' + temasTxt() : '', st.origem ? 'Inspiração (contexto, não substitui a ideia): ' + st.origem : ''].filter(Boolean).join('\n')}` : `Gere 10 títulos a partir disto, mantendo a ideia e explorando a consequência (se a consequência estiver vazia, crie consequências fortes e diferentes entre si):\n${base()}`, 'títulos'); }],
     consequencias: ['bolt', '10 consequências', () => { if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia ou escolha um tema para eu criar consequências.'); rodar(`Mantenha a ideia/tema e crie 10 CONSEQUÊNCIAS NOVAS, cada uma bem polêmica e diferente (ruptura, humilhação, perda, descoberta, ultimato…). Cada item traz a consequência e um título com ela:\n${base()}`, 'consequências'); }],
     angulo: ['angle', 'Novo ângulo', () => { if (!st.temas.length && !st.ideia.trim()) return toast('Escolha um tema que deu certo ou escreva a ideia.'); rodar(`Mantenha o tema e traga 10 ÂNGULOS NOVOS (outra prova, outra pessoa que descobre, outro momento, outro objeto concreto), cada um com consequência pesada:\n${base()}`, 'ângulos novos'); }],
@@ -3355,7 +3357,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-26c';
+const VERSAO = '2026-12-26d';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
