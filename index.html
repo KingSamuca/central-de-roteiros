@@ -47,6 +47,8 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .aovivo{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:#FF8A8A}.aovivo i{width:7px;height:7px;border-radius:50%;background:#FF5A5A;animation:pulsa 1.4s infinite}@keyframes pulsa{0%,100%{opacity:1}50%{opacity:.25}}
 #olhoMet.on{color:#B4C6FF;background:rgba(77,124,255,.15)}
 .edtit{width:100%;font:600 16px/1.35 inherit;padding:10px 12px;border-radius:12px;border:1px solid #4D7CFF;background:rgba(255,255,255,.04);color:var(--ink);resize:vertical}
+.capideia{width:100%;font:500 14.5px/1.5 inherit;padding:10px 12px;border-radius:12px;border:1px solid rgba(122,92,255,.45);background:rgba(122,92,255,.06);color:var(--ink);resize:vertical}
+.capres{font-size:14px;line-height:1.55;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03)}.capres p{margin:0 0 6px}.capres p:last-child{margin:0}
 </style>
 </head>
 <body>
@@ -3135,13 +3137,15 @@ Responda SÓ com JSON: {"modelo":"Modelo A - Dossie Investigativo | Modelo B - C
     } catch (e) { fim('', e.message === 'Cancelado.' ? '' : e.message); }
   };
   const salvarEsq = () => salvar(it.id, { esq2: it.esq2 });
-  const refazerCap = async (k) => {
-    status(`Refazendo o capítulo ${k + 1}…`);
+  const refazerCap = async (k, pedido) => {
+    pedido = String(pedido || '').trim(); status(pedido ? `Ajustando o capítulo ${k + 1} com a sua ideia…` : `Refazendo o capítulo ${k + 1}…`);
     try {
       const cap = it.esq2.capitulos[k];
-      const r = lerJSON(await gemini(`SKILL royal-resources-skeleton:\n${skillRecursos()}\n\n---\n${ctx}\nRESOURCES:\n${rec.map(linhaRec).join('\n')}\n\nESQUELETO ATUAL (${it.esq2.modelo}):\n${it.esq2.capitulos.map((c2, i) => `${i + 1}. ${c2.titulo}: ${c2.pontos}`).join('\n')}\n\nRefaça SÓ o capítulo ${k + 1} ("${cap.titulo}") com outra abordagem, mais concreta e emocional${cap.junto ? ', abordando junto: ' + cap.junto : ''}. Responda SÓ com JSON: {"titulo":"...","base":["id"],"pontos":"...","gatilho":"...","loop":"..."}`, { json: true, max: 2000 }));
-      it.esq2.capitulos[k] = { ...cap, titulo: String(r.titulo || cap.titulo), base: (r.base || cap.base).map(String), pontos: String(r.pontos || cap.pontos), gatilho: String(r.gatilho || cap.gatilho), loop: String(r.loop || cap.loop) };
-      salvarEsq(); fim('Capítulo ' + (k + 1) + ' refeito.');
+      const r = lerJSON(await gemini(`SKILL royal-resources-skeleton:\n${skillRecursos()}\n\n---\n${ctx}\nRESOURCES:\n${rec.map(linhaRec).join('\n')}\n\nESQUELETO ATUAL (${it.esq2.modelo}):\n${it.esq2.capitulos.map((c2, i) => `${i + 1}. ${c2.titulo}: ${c2.pontos}`).join('\n')}\n\n${pedido ? `A GERENTE QUER MUDAR o capítulo ${k + 1} ("${cap.titulo}") assim: "${pedido}".
+Reescreva o capítulo inteiro em volta dessa ideia: título, o que contar (concreto, com o que as resources trazem sobre isso), gatilho emocional e gancho para o capítulo seguinte. Escolha como base as resources que sustentam essa ideia (pode trocar). Mantenha o encaixe com o capítulo anterior e o próximo e com o título do vídeo. Se as resources não trouxerem nada sobre a ideia, use como alegação atribuída a insiders, sem inventar fato oficial.` : `Refaça SÓ o capítulo ${k + 1} ("${cap.titulo}") com outra abordagem, mais concreta e emocional${cap.junto ? ', abordando junto: ' + cap.junto : ''}.`} Escreva em português. Responda SÓ com JSON: {"titulo":"...","base":["id"],"pontos":"...","gatilho":"...","loop":"..."}`, { json: true, max: 2000 }));
+      const ids = new Set(rec.map((x) => x.id)); const base = (Array.isArray(r.base) ? r.base : cap.base || []).map(String).filter((x) => ids.has(x));
+      it.esq2.capitulos[k] = { ...cap, titulo: String(r.titulo || cap.titulo), base: base.length ? base : cap.base || [], pontos: String(r.pontos || cap.pontos), gatilho: String(r.gatilho || cap.gatilho), loop: String(r.loop || cap.loop), ...(pedido ? { pedido, mudadoEm: Date.now() } : {}) };
+      S.capAberto = it.id + ':' + k; salvarEsq(); fim(pedido ? 'Capítulo ' + (k + 1) + ' ajustado com a sua ideia.' : 'Capítulo ' + (k + 1) + ' refeito.');
     } catch (e) { fim('', e.message === 'Cancelado.' ? '' : e.message); }
   };
   /* 3. roteiro: seção por seção, com a skill royal-script-writer-v2 */
@@ -3200,14 +3204,22 @@ Responda SÓ com JSON: {"modelo":"Modelo A - Dossie Investigativo | Modelo B - C
         h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, h('span', { class: 'chip', style: 'background:rgba(122,92,255,.16);color:#D6C9FF' }, E.modelo || 'Modelo'), E.porque ? h('span', { class: 'sub', style: 'font-weight:400' }, E.porque) : null),
         campo(E, 'tom', 'Direção de voz'), E.tripe.length ? h('div', { style: 'font-size:13.5px' }, h('b', null, 'Tripé dos 60 segundos: '), E.tripe.join(' · ')) : null,
         h('details', { class: 'gvdet' }, h('summary', null, 'Opening'), campo(E.abertura, 'seca', 'Abertura seca'), campo(E.abertura, 'choque', 'Choque imediato'), campo(E.abertura, 'promessa', 'Promessa concreta')),
-        ...E.capitulos.map((c2, k) => h('details', { class: 'capcard' }, h('summary', { style: 'cursor:pointer;font-weight:700;font-size:14px' }, `${k + 1}. ${c2.titulo}`, h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;margin-left:8px' }, ((c2.base || []).map((id) => { const r = rec.find((x) => x.id === id); return r ? r.canal : id; }).join(', ')) + (c2.junto ? ' · + ' + c2.junto : ''))),
+        ...E.capitulos.map((c2, k) => h('details', { class: 'capcard', open: S.capAberto === it.id + ':' + k ? true : null, ontoggle: (e) => { if (e.target.open) S.capAberto = it.id + ':' + k; } }, h('summary', { style: 'cursor:pointer;font-weight:700;font-size:14px' }, `${k + 1}. ${c2.titulo}`, h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;margin-left:8px' }, ((c2.base || []).map((id) => { const r = rec.find((x) => x.id === id); return r ? r.canal : id; }).join(', ')) + (c2.junto ? ' · + ' + c2.junto : ''))),
           h('div', { class: 'row', style: 'justify-content:space-between;gap:8px;flex-wrap:nowrap' }, h('input', { class: 'titin', style: 'flex:1;min-width:0', value: c2.titulo, oninput: (e) => { c2.titulo = e.target.value; }, onchange: salvarEsq, 'aria-label': 'Capítulo ' + (k + 1) }),
             h('div', { class: 'row', style: 'gap:4px' }, h('button', { class: 'btn sm', title: 'Subir', disabled: k === 0, onclick: () => { const a = E.capitulos; [a[k - 1], a[k]] = [a[k], a[k - 1]]; salvarEsq(); render(); } }, '↑'), h('button', { class: 'btn sm', title: 'Descer', disabled: k === E.capitulos.length - 1, onclick: () => { const a = E.capitulos; [a[k + 1], a[k]] = [a[k], a[k + 1]]; salvarEsq(); render(); } }, '↓'), h('button', { class: 'btn sm', title: 'Apagar', onclick: () => { E.capitulos.splice(k, 1); salvarEsq(); render(); } }, ic('x', 13)))),
           h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Base: ' + ((c2.base || []).map((id) => { const r = rec.find((x) => x.id === id); return r ? r.canal : id; }).join(', ') || '—')),
-          campo(c2, 'pontos', 'O que contar', 3), campo(c2, 'gatilho', 'Gatilho emocional'), campo(c2, 'loop', 'Gancho para o próximo'),
-          h('label', { class: 'field' }, 'Abordar junto com este capítulo', h('input', { type: 'text', value: c2.junto || '', placeholder: 'Ex.: o episódio do cachecol do William', oninput: (e) => { c2.junto = e.target.value; }, onchange: salvarEsq })),
-          h('button', { class: 'btn sm', style: 'align-self:flex-start', disabled: !!g.rodando, onclick: () => refazerCap(k) }, ic('refresh', 13), 'Refazer este capítulo'))),
-        h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: () => { E.capitulos.push({ titulo: 'Novo capítulo', base: [], pontos: '', gatilho: '', loop: '', junto: '' }); salvarEsq(); render(); } }, ic('plus', 13), 'Adicionar capítulo'),
+          (() => { const ta = h('textarea', { rows: 2, class: 'capideia', placeholder: 'O que você quer mudar? Ex.: falar mais do bilionário e menos do Instagram; ou: trocar por quando a Meghan foi barrada no clube', value: (S.capIdeia || {})[it.id + ':' + k] || '', oninput: (e) => { S.capIdeia = { ...(S.capIdeia || {}), [it.id + ':' + k]: e.target.value }; }, onkeydown: (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') ir(); } });
+            const ir = () => { const v = ta.value.trim(); if (!v) return toast('Escreva o que quer mudar neste capítulo.'); S.capIdeia = { ...(S.capIdeia || {}), [it.id + ':' + k]: '' }; refazerCap(k, v); };
+            return h('div', { class: 'stack', style: 'gap:6px' }, ta, h('div', { class: 'row', style: 'gap:8px' },
+              h('button', { class: 'btn sm dark', disabled: !!g.rodando, onclick: ir }, ic('spark', 13), 'Ajustar com a IA'),
+              h('button', { class: 'btn sm', disabled: !!g.rodando, title: 'Outra abordagem, sem pedido seu', onclick: () => refazerCap(k) }, ic('refresh', 13), 'Refazer do zero'),
+              h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'A IA reescreve o capítulo com base nas resources. Ctrl + Enter também envia.'))); })(),
+          c2.pedido ? h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'Último pedido: “' + c2.pedido + '”') : null,
+          h('div', { class: 'capres' }, c2.pontos ? h('p', null, c2.pontos) : h('p', { class: 'sub' }, 'Sem conteúdo ainda: escreva uma ideia acima.'), c2.loop ? h('p', { class: 'sub', style: 'font-weight:400' }, 'Gancho: ' + c2.loop) : null),
+          h('details', { class: 'gvdet' }, h('summary', null, 'Editar à mão'),
+            campo(c2, 'pontos', 'O que contar', 3), campo(c2, 'gatilho', 'Gatilho emocional'), campo(c2, 'loop', 'Gancho para o próximo'),
+            h('label', { class: 'field' }, 'Abordar junto com este capítulo', h('input', { type: 'text', value: c2.junto || '', placeholder: 'Ex.: o episódio do cachecol do William', oninput: (e) => { c2.junto = e.target.value; }, onchange: salvarEsq }))))),
+        h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: () => { E.capitulos.push({ titulo: 'Novo capítulo', base: [], pontos: '', gatilho: '', loop: '', junto: '' }); S.capAberto = it.id + ':' + (E.capitulos.length - 1); salvarEsq(); render(); } }, ic('plus', 13), 'Adicionar capítulo'),
         campo(E, 'closing', 'Closing (pergunta polarizadora)'),
         E.thumb && (E.thumb.esquerda || E.thumb.direita) ? h('div', { style: 'font-size:13px' }, h('b', null, 'Thumb: '), [E.thumb.esquerda, E.thumb.direita, E.thumb.lower ? 'Lower: ' + E.thumb.lower : ''].filter(Boolean).join(' · ')) : null) : null),
     /* 3 */
@@ -3288,7 +3300,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-23d';
+const VERSAO = '2026-12-26a';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
