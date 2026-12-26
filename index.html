@@ -966,21 +966,22 @@ async function salvarAgenda(canal, dia, valor) {
 
 /* ---------- garimpo do nicho (Editorial do KGD Cloud) ---------- */
 /* o nicho agora é buscado pela própria Central (canais de autoridade e faceless), no máximo a cada 90 min */
-async function renovarNicho(forcar) {
-  if (S.nichoRenovando) return; S.nichoRenovando = true; S.nichoErro = null; if (forcar) render();
+async function renovarNicho(forcar, mudo) {
+  if (S.nichoRenovando) return; S.nichoRenovando = true; S.nichoErro = null; if (forcar && !mudo) render();
   try {
     const r = await yt('nicho', forcar ? { forcar: true } : {});
     S.nichoEm = r.atualizado || S.nichoEm;
-    if (!r.pulado) { S.nichoRenovando = false; await carregarNicho(); if (forcar) toast(`Nicho atualizado: ${r.videos} vídeos de ${r.canais} canais.`); }
-  } catch (e) { S.nichoErro = e.message; if (forcar) toast('Não consegui atualizar o nicho: ' + e.message); }
+    if (!r.pulado) { S.nichoRenovando = false; await carregarNicho(); if (forcar && !mudo) toast(`Nicho atualizado: ${r.videos} vídeos de ${r.canais} canais.`); }
+  } catch (e) { S.nichoErro = e.message; if (forcar && !mudo) toast('Não consegui atualizar o nicho: ' + e.message); }
   S.nichoRenovando = false; refresh();
 }
 async function carregarNicho() {
   if (!sb || S.nichoCarregando) return; S.nichoCarregando = true;
   let lista = null;
   try {
-    const { data, error } = await sb.rpc('kgd_roteiros_nicho_top', { p_dias: 7, p_limite: 200 });
-    if (!error && Array.isArray(data)) lista = data.map((v) => ({ ...v, vph: +v.views_hora }));
+    let { data, error } = await sb.rpc('kgd_roteiros_nicho', { p_dias: 30, p_limite: 1500 });
+    if (error) ({ data, error } = await sb.rpc('kgd_roteiros_nicho_top', { p_dias: 7, p_limite: 200 }));
+    if (!error && Array.isArray(data)) lista = data.map((v) => ({ ...v, vph: +v.views_hora, ganho24: v.ganho_24h == null ? null : +v.ganho_24h }));
   } catch (e) { /* segue para a leitura direta */ }
   if (!lista) {
     try {
@@ -995,7 +996,8 @@ async function carregarNicho() {
   }
   /* só vídeos sobre a família real (tira política, esporte e polêmicas dos apresentadores) */
   if (lista) lista = lista.filter((v) => v && v.titulo && NICHO_ROYAL.test(normT(v.titulo)));
-  S.nicho = lista || []; S.nichoOk = !!lista; S.nichoCarregando = false; refresh(); try { avisarAutoridades(); } catch (e) { /* segue */ }
+  const sete = Date.now() - 7 * 864e5;
+  S.nichoMes = lista || []; S.nicho = (lista || []).filter((v) => !v.publicado || Date.parse(v.publicado) >= sete).sort((a, b) => b.vph - a.vph); S.nichoOk = !!lista; S.nichoCarregadoEm = Date.now(); S.nichoCarregando = false; refresh(); try { avisarAutoridades(); } catch (e) { /* segue */ }
   if (lista && lista.length && !S._manteve) { S._manteve = true; setTimeout(() => manterBancoTestes(), 4000); }
 }
 
@@ -3058,7 +3060,7 @@ function cardVideo(v, canal, compacto) {
     h('div', { class: 'stack', style: 'gap:6px;flex:1' },
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, h('span', { class: 'avatar', style: 'background:' + corDe(v.canal) }, String(v.canal || '?').trim().charAt(0).toUpperCase()), h('span', { class: 'sub', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, v.canal), h('span', { class: 'chip', style: tipoNicho(v) === 'autoridade' ? 'background:rgba(91,140,255,.16);color:#B4C6FF' : 'background:rgba(150,110,255,.16);color:#CDBBFF' }, tipoNicho(v) === 'autoridade' ? 'Autoridade' : 'Faceless')),
       h('b', { style: 'font-size:14px;line-height:1.35' }, v.titulo), btnTrad(v.titulo),
-      h('span', { class: 'sub' }, `${fmtK(v.views)} views · ${fmtN(Math.round(v.vph || 0))}/hora`),
+      h('span', { class: 'sub' }, `${fmtK(v.views)} views · ${fmtN(Math.round(v.vph || 0))}/hora` + (v.ganho24 ? ` · +${fmtK(v.ganho24)} em 24h` : '') + (v.publicado ? ' · ' + quando(Date.parse(v.publicado)) : '')),
       h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: () => modelarVideo(canal, v) }, 'Trazer pro nosso canal'), h('button', { class: 'btn sm', onclick: () => compararVideo(canal, v) }, 'Comparar'))));
 }
 async function modelarVideo(canal, v) {
@@ -3074,13 +3076,26 @@ Depois traga 10 títulos para o NOSSO canal, no nosso formato validado: mantenha
   st.carregando = false; render();
   setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
 }
+/* melhores oportunidades do nicho por período: hoje (mais rápidos), 4 dias e semana (o que ainda está crescendo), mês (os maiores) */
+const PERIODOS_NICHO = [['dia', 'Hoje', 1.25], ['4d', '4 dias', 4], ['semana', 'Semana', 7], ['mes', 'Mês', 30]];
+function oportunidades(periodo, tipo) {
+  const dias = (PERIODOS_NICHO.find((p) => p[0] === periodo) || PERIODOS_NICHO[0])[2]; const desde = Date.now() - dias * 864e5;
+  const base = (S.nichoMes && S.nichoMes.length ? S.nichoMes : S.nicho || []).filter((v) => v && v.titulo && !NOSSOS_RE.test(v.canal || '') && NICHO_ROYAL.test(normT(v.titulo)) && !/[\u0400-\u04FF\u3040-\u30ff]/.test(v.titulo) && (!tipo || tipoNicho(v) === tipo) && v.publicado && Date.parse(v.publicado) >= desde);
+  const nota = (v) => periodo === 'dia' ? v.vph : periodo === 'mes' ? v.views : (v.ganho24 != null ? v.ganho24 * 1.0 + v.vph * 6 : v.vph * 24);
+  return base.sort((a, b) => nota(b) - nota(a));
+}
 function painelGarimpoRapido(canal) {
-  const lst = nichoReal(); if (!lst.length) return null;
-  S.garTipo = S.garTipo || 'faceless';
-  const vs = lst.filter((v) => tipoNicho(v) === S.garTipo).slice(0, 6);
+  if (!(S.nichoMes || S.nicho || []).length) return null;
+  S.garTipo = S.garTipo || 'faceless'; S.garPer = S.garPer || 'dia';
+  let vs = oportunidades(S.garPer, S.garTipo).slice(0, 6);
+  const vazioDia = !vs.length && S.garPer === 'dia';
+  if (vazioDia) vs = oportunidades('4d', S.garTipo).slice(0, 6);
+  const expl = { dia: 'Publicados nas últimas 30 horas, do mais rápido (views por hora) para o mais lento.', '4d': 'Dos últimos 4 dias, o que ainda está crescendo (views nas últimas 24h).', semana: 'Dos últimos 7 dias, o que ainda está crescendo (views nas últimas 24h).', mes: 'Os maiores do mês (total de views). Bons para remodelar.' }[S.garPer];
   return h('section', { class: 'panel stack', style: 'gap:12px' },
     h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'passo' }, 'O que está bombando no nicho agora'),
       h('div', { class: 'row' }, [['faceless', 'Faceless'], ['autoridade', 'Autoridades']].map(([k, n]) => h('button', { class: 'pill' + (S.garTipo === k ? ' on' : ''), onclick: () => { S.garTipo = k; render(); } }, n)), h('button', { class: 'btn sm', onclick: () => irPara('garimpo') }, 'Ver tudo'))),
+    h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, h('div', { class: 'row segper', style: 'gap:6px' }, PERIODOS_NICHO.map(([k, n]) => h('button', { class: 'pill' + (S.garPer === k ? ' on' : ''), onclick: () => { S.garPer = k; render(); } }, n))),
+      h('span', { class: 'sub', style: 'font-weight:400;font-size:12.5px' }, (vazioDia ? 'Nada novo hoje ainda neste grupo; mostrando os últimos 4 dias. ' : expl) + (S.nichoEm ? ' · Atualizado ' : ''), S.nichoEm ? h('span', { 'data-vivo': 'quando', 'data-desde': S.nichoEm }, quando(Date.parse(S.nichoEm))) : null)),
     vs.length ? h('div', { class: 'vgrid' }, vs.map((v) => cardVideo(v, canal, true))) : h('span', { class: 'empty' }, 'Nada forte nesse grupo agora.'));
 }
 function pgGarimpo2() {
@@ -3401,7 +3416,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-26e';
+const VERSAO = '2026-12-26f';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -5173,7 +5188,9 @@ async function iniciar() {
   S.db.collection('ia').onSnapshot((snap) => { S.iaDocs = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); }, () => {});
   S.db.collection('config').onSnapshot((snap) => { S.config = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); refresh(); }, () => {});
   S.db.collection('agenda').onSnapshot((snap) => { S.agenda = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]).filter(([, v]) => v)); refresh(); }, () => {});
-  carregarNicho(); setTimeout(() => renovarNicho(false), 2500); setInterval(() => renovarNicho(false), 30 * 60 * 1000); carregarYT(true); setInterval(() => carregarYT(true), 60 * 60 * 1000); carregarComentarios(); setTimeout(() => { const ult = ((S.iaDocs || {}).garimpo_comentarios || {}).em || 0; if (S.admin && S.yt && S.yt.comentarios && Date.now() - ult > 20 * 3600e3) garimparAgora(); }, 15000); setTimeout(() => provedores().then(manterBancoTestes), 8000);
+  carregarNicho(); setTimeout(() => renovarNicho(false), 2500); setInterval(() => { /* o nicho se atualiza sozinho: todo mundo relê a cada 5 min; o computador da Livia busca vídeos novos no YouTube a cada 45 min (cota) */
+    if (document.hidden) return; const idade = S.nichoEm ? Date.now() - Date.parse(S.nichoEm) : Infinity;
+    if (S.dono && idade > 45 * 60e3) renovarNicho(true, true); else if (idade > 90 * 60e3) renovarNicho(false); else { S.nichoCarregando = false; carregarNicho(); } }, 5 * 60 * 1000); carregarYT(true); setInterval(() => carregarYT(true), 60 * 60 * 1000); carregarComentarios(); setTimeout(() => { const ult = ((S.iaDocs || {}).garimpo_comentarios || {}).em || 0; if (S.admin && S.yt && S.yt.comentarios && Date.now() - ult > 20 * 3600e3) garimparAgora(); }, 15000); setTimeout(() => provedores().then(manterBancoTestes), 8000);
 }
 
 S.ytMsg = null;
