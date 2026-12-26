@@ -997,7 +997,7 @@ async function carregarNicho() {
   /* só vídeos sobre a família real (tira política, esporte e polêmicas dos apresentadores) */
   if (lista) lista = lista.filter((v) => v && v.titulo && NICHO_ROYAL.test(normT(v.titulo)));
   const sete = Date.now() - 7 * 864e5;
-  S.nichoMes = lista || []; S.nicho = (lista || []).filter((v) => !v.publicado || Date.parse(v.publicado) >= sete).sort((a, b) => b.vph - a.vph); S.nichoOk = !!lista; S.nichoCarregadoEm = Date.now(); S.nichoCarregando = false; refresh(); try { avisarAutoridades(); } catch (e) { /* segue */ }
+  S.nichoMes = lista || []; S._forca = null; setTimeout(() => atualizarCanaisInfo(), 1500); S.nicho = (lista || []).filter((v) => !v.publicado || Date.parse(v.publicado) >= sete).sort((a, b) => b.vph - a.vph); S.nichoOk = !!lista; S.nichoCarregadoEm = Date.now(); S.nichoCarregando = false; refresh(); try { avisarAutoridades(); } catch (e) { /* segue */ }
   if (lista && lista.length && !S._manteve) { S._manteve = true; setTimeout(() => manterBancoTestes(), 4000); }
 }
 
@@ -3069,7 +3069,7 @@ function cardVideo(v, canal, compacto) {
     id ? h('a', { href: v.url || 'https://www.youtube.com/watch?v=' + id, target: '_blank', rel: 'noopener', class: 'thumbw' }, h('img', { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: '', loading: 'lazy' })) : null,
     h('div', { class: 'stack', style: 'gap:6px;flex:1' },
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, h('span', { class: 'avatar', style: 'background:' + corDe(v.canal) }, String(v.canal || '?').trim().charAt(0).toUpperCase()), h('span', { class: 'sub', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, v.canal), h('span', { class: 'chip', style: tipoNicho(v) === 'autoridade' ? 'background:rgba(91,140,255,.16);color:#B4C6FF' : 'background:rgba(150,110,255,.16);color:#CDBBFF' }, tipoNicho(v) === 'autoridade' ? 'Autoridade' : 'Faceless')),
-      h('b', { style: 'font-size:14px;line-height:1.35' }, v.titulo), btnTrad(v.titulo),
+      h('b', { style: 'font-size:14px;line-height:1.35' }, v.titulo), seloForca(v), btnTrad(v.titulo),
       h('span', { class: 'sub' }, `${fmtK(v.views)} views · ${fmtN(Math.round(v.vph || 0))}/hora` + (v.ganho24 != null && v.ganho24 > 0 && (Date.now() - Date.parse(v.publicado || 0)) > 24 * 36e5 ? ` · agora ${fmtN(Math.round(v.ganho24 / 24))}/hora` : '') + (v.publicado ? ' · ' + quando(Date.parse(v.publicado)) : '')),
       h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: () => modelarVideo(canal, v) }, 'Trazer pro nosso canal'), h('button', { class: 'btn sm', onclick: () => compararVideo(canal, v) }, 'Comparar'))));
 }
@@ -3086,6 +3086,39 @@ Depois traga 10 títulos para o NOSSO canal, no nosso formato validado: mantenha
   st.carregando = false; render();
   setTimeout(() => { const el = document.getElementById('resultados'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
 }
+/* força de cada vídeo do nicho: comparado com a média do próprio canal, e se está "furando a bolha" (mais views que inscritos) */
+async function atualizarCanaisInfo() { if (!sb || S._canaisInfo) return; S._canaisInfo = true;
+  try { const { data } = await sb.functions.invoke('kgd-canais-info', { body: {} }); if (data && data.ok) { const { data: d } = await sb.from('kgd_roteiros_docs').select('data').eq('path', 'ia/canais_info').maybeSingle(); if (d && d.data) { S.iaDocs = { ...(S.iaDocs || {}), canais_info: d.data }; S._forca = null; refresh(); } } } catch (e) { /* tenta amanhã */ } }
+function infoCanal(nome) {
+  const doc = (S.iaDocs || {}).canais_info; if (!doc || !doc.canais) return null;
+  if (!S._infoNome || S._infoNomeEm !== doc.em) { S._infoNome = {}; S._infoNomeEm = doc.em; Object.values(doc.canais).forEach((c) => { if (c && c.nome) S._infoNome[normT(c.nome)] = c; }); }
+  return S._infoNome[normT(nome || '')] || null;
+}
+const mediana = (a) => { const b = a.filter((x) => x > 0).sort((x, y) => x - y); if (!b.length) return 0; const m = Math.floor(b.length / 2); return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+function forcaNicho(v) {
+  const lista = S.nichoMes && S.nichoMes.length ? S.nichoMes : S.nicho || [];
+  if (!S._forca || S._forcaBase !== lista) { S._forcaBase = lista; S._forca = new Map(); const por = {};
+    lista.forEach((x) => { (por[x.canal] = por[x.canal] || []).push(x); });
+    S._medCanal = Object.fromEntries(Object.entries(por).map(([c, l]) => { const maduros = l.filter((x) => Date.now() - Date.parse(x.publicado) >= 48 * 36e5);
+      return [c, { n: maduros.length, views: mediana(maduros.map((x) => x.views)), vph: mediana(l.map((x) => x.vph)) }]; })); }
+  if (S._forca.has(v.video_id)) return S._forca.get(v.video_id);
+  const med = S._medCanal[v.canal] || {}; const idade = (Date.now() - Date.parse(v.publicado || 0)) / 36e5;
+  // justo pela idade: um vídeo de 1 dia é comparado com o que os vídeos do canal costumam ter com 1 dia (curva típica: ~raiz da idade até 3 dias)
+  const xMedia = med.n >= 3 && med.views && idade >= 12 ? v.views / (med.views * Math.min(1, Math.sqrt(idade / 72))) : null;
+  const inf = infoCanal(v.canal); const subs = inf && inf.subs ? inf.subs : null; const xSubs = subs ? v.views / subs : null;
+  const mesesCanal = inf && inf.criado ? (Date.now() - Date.parse(inf.criado)) / (30.4 * 864e5) : null;
+  const novo = mesesCanal != null && mesesCanal <= 12; const pequeno = subs != null && subs < 50000;
+  const bolha = (xSubs != null && xSubs >= 1 && (novo || pequeno || (xMedia || 0) >= 2)) || (novo && (xMedia || 0) >= 3);
+  const f = { xMedia, xSubs, subs, novo, pequeno, mesesCanal, bolha }; S._forca.set(v.video_id, f); return f;
+}
+function seloForca(v) {
+  const f = forcaNicho(v); const sel = [];
+  if (f.bolha) sel.push(h('span', { class: 'chip', style: 'background:rgba(255,107,53,.18);color:#FFB08A', title: 'Mais views do que inscritos: o vídeo saiu da bolha do canal. O sinal mais forte de viralização.' }, f.xSubs != null ? `Furando a bolha · ${fmtX(f.xSubs)} os inscritos` : 'Furando a bolha'));
+  if (f.novo) sel.push(h('span', { class: 'chip', style: 'background:rgba(122,92,255,.16);color:#C9B8FF' }, 'Canal novo · ' + (f.mesesCanal < 1 ? 'menos de 1 mês' : Math.round(f.mesesCanal) + (Math.round(f.mesesCanal) === 1 ? ' mês' : ' meses'))));
+  else if (f.pequeno) sel.push(h('span', { class: 'chip', style: 'background:rgba(122,92,255,.12);color:#C9B8FF' }, `Canal pequeno · ${fmtK(f.subs)} inscritos`));
+  if (f.xMedia != null) sel.push(h('span', { class: 'chip', style: f.xMedia >= 1.3 ? 'background:rgba(61,214,140,.14);color:#8DECBD' : 'background:rgba(255,255,255,.06);color:var(--mute)', title: 'Comparado com os outros vídeos recentes do mesmo canal' }, f.xMedia >= 1 ? `${fmtX(f.xMedia)} a média do canal` : 'abaixo da média do canal'));
+  return sel.length ? h('div', { class: 'row', style: 'gap:5px;flex-wrap:wrap' }, sel) : null;
+}
 /* melhores oportunidades do nicho por período: hoje (mais rápidos), 4 dias e semana (o que ainda está crescendo), mês (os maiores) */
 const PERIODOS_NICHO = [['dia', 'Hoje', 1.25], ['4d', '4 dias', 4], ['semana', 'Semana', 7], ['mes', 'Mês', 30]];
 function oportunidades(periodo, tipo) {
@@ -3093,7 +3126,10 @@ function oportunidades(periodo, tipo) {
   const base = (S.nichoMes && S.nichoMes.length ? S.nichoMes : S.nicho || []).filter((v) => v && v.titulo && !NOSSOS_RE.test(v.canal || '') && NICHO_ROYAL.test(normT(v.titulo)) && !/[\u0400-\u04FF\u3040-\u30ff]/.test(v.titulo) && (!tipo || tipoNicho(v) === tipo) && v.publicado && Date.parse(v.publicado) >= desde);
   // hoje: os mais rápidos (views por hora). 4 dias, semana e mês: os maiores do período (total de views), como no YouTube
   const nota = (v) => periodo === 'dia' ? v.vph : v.views;
-  return base.sort((a, b) => nota(b) - nota(a));
+  // 1º furando a bolha (canal novo ou pequeno explodindo), 2º acima da média do próprio canal, depois o resto (só para completar)
+  const grupo = (v) => { const f = forcaNicho(v); return f.bolha ? 0 : (f.xMedia != null && f.xMedia >= 1.3) ? 1 : f.xMedia == null ? 2 : 3; };
+  const forte = (v) => { const f = forcaNicho(v); return f.bolha ? (f.xSubs || 0) * 10 + (f.xMedia || 0) : (f.xMedia || 0); };
+  return base.sort((a, b) => grupo(a) - grupo(b) || (grupo(a) < 2 ? forte(b) - forte(a) : 0) || nota(b) - nota(a));
 }
 function painelGarimpoRapido(canal) {
   if (!(S.nichoMes || S.nicho || []).length) return null;
@@ -3101,7 +3137,7 @@ function painelGarimpoRapido(canal) {
   let vs = oportunidades(S.garPer, S.garTipo).slice(0, 6);
   const vazioDia = !vs.length && S.garPer === 'dia';
   if (vazioDia) vs = oportunidades('4d', S.garTipo).slice(0, 6);
-  const expl = { dia: 'Publicados nas últimas 30 horas, do mais rápido (views por hora) para o mais lento.', '4d': 'Os maiores dos últimos 4 dias (total de views).', semana: 'Os maiores dos últimos 7 dias (total de views).', mes: 'Os maiores do mês (total de views). Bons para remodelar.' }[S.garPer];
+  const expl = 'Primeiro os que estão furando a bolha (canal novo ou pequeno com mais views que inscritos), depois os que estão acima da média do próprio canal. ' + { dia: 'Publicados nas últimas 30 horas.', '4d': 'Últimos 4 dias.', semana: 'Últimos 7 dias.', mes: 'Últimos 30 dias.' }[S.garPer];
   return h('section', { class: 'panel stack', style: 'gap:12px' },
     h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'passo' }, 'O que está bombando no nicho agora'),
       h('div', { class: 'row' }, [['faceless', 'Faceless'], ['autoridade', 'Autoridades']].map(([k, n]) => h('button', { class: 'pill' + (S.garTipo === k ? ' on' : ''), onclick: () => { S.garTipo = k; render(); } }, n)), h('button', { class: 'btn sm', onclick: () => irPara('garimpo') }, 'Ver tudo'))),
@@ -3444,7 +3480,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-26i';
+const VERSAO = '2026-12-26j';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
