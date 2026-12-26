@@ -49,6 +49,8 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .edtit{width:100%;font:600 16px/1.35 inherit;padding:10px 12px;border-radius:12px;border:1px solid #4D7CFF;background:rgba(255,255,255,.04);color:var(--ink);resize:vertical}
 .capideia{width:100%;font:500 14.5px/1.5 inherit;padding:10px 12px;border-radius:12px;border:1px solid rgba(122,92,255,.45);background:rgba(122,92,255,.06);color:var(--ink);resize:vertical}
 .capres{font-size:14px;line-height:1.55;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03)}.capres p{margin:0 0 6px}.capres p:last-child{margin:0}
+.sortear{display:inline-flex;align-items:center;gap:5px;font:600 12px inherit;color:#C9B8FF;background:rgba(122,92,255,.12);border:1px solid rgba(122,92,255,.35);border-radius:999px;padding:4px 10px;cursor:pointer}.sortear:disabled{opacity:.6;cursor:default}
+.csug{display:flex;flex-wrap:wrap;gap:6px;padding:2px 10px 4px}.csugb{display:inline-flex;align-items:center;gap:6px;font:500 13px/1.3 inherit;text-align:left;color:var(--ink);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:7px 10px;cursor:pointer}.csugb:hover,.csugb.on{border-color:#7A5CFF;background:rgba(122,92,255,.12)}.csugb i{font-style:normal;font-size:11px;color:#FFA8A8;background:rgba(255,107,107,.12);border-radius:999px;padding:1px 7px}
 </style>
 </head>
 <body>
@@ -2308,7 +2310,7 @@ function ribbonSemana() {
 function pgCriar() {
   const canal = canalAtivo(); const c = CH[canal]; const st = cria(); st.modo = st.modo || 'titulos';
   const auto = (e) => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 260) + 'px'; };
-  const ideia = h('textarea', { rows: 2, value: st.ideia, placeholder: 'O segredo ou o que aconteceu. Ex.: Meghan escondeu quem é a verdadeira mãe da Lilibet', oninput: (e) => { st.ideia = e.target.value; auto(e); }, 'aria-label': 'Ideia' });
+  const ideia = h('textarea', { rows: 2, value: st.ideiaCarregando ? 'Montando a ideia a partir do que validou no tema…' : st.ideia, disabled: !!st.ideiaCarregando, placeholder: 'O segredo ou o que aconteceu. Ex.: Meghan escondeu quem é a verdadeira mãe da Lilibet', oninput: (e) => { st.ideia = e.target.value; auto(e); }, 'aria-label': 'Ideia' });
   const conseq = h('textarea', { rows: 2, value: st.conseq, placeholder: 'O que isso causa. Ex.: Harry descobre e pede o divórcio  (Ctrl + Enter gera)', oninput: (e) => { st.conseq = e.target.value; auto(e); }, 'aria-label': 'Consequência' });
   const rodar = async (pedido, rotulo) => {
     if (st.carregando) return; st.carregando = rotulo; st.res = null; render();
@@ -2331,7 +2333,7 @@ Como montar cada título:
 3. Junte as duas partes: [quem revela ou quem sofre] + [fato da ideia] + [consequência]. Varie entre os 10 quem revela, o elemento concreto e a palavra de emoção.
 4. Teste de cada título: o público sente raiva, nojo, choque ou indignação lendo só o título? Entende a história em 2 segundos? Se não, reescreva.
 ${[st.temas.length ? 'Temas escolhidos (já validados):\n' + temasTxt() : '', st.origem ? 'Inspiração (contexto, não substitui a ideia): ' + st.origem : ''].filter(Boolean).join('\n')}` : `Gere 10 títulos a partir disto, mantendo a ideia e explorando a consequência (se a consequência estiver vazia, crie consequências fortes e diferentes entre si):\n${base()}`, 'títulos'); }],
-    consequencias: ['bolt', '10 consequências', () => { if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia ou escolha um tema para eu criar consequências.'); rodar(`Mantenha a ideia/tema e crie 10 CONSEQUÊNCIAS NOVAS, cada uma bem polêmica e diferente (ruptura, humilhação, perda, descoberta, ultimato…). Cada item traz a consequência e um título com ela:\n${base()}`, 'consequências'); }],
+    consequencias: ['bolt', '10 consequências', () => { if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia ou escolha um tema para eu criar consequências.'); rodar(`A IDEIA e o TEMA ficam exatamente como estão. Crie 10 CONSEQUÊNCIAS NOVAS que façam sentido para ESTA ideia e ESTE tema (uma continuação que o público acredita e que revolta: raiva, choque, nojo, traição). Exemplo para o tema Nascimento e hospital: "Lady C expõe que era um boneco depois de investigar", "a barriga era falsa", "a mãe verdadeira está pedindo DNA". Consequências soltas que não têm a ver com a ideia (divórcio genérico, briga qualquer) não servem. Cada item traz a consequência e um título com ela, e o campo gatilho diz o sentimento:\n${base()}`, 'consequências'); }],
     angulo: ['angle', 'Novo ângulo', () => { if (!st.temas.length && !st.ideia.trim()) return toast('Escolha um tema que deu certo ou escreva a ideia.'); rodar(`Mantenha o tema e traga 10 ÂNGULOS NOVOS (outra prova, outra pessoa que descobre, outro momento, outro objeto concreto), cada um com consequência pesada:\n${base()}`, 'ângulos novos'); }],
     misturar: ['shuffle', 'Misturar temas', () => { if (st.temas.length < 2) return (S.verChips = true, render(), toast('Escolha 2 ou 3 temas embaixo da caixa para misturar.')); rodar(`MISTURE estes temas validados numa história só (a fusão precisa criar uma pergunta nova que só existe juntando os dois). 10 opções:\n${base()}`, 'misturas de temas'); }],
     sugerir: ['bulb', 'A IA sugere', () => rodar(`A pessoa ainda não tem ideia. Sugira 10 pares de IDEIA + CONSEQUÊNCIA para hoje, apoiados nos temas que mais validaram no canal${proximoSug(canal) ? ' e na sugestão da agenda (' + proximoSug(canal) + ')' : ''}${ganchosQuentes().length ? ' e nos ganchos quentes do nicho agora: ' + ganchosQuentes().join('; ') : ''}. Cada item com um título pronto.\n${base()}`, 'sugestões da IA')]
@@ -2357,7 +2359,10 @@ ${[st.temas.length ? 'Temas escolhidos (já validados):\n' + temasTxt() : '', st
       (st.temas.length || st.origem) ? h('div', { class: 'tags' },
         st.temas.map((n) => h('button', { class: 'tag on', title: 'Tirar', onclick: () => { st.temas = st.temas.filter((x) => x !== n); render(); } }, n, ic('x', 13))),
         st.origem ? h('button', { class: 'tag on', title: 'Tirar', onclick: () => { st.origem = null; render(); } }, ic('link', 13), 'Inspirado em ' + st.origem.slice(0, 48) + '…', ic('x', 13)) : null) : null,
-      h('div', { class: 'duo' }, h('label', null, h('b', null, 'Ideia'), ideia), h('label', null, h('b', null, 'Consequência'), conseq)),
+      h('div', { class: 'duo' }, h('label', null, h('b', null, 'Ideia'), ideia), h('label', null, h('div', { class: 'row', style: 'justify-content:space-between;gap:8px' }, h('b', null, 'Consequência'),
+          h('button', { type: 'button', class: 'sortear', disabled: !!st.sugCarregando, title: 'Consequências que combinam com a ideia e o tema, com gatilho de raiva, choque ou nojo', onclick: (e) => { e.preventDefault(); sugerirConsequencias(canal); } }, ic('bolt', 13), st.sugCarregando ? 'Pensando…' : (st.sugConseq && st.sugConseq.length ? 'Outras consequências' : 'Sugerir consequências'))), conseq)),
+      st.sugConseq && st.sugConseq.length ? h('div', { class: 'csug' }, h('span', { class: 'sub', style: 'font-weight:400;font-size:12px;width:100%' }, 'Clique numa consequência para usar (combinam com a ideia e o tema):'),
+        ...st.sugConseq.map((c) => h('button', { type: 'button', class: 'csugb' + (normT(st.conseq) === normT(c.texto) ? ' on' : ''), title: c.gatilho ? 'Gatilho: ' + c.gatilho : '', onclick: () => { st.conseq = c.texto; render(); } }, c.texto, c.gatilho ? h('i', null, c.gatilho) : null))) : null,
       h('div', { class: 'acts' },
         Object.entries(MODOS).map(([k, [icn, nome]]) => h('button', { class: 'modo' + (st.modo === k ? ' on' : ''), onclick: () => { st.modo = k; if (k === 'sugerir') return ir(); render(); } }, ic(icn, 16), nome)),
         h('button', { class: 'modo' + (S.verChips ? ' on' : ''), title: 'Escolher temas do canal para usar ou misturar', onclick: () => { S.verChips = !S.verChips; render(); } }, ic('plus', 16), st.temas.length ? `Temas (${st.temas.length})` : 'Temas'),
@@ -2772,7 +2777,46 @@ function usarAgenda(canal, x) {
   st.ideia = s.ref ? `Voltar com o vídeo validado "${s.ref.titulo}" com um gancho novo` : nome ? `Tema da agenda: ${nome}${s.temaB ? ' + ' + s.temaB : ''}` : st.ideia;
   if (s.nota) st.ideia += '\n' + s.nota;
   if (s.nicho) st.origem = `${s.nicho.canal}: "${s.nicho.titulo}"`;
-  render(); toast('Tema da agenda carregado. Agora gere os títulos.');
+  st.conseq = ''; st.sugConseq = null; render(); aprofundarAgenda(canal, nome, s);
+}
+/* "Usar" da agenda: em vez de "Tema da agenda: X", monta uma ideia concreta a partir dos vídeos que validaram no tema, e já sugere consequências */
+async function aprofundarAgenda(canal, nome, s) {
+  const st = cria(); if (!nome && !s.ref) return toast('Tema da agenda carregado. Agora gere os títulos.');
+  const t = nome ? radar(canal).find((r) => normT(r.nome) === normT(nome)) : null;
+  const val = [s.ref, ...((t && t.validados) || [])].filter(Boolean).filter((v, k, a) => a.findIndex((z) => z.id === v.id) === k).slice(0, 4);
+  st.ideiaCarregando = true; st.sugCarregando = true; render();
+  try {
+    const r = lerJSON(await iaLivre(`Canal ${CH[canal].nome} (comentário sobre a família real britânica, foco em Harry e Meghan; público 45-75+ anos).
+A agenda pede o tema "${nome || s.ref.titulo}"${s.temaB ? ' + ' + s.temaB : ''}.${s.nota ? ' Observação da agenda: ' + s.nota : ''}
+Vídeos que validaram neste tema (a base do que o público quer):
+${val.map((v) => `- ${v.tituloYT || v.titulo} (${fmtK(vw(v))} views)`).join('\n') || '- (nenhum ainda)'}
+${s.nicho ? 'Inspiração do nicho: ' + s.nicho.canal + ': "' + s.nicho.titulo + '"\n' : ''}
+1) Escreva UMA IDEIA concreta para o próximo vídeo deste tema: uma premissa nova (não repetir o vídeo, continuar a história), em português, 1 ou 2 frases, com um fato que dá para imaginar (quem, o quê). Nem vaga ("falar sobre o hospital") nem cheia de detalhes.
+2) Escreva 8 CONSEQUÊNCIAS que combinam com essa ideia e com o tema, curtas (até 14 palavras), em português, cada uma despertando revolta (raiva, choque, nojo, traição). Exemplo para Nascimento e hospital: "Lady C expõe que era um boneco depois de investigar", "a barriga era falsa", "a mãe verdadeira está pedindo DNA".
+Sem crime, polícia ou tribunal como fato; nada sexual; nada de doença ou morte.
+Responda SÓ com JSON: {"ideia":"...","consequencias":[{"texto":"...","gatilho":"raiva | choque | nojo | traição | indignação"}]}`, { json: true, max: 1500 }));
+    const atual = cria();
+    if (r.ideia && /^(Tema da agenda|Voltar com o vídeo validado)/.test(atual.ideia || '')) atual.ideia = String(r.ideia).trim();
+    atual.sugConseq = (r.consequencias || []).map((c) => ({ texto: String(c.texto || c).trim(), gatilho: String(c.gatilho || '').trim() })).filter((c) => c.texto).slice(0, 8);
+    toast('Ideia montada a partir do que validou no tema. Escolha uma consequência e gere os títulos.');
+  } catch (e) { toast('Tema carregado. Não consegui aprofundar a ideia agora: ' + e.message); }
+  const z = cria(); z.ideiaCarregando = false; z.sugCarregando = false; render();
+}
+/* sorteia consequências que fazem sentido para a ideia e o tema escritos agora */
+async function sugerirConsequencias(canal) {
+  const st = cria(); if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia ou escolha um tema primeiro.');
+  st.sugCarregando = true; render();
+  try {
+    const r = lerJSON(await iaLivre(`Canal ${CH[canal].nome} (comentário sobre a família real britânica, foco em Harry e Meghan; público 45-75+ anos).
+IDEIA (não mude): ${st.ideia.trim() || '(sem ideia escrita)'}
+${st.temas.length ? 'TEMA: ' + st.temas.join(', ') : ''}
+${st.sugConseq && st.sugConseq.length ? 'Já sugeridas (traga outras diferentes): ' + st.sugConseq.map((c) => c.texto).join(' | ') : ''}
+Escreva 8 CONSEQUÊNCIAS que façam sentido para ESTA ideia e ESTE tema: a continuação que o público acredita e que revolta (raiva, choque, nojo, traição, indignação). Curtas (até 14 palavras), em português, variadas. Exemplo para o tema Nascimento e hospital: "Lady C expõe que era um boneco depois de investigar", "a barriga era falsa", "a mãe verdadeira está pedindo DNA". Nada solto que não tenha a ver com a ideia. Sem crime, polícia ou tribunal como fato; nada sexual; nada de doença ou morte.
+Responda SÓ com JSON: {"consequencias":[{"texto":"...","gatilho":"raiva | choque | nojo | traição | indignação"}]}`, { json: true, max: 1200 }));
+    const z = cria(); z.sugConseq = (r.consequencias || []).map((c) => ({ texto: String(c.texto || c).trim(), gatilho: String(c.gatilho || '').trim() })).filter((c) => c.texto).slice(0, 8);
+    if (!z.sugConseq.length) toast('A IA não trouxe consequências. Tente de novo.');
+  } catch (e) { toast('Não deu: ' + e.message); }
+  cria().sugCarregando = false; render();
 }
 /* histórico das gerações de títulos: sobrevive a atualizar a página (neste aparelho e na nuvem, por pessoa) */
 const HIST_MAX = 25;
@@ -3357,7 +3401,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-26d';
+const VERSAO = '2026-12-26e';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
