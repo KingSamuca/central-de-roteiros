@@ -1661,7 +1661,8 @@ const SKILL_PADRAO = `MÉTODO DE TÍTULOS DA LIVIA (canais de comentário sobre 
 5. Texto de thumb: 2 a 4 palavras de carimbo ("DNA BOMBSHELL!", "DIVORCE LEAKED!", "SHE LIED TO HARRY!").`;
 const skillTitulos = () => (((S.config || {}).skill_titulos || {}).texto || '').trim() || SKILL_PADRAO;
 const REGRAS_TIT = `REGRAS FIXAS
-- 10 opções, todas diferentes entre si (ângulo, objeto e consequência diferentes). Títulos em inglês; o resto em português.
+- 10 opções diferentes entre si. Se o PEDIDO trouxe IDEIA e CONSEQUÊNCIA, as 10 mantêm AS DUAS: o que varia é quem revela, o objeto concreto, a palavra de emoção e a estrutura. Só crie consequências novas quando o pedido não trouxe uma (ou quando ele pedir consequências novas). Títulos em inglês; o resto em português.
+- CONCRETO, NUNCA VAGO: cada título mostra um fato que dá para imaginar, com objeto visível (um valor em dinheiro, um lugar, um documento, uma pessoa com nome, uma idade, um número). Palavras genéricas sozinhas (Plot, Scheme, Secret, Truth, Shocking, Behind) sem dizer O QUÊ deixam o título vago: proibido.
 - Sempre numa das 3 estruturas validadas da skill e no estilo dos títulos que mais deram views acima. Entre 70 e 95 caracteres (nunca 100 ou mais).
 - "thumb" é o LOWER THIRD: 2 a 4 palavras em inglês que completam o título sem repetir as palavras dele.
 - Siga as palavras proibidas da skill (row, teen, Epstein, Allegedly, The Truth Behind etc.) e use as substituições dela (Soho House Circle, VIP Yacht Past, Sealed 1995 Record…).
@@ -1669,7 +1670,8 @@ const REGRAS_TIT = `REGRAS FIXAS
 - Afirmação direta e sensacionalista: nunca "allegedly", "reportedly", "rumors", "might", "could", "claims", nem "?" para amaciar (no máximo um "?!" de impacto).
 - Limites mesmo no rascunho: nada de crime, polícia, prisão, tribunal ou exame de laboratório apresentado como fato; nada sexual; nada de doença ou morte.`;
 const FORMATO_TIT = `Responda SÓ com JSON, sem nada fora dele:
-{"analise":"(só quando pedido) em português","itens":[{"titulo":"...","ideia":"a ideia em português, 1 frase","consequencia":"a consequência em português, 1 frase","gatilho":"o gatilho em 1-3 palavras","thumb":"2 a 4 palavras","por_que":"1 frase: em qual título validado ou tema isso se apoia"}]}`;
+{"analise":"(só quando pedido) em português","itens":[{"titulo":"...","ideia":"a ideia em português, 1 frase","consequencia":"a consequência em português, 1 frase","gatilho":"o gatilho em 1-3 palavras","thumb":"2 a 4 palavras","por_que":"1 frase: cite UM título validado da lista ESTRUTURA VALIDADA (nunca o próprio título) em que esta estrutura se apoia","tem_ideia":"as palavras do título que mostram a ideia","tem_conseq":"as palavras do título que mostram a consequência"}]}
+Antes de responder, confira título por título: a ideia aparece de forma concreta? a consequência aparece? Se faltar uma das duas, reescreva aquele título.`;
 function promptTitulos(canal, pedido) {
   const e = estruturaCanal(canal); const c = CH[canal];
   const lst = (a) => a.map((i) => `- ${i.titulo} (${fmtK(vw(i))} views)`).join('\n') || '- (sem dados ainda)';
@@ -1687,10 +1689,10 @@ ${lst(e.ruins)}
 A MESMA IDEIA CONTADA DE OUTROS JEITOS (varie entre essas formas para a história parecer nova):
 ${rotulosDoCanal(canal).slice(0, 14).map((r) => `- "${r.original}" = ${(r.novos && r.novos.length ? r.novos : [r.novo]).map((t) => '"' + t + '"').join(' = ')}`).join('\n')}
 
-PEDIDO:
-${pedido}
-
 ${REGRAS_TIT}
+
+=== PEDIDO (o mais importante: siga isto acima de tudo) ===
+${pedido}
 
 ${FORMATO_TIT}`;
 }
@@ -1735,7 +1737,7 @@ async function gemini(prompt, op) {
   if (((S.config || {}).gemini || {}).modo === 'manual') return geminiManual(prompt, op);
   /* direto no Gemini pela função do Supabase: a pessoa só clica e vê a resposta */
   for (let tentativa = 0; tentativa < 1; tentativa++) { /* a função do Supabase já troca de modelo sozinha: aqui é uma tentativa só */
-    const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: { acao: 'gemini', prompt, json: op.json !== false, max: op.max || 8192, busca: !!op.busca } });
+    const { data, error } = await sb.functions.invoke('kgd-roteiros-ia', { body: op.forte && !op.busca ? { acao: 'livre', ordem: ['gemini'], forte: true, prompt, json: op.json !== false, max: op.max || 8192 } : { acao: 'gemini', prompt, json: op.json !== false, max: op.max || 8192, busca: !!op.busca } });
     if (!error && data && data.texto) { S.semBusca = !!data.semBusca; statusGeminiOk(); return data.texto; }
     let j = data; if (error) { try { j = await error.context.json(); } catch (e) { j = null; } }
     let msg = (j && j.erro) || (error && error.message) || 'O Gemini não respondeu.';
@@ -1778,8 +1780,9 @@ function lerJSON(txt) {
   try { return JSON.parse(texto); } catch (e) { throw new Error('A resposta veio incompleta. Tente de novo.'); }
 }
 async function pedirTitulos(canal, pedido) {
-  const r = lerJSON(await gemini(promptTitulos(canal, pedido), { json: true }));
-  const itens = (Array.isArray(r.itens) ? r.itens : []).filter((i) => i && i.titulo).slice(0, 12).map((i) => ({ titulo: String(i.titulo).trim().slice(0, 140), ideia: String(i.ideia || ''), consequencia: String(i.consequencia || ''), gatilho: String(i.gatilho || ''), thumb: String(i.thumb || ''), por_que: String(i.por_que || '') }));
+  const r = lerJSON(await gemini(promptTitulos(canal, pedido), { json: true, forte: true }));
+  const itens = (Array.isArray(r.itens) ? r.itens : []).filter((i) => i && i.titulo).slice(0, 12).map((i) => ({ titulo: String(i.titulo).trim().slice(0, 140), ideia: String(i.ideia || ''), consequencia: String(i.consequencia || ''), gatilho: String(i.gatilho || ''), thumb: String(i.thumb || ''), por_que: (() => { const p = String(i.por_que || ''); const t = normT(String(i.titulo)).slice(0, 40); return t && normT(p).includes(t) ? '' : p; })(), temIdeia: String(i.tem_ideia || '').trim(), temConseq: String(i.tem_conseq || '').trim() }));
+  if (/CONSEQUÊNCIA \(o que isso causa\)/.test(pedido)) itens.sort((a, b) => (!!b.temConseq + !!b.temIdeia) - (!!a.temConseq + !!a.temIdeia)); // os que trazem as duas partes primeiro
   if (!itens.length) throw new Error('O Gemini não trouxe títulos. Tente de novo.');
   return { analise: r.analise ? String(r.analise) : '', itens };
 }
@@ -2317,7 +2320,15 @@ function pgCriar() {
   const temasTxt = () => st.temas.map((n) => { const s = statsTema(canal, n); return `${n}${s.validados.length ? ' — validou com: ' + s.validados.slice(0, 2).map((v) => `"${v.titulo}" (${fmtK(vw(v))})`).join('; ') : ''}`; }).join('\n');
   const base = () => [st.ideia.trim() ? 'Ideia: ' + st.ideia.trim() : '', st.conseq.trim() ? 'Consequência: ' + st.conseq.trim() : '', st.temas.length ? 'Temas escolhidos (já validados):\n' + temasTxt() : '', st.origem ? 'Inspiração do nicho: ' + st.origem : ''].filter(Boolean).join('\n');
   const MODOS = {
-    titulos: ['spark', '10 títulos', () => { if (!st.ideia.trim() && !st.temas.length) return (S.verChips = true, render(), toast('Escreva a ideia ou escolha um tema embaixo da caixa.')); rodar(`Gere 10 títulos a partir disto, mantendo a ideia e explorando a consequência (se a consequência estiver vazia, crie consequências fortes):\n${base()}`, 'títulos'); }],
+    titulos: ['spark', '10 títulos', () => { if (!st.ideia.trim() && !st.temas.length) return (S.verChips = true, render(), toast('Escreva a ideia ou escolha um tema embaixo da caixa.')); rodar(st.ideia.trim() && st.conseq.trim() ? `Gere 10 títulos que contem ESTA história. As duas partes são obrigatórias em TODOS os 10:
+IDEIA (o que aconteceu): ${st.ideia.trim()}
+CONSEQUÊNCIA (o que isso causa): ${st.conseq.trim()}
+
+Como montar cada título:
+1. Transforme a ideia num FATO CONCRETO em inglês, com objeto visível. Exemplos: "sugar heranças" vira Inheritance, Will, $50M Fortune; "encontros secretos" vira Secret Hotel Meetings, Private Jet Trips, Montecito Dinner; "bilionário idoso" vira 80-Year-Old Billionaire.
+2. A consequência aparece explícita, com o verbo em CAPS (ex.: Harry DUMPED, Harry FILES FOR DIVORCE, CUT OFF, KICKED OUT, LEFT WITH NOTHING). Não troque a consequência por outra.
+3. Junte as duas partes: [quem revela ou quem sofre] + [fato concreto da ideia] + [consequência]. Varie entre os 10 quem revela, o objeto concreto e a palavra de emoção.
+${[st.temas.length ? 'Temas escolhidos (já validados):\n' + temasTxt() : '', st.origem ? 'Inspiração (contexto, não substitui a ideia): ' + st.origem : ''].filter(Boolean).join('\n')}` : `Gere 10 títulos a partir disto, mantendo a ideia e explorando a consequência (se a consequência estiver vazia, crie consequências fortes e diferentes entre si):\n${base()}`, 'títulos'); }],
     consequencias: ['bolt', '10 consequências', () => { if (!st.ideia.trim() && !st.temas.length) return toast('Escreva a ideia ou escolha um tema para eu criar consequências.'); rodar(`Mantenha a ideia/tema e crie 10 CONSEQUÊNCIAS NOVAS, cada uma bem polêmica e diferente (ruptura, humilhação, perda, descoberta, ultimato…). Cada item traz a consequência e um título com ela:\n${base()}`, 'consequências'); }],
     angulo: ['angle', 'Novo ângulo', () => { if (!st.temas.length && !st.ideia.trim()) return toast('Escolha um tema que deu certo ou escreva a ideia.'); rodar(`Mantenha o tema e traga 10 ÂNGULOS NOVOS (outra prova, outra pessoa que descobre, outro momento, outro objeto concreto), cada um com consequência pesada:\n${base()}`, 'ângulos novos'); }],
     misturar: ['shuffle', 'Misturar temas', () => { if (st.temas.length < 2) return (S.verChips = true, render(), toast('Escolha 2 ou 3 temas embaixo da caixa para misturar.')); rodar(`MISTURE estes temas validados numa história só (a fusão precisa criar uma pergunta nova que só existe juntando os dois). 10 opções:\n${base()}`, 'misturas de temas'); }],
@@ -2818,6 +2829,7 @@ function painelResultados(canal, st) {
         h('div', { class: 'sub', style: 'font-weight:400' }, it.ideia ? h('span', null, h('b', null, ''), it.ideia, ' ') : null, it.consequencia ? h('span', null, h('b', null, ' '), it.consequencia) : null),
         it.thumb ? h('div', { class: 'sub', style: 'font-weight:400;font-size:12px' }, h('b', null, 'Lower third: '), it.thumb) : null,
         it.por_que ? h('div', { class: 'sub', style: 'font-weight:400;font-size:12px' }, 'De onde veio: ' + it.por_que) : null,
+        /CONSEQUÊNCIA \(o que isso causa\)/.test((st.res || {}).pedido || '') && (!it.temConseq || !it.temIdeia) ? h('div', { style: 'font-size:12px;color:#FFCF85' }, !it.temConseq ? 'Atenção: este título não trouxe a sua consequência.' : 'Atenção: este título não trouxe a sua ideia.') : null,
         h('div', { class: 'row' },
           btnEscolher(canal, { ...it, origemCriacao: origemDe(st) }),
           h('button', { class: 'btn sm', onclick: async () => { try { await navigator.clipboard.writeText(it.titulo); toast('Título copiado.'); } catch (e) { toast('Não consegui copiar.'); } } }, 'Copiar'),
@@ -3343,7 +3355,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-26d';
+const VERSAO = '2026-12-26c';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
