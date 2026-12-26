@@ -1851,15 +1851,25 @@ async function traduzir(txt) {
   S.trad[k] = String(r || '').trim(); return S.trad[k];
 }
 function btnTrad(fonte, rotulo) {
-  S.trad = S.trad || {}; S.tradAberto = S.tradAberto || {};
-  const txt0 = typeof fonte === 'function' ? null : String(fonte || ''); const k0 = txt0 ? chaveTrad(txt0) : null;
-  const out = h('div', { class: 'tradbox', hidden: !(k0 && S.trad[k0] && S.tradAberto[k0]) }, k0 && S.trad[k0] ? S.trad[k0] : '');
-  const b = h('button', { class: 'tradbtn' + (k0 && S.tradAberto[k0] ? ' on' : ''), type: 'button', title: 'Traduzir para o português', onclick: async (e) => {
-    e.stopPropagation(); e.preventDefault(); const txt = typeof fonte === 'function' ? String(fonte() || '') : txt0; const k = chaveTrad(txt);
-    if (!out.hidden) { out.hidden = true; S.tradAberto[k] = false; b.classList.remove('on'); return; }
-    if (!txt.trim()) return; b.disabled = true; const velho = b.lastChild.textContent; b.lastChild.textContent = 'Traduzindo…';
-    try { out.textContent = await traduzir(txt); out.hidden = false; S.tradAberto[k] = true; b.classList.add('on'); } catch (er) { toast(er.message); }
-    b.disabled = false; b.lastChild.textContent = velho; } }, ic('globe', 13), h('span', null, rotulo || 'Traduzir'));
+  /* a tradução fica guardada pelo texto: se a tela se redesenhar (escolher um título, terminar uma checagem), ela continua aberta */
+  S.trad = S.trad || {}; S.tradAberto = S.tradAberto || {}; S.tradRodando = S.tradRodando || {};
+  const txtAgora = () => String((typeof fonte === 'function' ? fonte() : fonte) || '');
+  const k0 = chaveTrad(txtAgora());
+  const aberto = !!(k0 && S.trad[k0] && S.tradAberto[k0]);
+  const out = h('div', { class: 'tradbox', 'data-k': k0, hidden: !aberto }, aberto ? S.trad[k0] : '');
+  const rot = h('span', null, S.tradRodando[k0] ? 'Traduzindo…' : (rotulo || 'Traduzir'));
+  const b = h('button', { class: 'tradbtn' + (aberto ? ' on' : ''), type: 'button', 'data-k': k0, disabled: !!S.tradRodando[k0], title: 'Traduzir para o português', onclick: async (e) => {
+    e.stopPropagation(); e.preventDefault(); const txt = txtAgora(); const k = chaveTrad(txt);
+    const todos = (sel) => document.querySelectorAll(`${sel}[data-k="${CSS.escape(k)}"]`);
+    if (S.tradAberto[k] && S.trad[k]) { S.tradAberto[k] = false; todos('.tradbox').forEach((o) => { o.hidden = true; }); todos('.tradbtn').forEach((x) => x.classList.remove('on')); return; }
+    if (!txt.trim()) return;
+    if (S.trad[k]) { S.tradAberto[k] = true; todos('.tradbox').forEach((o) => { o.textContent = S.trad[k]; o.hidden = false; }); todos('.tradbtn').forEach((x) => x.classList.add('on')); return; }
+    S.tradRodando[k] = true; todos('.tradbtn').forEach((x) => { x.disabled = true; x.lastChild.textContent = 'Traduzindo…'; });
+    try { const t = await traduzir(txt); S.trad[k] = t; S.tradAberto[k] = true; } catch (er) { toast(er.message); }
+    S.tradRodando[k] = false;
+    todos('.tradbtn').forEach((x) => { x.disabled = false; x.lastChild.textContent = rotulo || 'Traduzir'; x.classList.toggle('on', !!S.tradAberto[k]); });
+    todos('.tradbox').forEach((o) => { if (S.tradAberto[k] && S.trad[k]) { o.textContent = S.trad[k]; o.hidden = false; } });
+  } }, ic('globe', 13), rot);
   return h('span', { class: 'trad' }, b, out);
 }
 async function traduzirLongo(titulo, txt) {
@@ -3416,7 +3426,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-26f';
+const VERSAO = '2026-12-26g';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
