@@ -640,10 +640,20 @@ function classeVideo(i) {
   return p >= f.bom ? 'bom' : p < f.ruim ? 'ruim' : 'mediano';
 }
 function validado(i) { return classeVideo(i) === 'bom'; }
+/* tema de um vídeo: o que a equipe marcou; se ficou vazio (ideia do dia, fora da agenda), a Central lê o tema pelo título */
+const TEMA_AMPLO = { 'Rei e família real': 1 };
+function temaAuto(i) {
+  const t = normT(i.tituloYT || i.titulo || ''); if (!t) return '';
+  const C = S._ta = S._ta || {}; if (C[t] !== undefined) return C[t];
+  const achados = CATEGORIAS.flatMap((c) => c.temas.filter(([, re]) => re.test(t)).map(([n]) => n));
+  return (C[t] = achados.find((n) => !TEMA_AMPLO[n]) || achados[0] || '');
+}
+const temaDe = (i) => (i.subnicho || '').trim() || temaAuto(i);
+const temaLido = (i) => !(i.subnicho || '').trim() && !!temaAuto(i);
 function radar(canal) {
   const mapa = {};
-  S.itens.filter((i) => i.fase === 'producao' && i.metricas && (i.subnicho || '').trim() && (canal === 'Todos' || i.canal === canal)).forEach((i) => {
-    const k = i.canal + '|' + normT(i.subnicho); mapa[k] = mapa[k] || { canal: i.canal, nome: i.subnicho.trim(), list: [] }; mapa[k].list.push(i);
+  S.itens.filter((i) => i.fase === 'producao' && i.metricas && temaDe(i) && (canal === 'Todos' || i.canal === canal)).forEach((i) => {
+    const nome = temaDe(i); const k = i.canal + '|' + normT(nome); mapa[k] = mapa[k] || { canal: i.canal, nome, list: [] }; mapa[k].list.push(i);
   });
   const meds = {};
   return Object.values(mapa).map((t) => {
@@ -2388,6 +2398,35 @@ function abrirDecisao(canal) {
   montar(); document.body.append(fundo);
   document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { fechar(); document.removeEventListener('keydown', esc); } });
 }
+/* leitura de um vídeo postado: como foi, se vale replicar e quando (vale também para os vídeos que saíram fora da agenda) */
+function leituraVideo(i) {
+  const hs = horasDe(i); const cl = classeVideo(i); const med = medCanal(i.canal) || 0; const m = i.metricas || {};
+  const proj = projecaoVideo(i) || vw(i); const x = med ? proj / med : null; const tema = temaDe(i); const dias = idadeDe(i.dataPost);
+  const t = tema ? radar(i.canal).find((r) => normT(r.nome) === normT(tema)) : null;
+  const dia = (n) => fmtDia(addDias(hoje(), n));
+  if (hs != null && hs < 24) return { tom: 'espera', acao: 'Esperando 24h no ar para ler', quando: '', porque: 'Antes de 24h os números ainda não dizem nada.' };
+  if (!cl) return { tom: 'espera', acao: 'Sem números ainda', quando: '', porque: 'Atualize as métricas para a Central ler este vídeo.' };
+  const ctrBaixo = m.ctr != null && m.ctr < REG.ctrBaixo; const retBaixo = m.ret != null && m.ret < REG.retBaixo;
+  if (cl === 'bom' && dias <= 5 && x && x >= 1.8) return { tom: 'bom', acao: 'Replicar já', quando: (() => { const d1 = addDias(hoje(), 1); return `${fmtDia(d1)} ou ${fmtDia(addDias(d1, 1))}`; })(), porque: `Rendeu ${fmtX(x)} a média com ${dias} dia(s): o público está quente. Mesma ideia${tema ? ' (' + tema + ')' : ''}, com uma consequência nova.` };
+  if (cl === 'bom') return { tom: 'bom', acao: 'Repetir o tema', quando: `entre ${dia(Math.max(1, 3 - Math.min(dias, 3)))} e ${dia(6)}`, porque: `Validou${x ? ' (' + fmtX(x) + ' a média)' : ''}. Repita o tema com outro ângulo; este mesmo vídeo pode voltar remodelado depois de ${REG.descanso} dias (${fmtDia(addDias(i.dataPost, REG.descanso + 1))}).` };
+  if (cl === 'mediano') {
+    if (ctrBaixo) return { tom: 'meio', acao: 'Retestar com outro título', quando: `por volta de ${dia(7)}`, porque: `O assunto segurou, mas o CTR ficou em ${pctTxt(m.ctr)}: o título ou a thumb não puxaram. Mesma ideia, consequência mais pesada.` };
+    if (retBaixo) return { tom: 'meio', acao: 'Retestar com roteiro mais forte', quando: `por volta de ${dia(7)}`, porque: `Clicaram, mas só ${pctTxt(m.ret)} assistiram: a promessa do título não foi cumprida cedo. Entregue o choque no primeiro minuto.` };
+    return { tom: 'meio', acao: t && t.validados.length ? 'Voltar a um ângulo que já validou' : 'Retestar uma vez', quando: `por volta de ${dia(7)}`, porque: t && t.validados.length ? `O tema já validou antes (${fmtK(vw(t.validados[0]))}). Use a estrutura daquele vídeo, não a deste.` : 'Ficou no meio. Tente mais uma vez com outra consequência; se não validar, o tema descansa.' };
+  }
+  if (t && t.validados.length) return { tom: 'ruim', acao: 'Não repetir este ângulo', quando: '', porque: `O tema funciona (já validou com ${fmtK(vw(t.validados[0]))}), o problema foi o ângulo${ctrBaixo ? ' e o título (CTR ' + pctTxt(m.ctr) + ')' : ''}. Volte ao ângulo que validou.` };
+  return { tom: 'ruim', acao: 'Não repetir', quando: '', porque: (t && t.descartado ? 'Segunda vez sem validar: tema descartado por enquanto.' : 'Primeira vez sem validar: no máximo 1 reteste, com outra consequência, daqui a 2 semanas ou mais.') + (ctrBaixo ? ` CTR ${pctTxt(m.ctr)}.` : '') };
+}
+function blocoLeitura(i) {
+  const L = leituraVideo(i); const cor = { bom: '#8DECBD', meio: '#FFCF85', ruim: '#FFA8A8', espera: 'var(--mute)' }[L.tom];
+  const med = medCanal(i.canal); const x = med ? (projecaoVideo(i) || vw(i)) / med : null;
+  return h('div', { class: 'gvag' },
+    h('div', { class: 'gvv' }, h('span', { class: 'gvd ' + (classeVideo(i) || '') }), h('span', { class: 'gvt' }, i.tituloYT || i.titulo), h('span', { class: 'gvn' }, fmtK(vw(i)) + (x ? ' · ' + fmtX(x) : ''))),
+    h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, fmtDia(i.dataPost)),
+      temaDe(i) ? h('span', { class: 'chip', style: 'font-size:11px' }, temaDe(i)) : h('span', { class: 'chip', style: 'font-size:11px' }, 'sem tema'),
+      temaLido(i) ? h('span', { class: 'chip', title: 'Postado sem tema marcado (ideia do dia). A Central leu o tema pelo título.', style: 'font-size:11px;background:rgba(77,124,255,.15);color:#B4C6FF' }, 'ideia do dia · tema lido pelo título') : null),
+    h('div', { style: 'font-size:13.5px' }, h('b', { style: 'color:' + cor }, L.acao + (L.quando ? ' · ' + L.quando : '')), h('span', { class: 'sub', style: 'font-weight:400;display:block;margin-top:2px' }, L.porque)));
+}
 function conteudoDecisao(canal, fechar, remontar) {
   const r = radar(canal); const med = medCanal(canal);
   const usar = (x) => { fechar(); usarAgenda(canal, x); };
@@ -2411,7 +2450,7 @@ function conteudoDecisao(canal, fechar, remontar) {
       h('span', { class: 'sub', style: 'font-weight:400' }, x.sug.porque || ''),
       h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn sm dark', onclick: () => usar(x) }, 'Usar este'), h('button', { class: 'btn sm', onclick: () => { fechar(); abrirSlot(canal, x.dia, x.sug); } }, 'Outros caminhos para este dia')))) : [h('span', { class: 'sub' }, 'Os próximos 7 dias já têm roteiro.')])),
     estouros.length ? sec('ESTOUROS PARA REPLICAR JÁ', ...estouros.map((t) => h('div', { class: 'gvag' }, linhaV(t.estouro.video), h('span', { class: 'sub', style: 'font-weight:400' }, `Tema ${t.nome}: o público está quente. A agenda repete em 1 a 3 dias, com o próximo capítulo.`)))) : null,
-    sec('A SEMANA DO CANAL', h('span', { class: 'sub', style: 'font-weight:400' }, `Média do canal: ${fmtK(med)} views. O número ao lado é quanto cada vídeo rende comparado à média.`), ...(semana.length ? semana.map(linhaV) : [h('span', { class: 'sub' }, 'Nenhum vídeo postado nos últimos 7 dias.')])),
+    sec('LEITURA DOS VÍDEOS POSTADOS', h('span', { class: 'sub', style: 'font-weight:400' }, `Cada vídeo dos últimos 14 dias, também os que saíram fora da agenda: como foi, se vale replicar e quando. Média do canal: ${fmtK(med)} views.`), ...(() => { const post = S.itens.filter((i) => i.canal === canal && i.ytId && i.dataPost && idadeDe(i.dataPost) >= 0 && !((i.metricas || {}).duracao < 300)).sort((a, b) => b.dataPost.localeCompare(a.dataPost)); const rec = post.filter((i) => idadeDe(i.dataPost) <= 14); return (rec.length ? rec : post.slice(0, 6)).slice(0, 10).map(blocoLeitura); })()),
     ruins.length ? sec('NÃO COLOU: POR QUÊ E COMO TENTAR DE NOVO', ...ruins.map((i) => blocoDiagnostico(i, canal, fechar, remontar))) : null,
     mon.length ? sec('AUTORIDADES FALANDO DE TEORIAS', ...mon.map((v) => h('div', { class: 'gvv', style: 'cursor:pointer', onclick: () => window.open(v.url || ('https://www.youtube.com/watch?v=' + v.video_id), '_blank', 'noopener') }, h('span', { class: 'gvd bom' }), h('span', { class: 'gvt' }, h('b', null, v.canal + ': '), v.titulo), h('span', { class: 'gvn' }, quando(Date.parse(v.publicado)))))) : null,
     h('details', { class: 'gvdet' }, h('summary', null, 'Todos os temas do canal e por que estão em cada lugar'),
@@ -4538,7 +4577,7 @@ function editor(it, ondeFica) {
       h('div', { class: 'l' },
         h('section', { class: 'panel', style: 'display:flex;flex-direction:column;gap:12px' }, h('h2', null, 'Briefing'),
           campoTitulo(it), campo('Conceito da thumb', 'thumb', 'area'), campo('Gancho (primeiros 15 s)', 'gancho', 'area'),
-          campo('Tema', 'subnicho', 'text', { list: 'subs-ed' }), campo('Ângulo (o que é novo neste vídeo)', 'angulo'), h('datalist', { id: 'subs-ed' }, [...new Set(S.itens.map((i) => (i.subnicho || '').trim()).filter(Boolean))].map((s) => h('option', { value: s }))),
+          campo('Tema', 'subnicho', 'text', { list: 'subs-ed', placeholder: temaAuto(it) ? 'Lido pelo título: ' + temaAuto(it) + ' (escreva para trocar)' : 'Ex.: Divórcio' }), campo('Ângulo (o que é novo neste vídeo)', 'angulo'), h('datalist', { id: 'subs-ed' }, [...new Set(S.itens.map((i) => (i.subnicho || '').trim()).filter(Boolean))].map((s) => h('option', { value: s }))),
           campo('Vídeo de referência', 'referencia', 'url'),  campo('Fontes', 'fontes', 'area'),
           h('div', { class: 'row', style: 'gap:10px' },
             h('label', { class: 'field', style: 'flex:1 1 120px' }, 'Canal', h('select', { value: it.canal, onchange: up('canal') }, CANAIS.map((c) => h('option', { value: c.id }, c.id)))),
