@@ -3343,7 +3343,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-26c';
+const VERSAO = '2026-12-26d';
 async function checarVersao() {
   if (location.protocol !== 'https:') return;
   try { const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const VERSAO = '([^']+)'/);
@@ -3452,6 +3452,7 @@ function andamento(i) {
   if (et >= 6) return { n: 8, est: 'fim', txt: 'Postado', quem: '' };
   if (et === 5) return { n: 6, est: 'vai', tag: 'Agendado', txt: quandoEntra(i) ? 'Entra no ar ' + quandoEntra(i) : 'Agendado no YouTube', quem: '' };
   if (et === 4 && foraDoAr(i)) return { n: 6, est: 'vai', tag: 'Não listado', txt: 'Falta a thumb e publicar', quem: '' };
+  if (et === 4 && i.edicao && i.edicao.status === 'hd') return { n: 5, est: 'vai', tag: 'No HD externo', txt: 'Falta subir pelo Mac', quem: i.edicao.editor || '' };
   if (et === 4) return { n: 5, est: 'vai', txt: 'Em edição', quem: CH[i.canal] ? CH[i.canal].ed : '' };
   if (et === 3 || ap === 'aprovado') return { n: 4, est: 'vai', txt: TEM_BOT[i.canal] ? 'Enviar para o editor' : 'Gravar a voz', quem: i.pessoa || '' };
   if (ap === 'enviado' || et === 2) return { n: 3, est: 'espera', txt: 'Livia revisa o roteiro', quem: dono() };
@@ -3566,7 +3567,7 @@ function avisarComputador(txt) { try { if ('Notification' in window && Notificat
 
 /* ---------- edição: bot do Discord e KGD Fila (o banco grava em it.edicao e it.fila; a Central atualiza sozinha) ---------- */
 const ED_ST = { entregue: ['Entregue, esperando o editor iniciar', '#B4C6FF', 'rgba(77,124,255,.15)'], producao: ['Editando', '#FFCF85', 'rgba(255,181,71,.14)'], pausado: ['Pausado', '#C9CDD6', 'rgba(255,255,255,.08)'],
-  problema: ['Parado por um problema', '#FFA8A8', 'rgba(255,107,107,.15)'], upload: ['Edição concluída, subindo o vídeo', '#8DECBD', 'rgba(61,214,140,.14)'], nao_listado: ['Não listado: falta a thumb e publicar', '#8DECBD', 'rgba(61,214,140,.14)'],
+  problema: ['Parado por um problema', '#FFA8A8', 'rgba(255,107,107,.15)'], upload: ['Edição concluída, subindo o vídeo', '#8DECBD', 'rgba(61,214,140,.14)'], hd: ['No HD externo: falta subir pelo Mac', '#7DD3FC', 'rgba(14,165,233,.16)'], nao_listado: ['Não listado: falta a thumb e publicar', '#8DECBD', 'rgba(61,214,140,.14)'],
   agendado: ['Agendado', '#8DECBD', 'rgba(61,214,140,.14)'], publicado: ['Publicado', '#8DECBD', 'rgba(61,214,140,.14)'] };
 const FILA_ST = { production: 'Produzindo no PC', ready: 'Pronto no PC', edit: 'Em edição', published: 'Publicado' };
 const FASE_JOB = { materials: 'Baixando os materiais', downloads: 'Baixando', transcription: 'Transcrevendo', decupagem: 'Decupando', clips: 'Cortando os clipes', complements: 'Imagens complementares', images: 'Imagens', footage: 'Footage', premiere: 'Pacote do Premiere', render: 'Renderizando' };

@@ -95,10 +95,10 @@ async function central(b: any, quem: string | null) {
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type', 'access-control-allow-methods': 'POST, OPTIONS' };
 const dito = (x: unknown) => { const t = String((x as any)?.message || x); const m = t.match(/^banco 400: .*?"message":"((?:[^"\\]|\\.)*)"/); return m ? JSON.parse(`"${m[1]}"`) : /^(banco|discord) /.test(t) ? 'Algo falhou aqui. Tente de novo.' : t; };
 
-const DO_EDITOR = ['iniciar', 'continuar', 'pausar', 'problema', 'voltar', 'motivo', 'concluir', 'link'];
+const DO_EDITOR = ['iniciar', 'continuar', 'pausar', 'problema', 'voltar', 'motivo', 'concluir', 'hd', 'link'];
 const REGRA: Record<string, [string[], string]> = {
   iniciar: [['entregue'], 'producao'], continuar: [['pausado'], 'producao'], pausar: [['producao'], 'pausado'],
-  motivo: [['producao'], 'problema'], concluir: [['producao'], 'upload'], link: [['upload'], 'nao_listado'],
+  motivo: [['producao'], 'problema'], concluir: [['producao'], 'upload'], hd: [['upload'], 'hd'], link: [['upload', 'hd'], 'nao_listado'],
   resolvido: [['problema'], 'producao'], ajuste: [['nao_listado'], 'producao'], publicado: [['nao_listado'], 'publicado'], agendado: [['nao_listado'], 'agendado'],
 };
 
@@ -110,7 +110,8 @@ async function agir(acao: string, id: string, ator: string, valor = '', cargos: 
   const papeis: string[] = g.pessoas.find((p) => p.discord_id === ator)?.papeis || [];
   // Capa, publicação e ajuste são da Gerência (cargo do Discord); um problema o roteirista também resolve.
   const gerencia = papeis.includes('gerente') || (!!c.cargo_gerencia && cargos.includes(c.cargo_gerencia));
-  const pode = DO_EDITOR.includes(acao) ? ator === e.editor : gerencia || (acao === 'resolvido' && papeis.includes('roteirista')) || (e.teste && ator === e.editor);
+  // Vídeo no HD externo: quem sobe pelo Mac pode ser o editor ou a Gerência.
+  const pode = DO_EDITOR.includes(acao) ? ator === e.editor || (acao === 'link' && e.status === 'hd' && gerencia) : gerencia || (acao === 'resolvido' && papeis.includes('roteirista')) || (e.teste && ator === e.editor);
   if (!pode) return DO_EDITOR.includes(acao) ? 'Só o editor deste roteiro pode usar este botão.' : acao === 'resolvido' ? 'Só a Gerência ou um roteirista pode usar este botão.' : 'Só a Gerência pode usar este botão.';
   if (acao === 'problema' || acao === 'voltar') {
     if (e.status !== 'producao') return 'Este roteiro já mudou de etapa.';
@@ -131,6 +132,7 @@ async function agir(acao: string, id: string, ator: string, valor = '', cargos: 
     motivo: [`⚠️ **${valor}**. ${quem} está esperando.`, `tem um problema para resolver no **${nome(n)}**.`],
     resolvido: [`🔧 Problema resolvido, **${quem}** voltou a produzir`],
     concluir: [`✅ **${quem}** terminou a edição e vai subir o vídeo`],
+    hd: [`💾 **${quem}** guardou o vídeo no HD externo. Falta subir pelo Mac`],
     link: ['🔒 Está no YouTube como não listado', `o **${nome(n)}** está pronto. Falta pôr a capa e agendar.`],
     ajuste: [`✏️ Ajuste pedido, voltou para **${quem}**`], publicado: ['🚀 Publicado'], agendado: ['📅 Agendado'],
   };
@@ -160,18 +162,18 @@ async function comando(qual: string, ator: string) {
 // Lembretes: cada um sai uma vez por roteiro, das 8h às 22h, nunca no domingo.
 async function lembrar(agora = Date.now()) {
   const local = new Date(agora - 3 * 3600e3); if (local.getUTCDay() === 0 || local.getUTCHours() < 8 || local.getUTCHours() >= 22) return [];
-  const [es, md, g] = await Promise.all([db('kgd_bot_entregas?status=in.(entregue,producao,pausado,nao_listado)'), medias(), base()]);
+  const [es, md, g] = await Promise.all([db('kgd_bot_entregas?status=in.(entregue,producao,pausado,hd,nao_listado)'), medias(), base()]);
   const feitos: string[] = [];
   for (const e of es as E[]) {
     const h = (d: string) => (agora - Date.parse(d)) / 3600e3; const media = md.find(([k, , q]) => k === e.editor && q >= 3)?.[1];
     const gasto = e.segundos + (e.correndo_desde ? (agora - Date.parse(e.correndo_desde)) / 1000 : 0);
     const falta = e.entrega_em ? -h(e.entrega_em) : 99;
-    const tipo = e.status === 'nao_listado' ? (h(e.concluido_em) > 3 ? 'thumb' : '') : falta < 3 ? 'prazo' : e.status === 'entregue' && h(e.criado_em) > 2 ? 'inicio' : e.status === 'producao' && media && gasto > media * 2 ? 'longo' : '';
+    const tipo = e.status === 'nao_listado' ? (h(e.concluido_em) > 3 ? 'thumb' : '') : e.status === 'hd' ? (h(e.concluido_em) > 12 ? 'hd' : '') : falta < 3 ? 'prazo' : e.status === 'entregue' && h(e.criado_em) > 2 ? 'inicio' : e.status === 'producao' && media && gasto > media * 2 ? 'longo' : '';
     if (!tipo || e.lembretes.includes(tipo)) continue;
     const [ok] = await db(`kgd_bot_entregas?id=eq.${e.id}&status=eq.${e.status}&lembretes=not.cs.{${tipo}}`, { method: 'PATCH', body: JSON.stringify({ lembretes: [...e.lembretes, tipo] }) });
     if (!ok) continue;
     if (tipo === 'thumb') await equipe(ok, '⏰ O vídeo está pronto, esperando a capa', `o **${nome(e)}** ainda está sem capa e sem agendamento.`);
-    else await renova(ok, tipo === 'inicio' ? `⏰ o **${nome(e)}** ainda não foi iniciado.` : tipo === 'prazo' ? `⏰ a entrega do **${nome(e)}** ${falta < 0 ? 'venceu' : 'é'} ${quando(e.entrega_em, 'R')}. Está tudo certo?` : `⏰ você ainda está produzindo o **${nome(e)}**? Se já terminou, clique em **Concluir**; se parou, em **Pausar**.`);
+    else await renova(ok, tipo === 'hd' ? `💾 o **${nome(e)}** ainda está no HD externo. Falta subir e enviar o link.` : tipo === 'inicio' ? `⏰ o **${nome(e)}** ainda não foi iniciado.` : tipo === 'prazo' ? `⏰ a entrega do **${nome(e)}** ${falta < 0 ? 'venceu' : 'é'} ${quando(e.entrega_em, 'R')}. Está tudo certo?` : `⏰ você ainda está produzindo o **${nome(e)}**? Se já terminou, clique em **Concluir**; se parou, em **Pausar**.`);
     feitos.push(`${nome(e)}: ${tipo}`);
   }
   return feitos;
