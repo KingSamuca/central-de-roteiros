@@ -778,7 +778,23 @@ async function carregarFin() {
   const out = {}; let de = 0;
   for (;;) { const { data, error } = await sb.from('kgd_roteiros_financeiro').select('chave,tipo,canal,ref,dia,views,rev,rpm,extra').range(de, de + 999); if (error || !data) break; data.forEach((r) => { out[r.chave] = r; }); if (data.length < 1000) break; de += 1000; }
   S.fin = out; S._plano = null; refresh();
+  const pk = 'pais:TDS:' + mesAtual(); const ult = out[pk] && out[pk].extra && out[pk].extra.ate; const hojeK = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
+  if (!S._paisPedido && (!ult || ult < hojeK)) { S._paisPedido = true; atualizarPaises(); }
 }
+/* receita por país do mês (para descontar o imposto dos EUA); fica em kgd_roteiros_financeiro, só quem vê receita */
+async function atualizarPaises() {
+  try { const { error } = await sb.functions.invoke('kgd-receita-pais', { body: { mes: mesAtual() } }); if (error) return;
+    const { data } = await sb.from('kgd_roteiros_financeiro').select('chave,tipo,canal,ref,dia,views,rev,rpm,extra').eq('tipo', 'pais');
+    (data || []).forEach((r) => { S.fin[r.chave] = r; }); refresh(); } catch (_) { /* fica com a parte padrão */ }
+}
+/* retenção de imposto dos EUA: 30% sobre a parte da receita que vem de lá (Brasil não tem tratado com os EUA) */
+const RET_EUA = 0.30, EDITOR_PCT = 0.20;
+function parteEUA(canal, mes) {
+  const x = (S.fin || {})['pais:' + canal + ':' + (mes || mesAtual())]; const e = x && x.extra;
+  if (!e) return null;
+  return { parte: e.usParteRev != null ? +e.usParteRev : +e.usParteViews || 0, porReceita: e.usParteRev != null, views: +e.usViews || 0, total: +x.views || 0 };
+}
+const liquido = (canal, bruto) => { const p = parteEUA(canal); const ret = p ? bruto * p.parte * RET_EUA : 0; return { bruto, ret, liq: bruto - ret, p }; };
 async function salvarFin(linha) { if (!pode('receita')) return; S.fin = { ...(S.fin || {}), [linha.chave]: linha }; const { error } = await sb.from('kgd_roteiros_financeiro').upsert({ ...linha, atualizado: new Date().toISOString() }); if (error) toast('Não salvou: ' + error.message); refresh(); }
 function aplicarPermissoesNav() {
   document.querySelectorAll('nav a[data-g]').forEach((a) => { a.hidden = !GRUPOS[a.dataset.g].some(([k]) => paginaPermitida(k)); });
@@ -2108,12 +2124,18 @@ function ganhosDe(nome, mes) {
 /* receita dos canais juntos no mês (só quem tem permissão de receita) */
 function receitaCanais(mes) {
   mes = mes || mesAtual(); const fin = S.fin || {};
-  let real = 0, est = 0, dias = 0, ultimo = '';
+  let real = 0, est = 0, dias = 0, ultimo = ''; const por = {};
   CANAIS.forEach((c) => {
-    Object.keys(fin).filter((k) => k.startsWith('d:' + c.id + ':' + mes)).forEach((k) => { const x = fin[k]; if (x.rev != null && !(x.extra && x.extra.estimado)) { real += +x.rev; if (x.dia > ultimo) ultimo = x.dia; } });
-    const cen = cenariosMes(c.id, mes); if (cen) { est += cen.media.rev; dias = Math.max(dias, cen.dias); }
+    let r = 0, e = 0;
+    Object.keys(fin).filter((k) => k.startsWith('d:' + c.id + ':' + mes)).forEach((k) => { const x = fin[k]; if (x.rev != null && !(x.extra && x.extra.estimado)) { r += +x.rev; if (x.dia > ultimo) ultimo = x.dia; } });
+    const cen = cenariosMes(c.id, mes); if (cen) { e = cen.media.rev; dias = Math.max(dias, cen.dias); }
+    e = Math.max(e, r);
+    if (r || e) por[c.id] = { real: liquido(c.id, r), est: liquido(c.id, e) };
+    real += r; est += e;
   });
-  return { real, est: Math.max(est, real), ultimo, dias };
+  const soma = (q, f) => Object.values(por).reduce((a, x) => a + x[q][f], 0);
+  return { real, est: Math.max(est, real), ultimo, dias, por,
+    liqReal: soma('real', 'liq'), liqEst: soma('est', 'liq'), retReal: soma('real', 'ret'), retEst: soma('est', 'ret') };
 }
 /* número que sobe sozinho até o valor */
 function contaAte(el, valor, fmt) {
@@ -2142,10 +2164,17 @@ function cartaoGanhos() {
   const olho = h('div', { class: 'ghead' }, h('button', { class: 'olho', 'aria-pressed': oculto ? 'true' : 'false', title: oculto ? 'Mostrar valores' : 'Ocultar valores', onclick: () => { valoresOcultos(!oculto); render(); } }, ic(oculto ? 'eye' : 'eyeOff', 15), oculto ? 'Mostrar valores' : 'Ocultar valores'));
   if (!S.dono || !verReceita) return h('div', { class: 'stack', style: 'gap:0' }, olho, h('section', { class: 'gwrap' }, cGanhos));
   const r = receitaCanais();
-  const cRec = card('rec', 'Receita dos canais em ' + nomeMes(), r.real, r.est,
-    (est) => est ? 'Projeção média do mês, somando TDS, TCW, RC e PG' : (r.ultimo ? `Receita confirmada até ${fmtDia(r.ultimo)} (o YouTube fecha com ~2 dias de atraso)` : 'Conecte os canais em Números → Métricas'),
-    h('span', null, CANAIS.map((c) => { const v = Object.keys(S.fin || {}).filter((k) => k.startsWith('d:' + c.id + ':' + mesAtual())).reduce((a, k) => a + (+(S.fin[k].rev) || 0), 0); return v ? `${c.id} ${brl(v)}` : null; }).filter(Boolean).join(' · ')));
-  return h('div', { class: 'stack', style: 'gap:0' }, olho, h('section', { class: 'gwrap' }, cRec, cGanhos));
+  const pctUS = (c) => { const p = parteEUA(c); return p ? Math.round(p.parte * 100) + '% EUA' : 'EUA carregando'; };
+  const cRec = card('rec', 'Receita líquida dos canais em ' + nomeMes(), r.liqReal, r.liqEst,
+    (est) => (est ? 'Projeção do mês, ' : (r.ultimo ? `Confirmada até ${fmtDia(r.ultimo)}, ` : '')) + `já sem a retenção de 30% dos EUA (${brl(est ? r.retEst : r.retReal)} retidos de ${brl(est ? r.est : r.real)} brutos)`,
+    null);
+  const cCanal = (c) => { const x = r.por[c]; if (!x) return null;
+    return card('rec' + c, 'Receita ' + c + ' em ' + nomeMes(), x.real.liq, x.est.liq,
+      (est) => { const y = est ? x.est : x.real; return `${brl(y.bruto)} bruto − ${brl(y.ret)} de imposto (${pctUS(c)} da receita)`; }, null); };
+  const cEd = card('ed', 'Editor (20%) em ' + nomeMes(), r.liqReal * EDITOR_PCT, r.liqEst * EDITOR_PCT,
+    (est) => `20% de ${brl(est ? r.liqEst : r.liqReal)} (todos os canais, depois do imposto)`, null);
+  const extras = ['TDS', 'TCW'].map(cCanal).filter(Boolean);
+  return h('div', { class: 'stack', style: 'gap:0' }, olho, h('section', { class: 'gwrap' }, cRec, ...extras, cEd, cGanhos));
 }
 /* olho de banco: esconde receita e ganhos no Início; fica lembrado neste aparelho, para cada pessoa */
 /* olho das métricas: esconde views, CTR, % assistido e multiplicadores em toda a Central (lembrado neste aparelho, por pessoa) */
@@ -3481,7 +3510,7 @@ function ic(nome, tam) {
 document.querySelectorAll('[data-ic]').forEach((el) => el.replaceWith(ic(el.dataset.ic)));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 /* versão nova publicada: avisa e atualiza com um clique (ninguém fica preso numa versão velha) */
-const VERSAO = '2026-12-26k';
+const VERSAO = '2026-12-28a';
 /* trabalho em andamento (ideia, consequência, títulos gerados, os 3 escolhidos): guardado neste aparelho; volta sozinho se a página recarregar */
 const chaveTrab = () => 'central-trab:' + (S.nome || '');
 function guardarTrabalho() {
