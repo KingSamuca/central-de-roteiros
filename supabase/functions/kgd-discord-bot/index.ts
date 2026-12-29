@@ -13,13 +13,15 @@ async function base(): Promise<Base> {
   const [pessoas, eu] = await Promise.all([db('kgd_bot_pessoas?select=*'), discord('GET', '/users/@me')]);
   return guarda = { ate: Date.now() + 300000, pessoas, foto: eu.avatar ? `https://cdn.discordapp.com/avatars/${eu.id}/${eu.avatar}.png?size=256` : undefined };
 }
+// Uma pessoa pode ter duas contas (discord2): as duas recebem tudo e valem como a mesma pessoa.
+const principal = (ps: any[], id: string): string => ps.find((p) => p.discord2 && p.discord2 === id)?.discord_id || id;
 const com = (ps: any[], papel: string) => ps.filter((p) => p.papeis.includes(papel)).map((p) => p.discord_id);
 
 const apaga = async (canal: string, id: string | null) => {
   if (id) try { await discord('DELETE', `/channels/${canal}/messages/${id}`); } catch (x) { if (!String(x).includes('discord 404')) console.error('apagar:', String(x)); }
 };
 // Publica a mensagem nova e só então apaga a anterior. Se dois cliques chegarem juntos, sobra uma só.
-async function troca(e: E, campo: 'msg_id' | 'geral_msg', canal: string, corpo: any, arquivos: any[] = []) {
+async function troca(e: E, campo: 'msg_id' | 'msg2_id' | 'geral_msg', canal: string, corpo: any, arquivos: any[] = []) {
   const antiga = e[campo];
   const m = await discord('POST', `/channels/${canal}/messages`, corpo, arquivos);
   const [ok] = await Promise.all([
@@ -29,7 +31,24 @@ async function troca(e: E, campo: 'msg_id' | 'geral_msg', canal: string, corpo: 
   if (!ok.length) return await apaga(canal, m.id);
   e[campo] = m.id;
 }
-const renova = async (e: E, recado = '') => troca(e, 'msg_id', e.msg_canal, cartao(e, { recado, foto: (await base()).foto }), anexos(e));
+// Segunda conta do editor: abre o privado na primeira vez e guarda na entrega.
+async function segunda(e: E, recado: string, b: Base) {
+  const outra = b.pessoas.find((p) => p.discord_id === e.editor)?.discord2;
+  if (!outra || e.msg_canal === (await config()).canal_teste) return;
+  if (!e.msg2_canal) {
+    e.msg2_canal = (await discord('POST', '/users/@me/channels', { recipient_id: outra })).id;
+    await db(`kgd_bot_entregas?id=eq.${e.id}`, { method: 'PATCH', body: JSON.stringify({ msg2_canal: e.msg2_canal }) });
+  }
+  await troca(e, 'msg2_id', e.msg2_canal, cartao({ ...e, editor: outra }, { recado, foto: b.foto }), anexos(e));
+}
+// As duas contas recebem juntas. Se só a segunda falhar, a principal continua valendo.
+async function renova(e: E, recado = '') {
+  const b = await base();
+  const [um, dois] = await Promise.allSettled([troca(e, 'msg_id', e.msg_canal, cartao(e, { recado, foto: b.foto }), anexos(e)), segunda(e, recado, b)]);
+  if (dois.status === 'rejected') console.error('segunda conta:', e.id, String(dois.reason));
+  if (um.status === 'rejected') throw um.reason;
+  return dois.status === 'fulfilled';
+}
 async function equipe(e: E, frase: string, pedido = '') {
   const [b, c, ev] = await Promise.all([base(), config(), db(`kgd_bot_eventos?entrega_id=eq.${e.id}&order=id`)]);
   const ed = b.pessoas.find((p) => p.discord_id === e.editor);
@@ -76,7 +95,7 @@ async function central(b: any, quem: string | null) {
       await db(`kgd_bot_entregas?id=eq.${e.id}`, { method: 'PATCH', body: JSON.stringify({ msg_canal: privado }) }); e.msg_canal = privado;
       await renova(e, 'chegou um roteiro novo para você.');
     } catch (x) {
-      console.error('envio:', String(x)); await db('rpc/kgd_bot_desfazer', { method: 'POST', body: JSON.stringify({ p_id: e.id, p_etapa: Math.min(+d.etapa || 3, 4) }) });
+      console.error('envio:', String(x)); if (e.msg2_id) await apaga(e.msg2_canal, e.msg2_id); await db('rpc/kgd_bot_desfazer', { method: 'POST', body: JSON.stringify({ p_id: e.id, p_etapa: Math.min(+d.etapa || 3, 4) }) });
       throw new Error(String(x).includes('50007') ? `O Discord não deixou o bot falar com ${ed.nome}. Peça para ele liberar as mensagens diretas do servidor.` : 'O Discord não aceitou a mensagem. Tente de novo em alguns segundos.');
     }
     // O editor já recebeu: se só o aviso da equipe falhar, o envio continua valendo.
@@ -87,7 +106,7 @@ async function central(b: any, quem: string | null) {
     const [e] = await db(`kgd_bot_entregas?item_id=eq.${encodeURIComponent(String(b.item))}&teste=is.false`); if (!e) throw new Error('Não há envio para cancelar.');
     const [ok] = await db('rpc/kgd_bot_desfazer', { method: 'POST', body: JSON.stringify({ p_id: e.id, p_etapa: 3 }) });
     if (!ok) throw new Error('O editor já começou este roteiro, então não dá mais para cancelar.');
-    await Promise.all([apaga(ok.msg_canal, ok.msg_id), apaga(ok.geral_canal, ok.geral_msg)]);
+    await Promise.all([apaga(ok.msg_canal, ok.msg_id), apaga(ok.msg2_canal, ok.msg2_id), apaga(ok.geral_canal, ok.geral_msg)]);
     return { ok: true };
   }
   throw new Error('Pedido desconhecido.');
@@ -103,10 +122,11 @@ const REGRA: Record<string, [string[], string]> = {
 };
 
 // Devolve um texto quando a ação é recusada; null quando deu certo.
-async function agir(acao: string, id: string, ator: string, valor = '', cargos: string[] = []): Promise<string | null> {
+async function agir(acao: string, id: string, conta: string, valor = '', cargos: string[] = []): Promise<string | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return 'Este botão não é mais válido.';
   const [[e], g, c] = await Promise.all([db(`kgd_bot_entregas?id=eq.${id}`), base(), config()]);
   if (!e) return 'Este roteiro não existe mais.';
+  const ator = principal(g.pessoas, conta);
   const papeis: string[] = g.pessoas.find((p) => p.discord_id === ator)?.papeis || [];
   // Capa, publicação e ajuste são da Gerência (cargo do Discord); um problema o roteirista também resolve.
   const gerencia = papeis.includes('gerente') || (!!c.cargo_gerencia && cargos.includes(c.cargo_gerencia));
@@ -115,8 +135,8 @@ async function agir(acao: string, id: string, ator: string, valor = '', cargos: 
   if (!pode) return DO_EDITOR.includes(acao) ? 'Só o editor deste roteiro pode usar este botão.' : acao === 'resolvido' ? 'Só a Gerência ou um roteirista pode usar este botão.' : 'Só a Gerência pode usar este botão.';
   if (acao === 'problema' || acao === 'voltar') {
     if (e.status !== 'producao') return 'Este roteiro já mudou de etapa.';
-    const t = cartao(e, { foto: g.foto, escolhendo: acao === 'problema' });
-    await discord('PATCH', `/channels/${e.msg_canal}/messages/${e.msg_id}`, { flags: 32768, components: t.components });
+    const t = cartao(e, { foto: g.foto, escolhendo: acao === 'problema' }); const na2 = conta !== ator && e.msg2_id; // abre a lista na conta em que clicou
+    await discord('PATCH', `/channels/${na2 ? e.msg2_canal : e.msg_canal}/messages/${na2 || e.msg_id}`, { flags: 32768, components: t.components });
     return null;
   }
   const regra = REGRA[acao]; if (!regra) return 'Botão desconhecido.';
@@ -149,8 +169,8 @@ async function medias(filtro = '') {
   const m: Record<string, number[]> = {}; for (const e of l) (m[e.editor] ??= []).push(e.segundos);
   return Object.entries(m).map(([k, v]) => [k, v.reduce((a, b) => a + b, 0) / v.length, v.length] as [string, number, number]);
 }
-async function comando(qual: string, ator: string) {
-  const g = await base(); const eu = g.pessoas.find((p) => p.discord_id === ator);
+async function comando(qual: string, conta: string) {
+  const g = await base(); const ator = principal(g.pessoas, conta); const eu = g.pessoas.find((p) => p.discord_id === ator);
   if (!eu) return { flags: 64, content: 'Você ainda não está cadastrado na equipe do bot.' };
   const nomes = Object.fromEntries(g.pessoas.map((p) => [p.discord_id, p.nome]));
   const meus = qual === 'meus'; const f = meus ? `&editor=eq.${ator}` : '';
@@ -181,12 +201,12 @@ async function lembrar(agora = Date.now()) {
 
 // Apaga só mensagens escritas pelo próprio bot, no canal de testes e nos privados dos testes, e os registros de teste.
 async function limpar() {
-  const c = await config(); const es: E[] = await db('kgd_bot_entregas?teste=is.true&select=id,msg_canal,msg_id,geral_canal,geral_msg');
+  const c = await config(); const es: E[] = await db('kgd_bot_entregas?teste=is.true&select=id,msg_canal,msg_id,msg2_canal,msg2_id,geral_canal,geral_msg');
   const r: any = {};
-  for (const canal of new Set([c.canal_teste, ...es.map((e) => e.msg_canal).filter(Boolean)])) {
+  for (const canal of new Set([c.canal_teste, ...es.flatMap((e) => [e.msg_canal, e.msg2_canal]).filter(Boolean)])) {
     const onde = canal === c.canal_teste ? 'canal' : 'privado'; const ids = new Set<string>();
     try { for (const m of await discord('GET', `/channels/${canal}/messages?limit=100`)) if (m.author.id === c.app_id) ids.add(m.id); } catch (x) { r[onde + '_historico'] = String(x).slice(0, 120); }
-    for (const e of es) { if (e.msg_canal === canal && e.msg_id) ids.add(e.msg_id); if (e.geral_canal === canal && e.geral_msg) ids.add(e.geral_msg); }
+    for (const e of es) { if (e.msg_canal === canal && e.msg_id) ids.add(e.msg_id); if (e.msg2_canal === canal && e.msg2_id) ids.add(e.msg2_id); if (e.geral_canal === canal && e.geral_msg) ids.add(e.geral_msg); }
     for (const i of ids) await apaga(canal, i);
     r[onde] = ids.size;
   }
@@ -200,9 +220,15 @@ async function interno(b: any) {
   if (b.acao === 'central') return await central(b.pedido, null);
   if (b.acao === 'reenviar') { // manda de novo o arquivo ao editor, trocando a mensagem anterior; a etapa e o tempo não mudam
     const [e] = await db(`kgd_bot_entregas?id=eq.${b.id}`); if (!e) throw new Error('entrega não encontrada');
-    e.roteiro = montaRoteiro(e.titulo, linksDoItem({ roteiro: e.roteiro }), e.roteiro);
-    await db(`kgd_bot_entregas?id=eq.${e.id}`, { method: 'PATCH', body: JSON.stringify({ roteiro: e.roteiro }) });
-    await renova(e, String(b.recado)); return { msg: e.msg_id, arquivos: anexos(e).map((x) => [x.nome, x.dados?.length ?? x.texto?.length]) };
+    if (b.refazer) {
+      e.roteiro = montaRoteiro(e.titulo, linksDoItem({ roteiro: e.roteiro }), e.roteiro);
+      await db(`kgd_bot_entregas?id=eq.${e.id}`, { method: 'PATCH', body: JSON.stringify({ roteiro: e.roteiro }) });
+    }
+    const duas = await renova(e, String(b.recado)); return { msg: e.msg_id, msg2: e.msg2_id, duas, arquivos: anexos(e).map((x) => [x.nome, x.dados?.length ?? x.texto?.length]) };
+  }
+  if (b.acao === 'conta') { // confere de quem é uma conta e se ela está no servidor
+    const guild = (await discord('GET', `/channels/${(await config()).canal_teste}`)).guild_id; const u = await discord('GET', `/users/${b.id}`);
+    return { usuario: u.username, nome: u.global_name, bot: !!u.bot, no_servidor: await discord('GET', `/guilds/${guild}/members/${b.id}`).then(() => true, () => false) };
   }
   if (b.acao === 'lembrar') return await lembrar();
   if (b.acao === 'limpar_testes') return await limpar();
