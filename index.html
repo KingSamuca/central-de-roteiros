@@ -5307,8 +5307,17 @@ async function iniciar() {
 }
 
 /* ---------- Escritório KGD: manda para a Analista o que esta tela já calculou ----------
-   Não faz nenhuma consulta ao Supabase e não envia receita. Endereço e chave ficam só neste navegador. */
-const escCfg = () => { try { return JSON.parse(localStorage.getItem('kgd-escritorio') || 'null'); } catch (e) { return null; } };
+   Não faz nenhuma consulta ao Supabase e não envia receita. Liga sozinha com a conta da Livia; a chave fica só neste navegador. */
+const ESC_URL = 'https://kgd-escritorio.samuel-breno2014.workers.dev';
+const escDesligado = () => { try { return localStorage.getItem('kgd-escritorio') === 'nao'; } catch (e) { return true; } };
+const escCfg = () => { try { const c = JSON.parse(localStorage.getItem('kgd-escritorio') || 'null'); return c && c.chave ? c : null; } catch (e) { return null; } };
+async function ligarEscritorio() {
+  const { data } = await sb.auth.getSession(); if (!data.session) throw new Error('Entre na Central primeiro.');
+  const r = await fetch(ESC_URL + '/api/ligar', { method: 'POST', headers: { Authorization: 'Bearer ' + data.session.access_token, 'content-type': 'application/json' }, body: '{"tipo":"central"}' });
+  if (r.status === 403) S._escNao = true;
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.chave) throw new Error(j.erro || 'O Escritório respondeu ' + r.status + '.');
+  const c = { url: ESC_URL, chave: j.chave }; localStorage.setItem('kgd-escritorio', JSON.stringify(c)); return c;
+}
 function resumoEscritorio() {
   const canais = {}; const pendencias = [];
   CANAIS.forEach(({ id }) => {
@@ -5328,23 +5337,24 @@ function resumoEscritorio() {
   return { canais, pendencias, nicho: Object.entries(info).filter(([, c]) => c && !NOSSOS_RE.test(c.nome || '')).map(([id, c]) => ({ id, tipo: c.kind })) };
 }
 async function enviarEscritorio(forcar) {
-  const c = escCfg(); if (!c || !S.dono || !S.carregado) return null;
+  if (!S.dono || !S.carregado || (!forcar && (escDesligado() || S._escNao))) return null;
   const corpo = JSON.stringify(resumoEscritorio());
   if (!forcar && (corpo === S._escCorpo || Date.now() - (S._escEm || 0) < 45 * 60e3)) return null;
+  const c = escCfg() || await ligarEscritorio();
   const r = await fetch(c.url + '/api/central', { method: 'POST', headers: { Authorization: 'Bearer ' + c.chave, 'content-type': 'application/json' }, body: corpo });
+  if (r.status === 401) localStorage.removeItem('kgd-escritorio'); /* na próxima vez pede outra */
   if (!r.ok) throw new Error(r.status === 401 ? 'O Escritório recusou a chave.' : 'O Escritório respondeu ' + r.status + '.');
   S._escCorpo = corpo; S._escEm = Date.now(); return true;
 }
-setInterval(() => { if (!document.hidden) enviarEscritorio().catch(() => {}); }, 5 * 60e3); setTimeout(() => enviarEscritorio().catch(() => {}), 60e3);
+setInterval(() => { if (!document.hidden) enviarEscritorio().catch(() => {}); }, 5 * 60e3); setTimeout(() => enviarEscritorio().catch(() => {}), 25e3);
 function painelEscritorio() {
-  const c = escCfg() || {}; const url = h('input', { type: 'url', value: c.url || '', placeholder: 'https://kgd-escritorio….workers.dev' }); const ch = h('input', { type: 'password', value: c.chave || '', autocomplete: 'off' });
-  return h('div', { class: 'stack', style: 'gap:10px' }, h('b', null, 'Escritório KGD: Analista'), h('span', { class: 'sub' }, 'Envia as métricas já calculadas aqui, sem receita e sem consultar o Supabase. Vale só para este navegador.'),
-    h('label', { class: 'field' }, 'Endereço do Escritório', url), h('label', { class: 'field' }, 'CHAVE_CENTRAL', ch),
+  const ligado = !!escCfg();
+  return h('div', { class: 'stack', style: 'gap:10px' }, h('b', null, 'Escritório KGD: Analista'), h('span', { class: 'sub' }, (ligado ? 'Ligado. ' : escDesligado() ? 'Desligado neste navegador. ' : 'Liga sozinho com a conta da Livia. ') + 'Envia as métricas já calculadas aqui, sem receita e sem consultar o Supabase.'),
     h('div', { class: 'row' }, h('button', { class: 'btn sm dark', onclick: async () => {
-      const u = url.value.trim().replace(/\/+$/, ''); if (!/^https:\/\/[\w.-]+$/.test(u) || ch.value.trim().length < 24) return toast('Confira o endereço (https://…) e a chave.');
-      localStorage.setItem('kgd-escritorio', JSON.stringify({ url: u, chave: ch.value.trim() }));
-      try { await enviarEscritorio(true); toast('Ligado. A Analista já recebeu as métricas.'); } catch (e) { toast(e.message || 'Não consegui falar com o Escritório.'); } } }, 'Ligar e enviar agora'),
-      c.url ? h('button', { class: 'btn sm', onclick: () => { localStorage.removeItem('kgd-escritorio'); toast('Desligado neste navegador.'); render(); } }, 'Desligar') : null));
+      if (!S.dono) return toast('Só a gerência liga o Escritório.');
+      if (escDesligado()) localStorage.removeItem('kgd-escritorio');
+      try { await enviarEscritorio(true); toast('Enviado. A Analista já recebeu as métricas.'); render(); } catch (e) { toast(e.message || 'Não consegui falar com o Escritório.'); } } }, ligado ? 'Enviar agora' : 'Ligar agora'),
+      ligado ? h('button', { class: 'btn sm', onclick: () => { localStorage.setItem('kgd-escritorio', 'nao'); toast('Desligado neste navegador.'); render(); } }, 'Desligar') : null));
 }
 
 S.ytMsg = null;
