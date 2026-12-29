@@ -31,12 +31,16 @@ async function troca(e: E, campo: 'msg_id' | 'msg2_id' | 'geral_msg', canal: str
   if (!ok.length) return await apaga(canal, m.id);
   e[campo] = m.id;
 }
-// Segunda conta do editor: abre o privado na primeira vez e guarda na entrega.
+// Segunda conta do editor: o privado é aberto uma vez só, porque o Discord recusa abrir de novo em seguida.
 async function segunda(e: E, recado: string, b: Base) {
-  const outra = b.pessoas.find((p) => p.discord_id === e.editor)?.discord2;
+  const p = b.pessoas.find((x) => x.discord_id === e.editor), outra = p?.discord2;
   if (!outra || e.msg_canal === (await config()).canal_teste) return;
   if (!e.msg2_canal) {
-    e.msg2_canal = (await discord('POST', '/users/@me/channels', { recipient_id: outra })).id;
+    if (!p.dm2) {
+      p.dm2 = (await discord('POST', '/users/@me/channels', { recipient_id: outra })).id;
+      await db(`kgd_bot_pessoas?discord_id=eq.${p.discord_id}`, { method: 'PATCH', body: JSON.stringify({ dm2: p.dm2 }) });
+    }
+    e.msg2_canal = p.dm2;
     await db(`kgd_bot_entregas?id=eq.${e.id}`, { method: 'PATCH', body: JSON.stringify({ msg2_canal: e.msg2_canal }) });
   }
   await troca(e, 'msg2_id', e.msg2_canal, cartao({ ...e, editor: outra }, { recado, foto: b.foto }), anexos(e));
