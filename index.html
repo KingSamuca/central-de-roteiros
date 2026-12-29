@@ -5318,6 +5318,21 @@ async function ligarEscritorio() {
   const j = await r.json().catch(() => ({})); if (!r.ok || !j.chave) throw new Error(j.erro || 'O Escritório respondeu ' + r.status + '.');
   const c = { url: ESC_URL, chave: j.chave }; localStorage.setItem('kgd-escritorio', JSON.stringify(c)); return c;
 }
+/* o quadro que vira encomendas e missões no Escritório: só o que ainda não foi postado */
+const quadroEscritorio = () => S.itens.filter((i) => i.fase === 'producao' && (i.etapa || 0) < 6 && CH[i.canal])
+  .sort((a, b) => (b.dataPost || '').localeCompare(a.dataPost || '')).slice(0, 150)
+  .map((i) => ({ id: i.id, canal: i.canal, titulo: (i.titulo || '').slice(0, 200), etapa: i.etapa || 0, tituloSt: tituloSt(i), aprovacao: i.aprovacao || '', data: i.dataPost || null, pessoa: i.pessoa || '', ed: CH[i.canal].ed }));
+function historicoEscritorio() {
+  const meses = {}, postados = {}, recordes = {}; const ini = iso(new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1)).slice(0, 7);
+  CANAIS.forEach(({ id }) => {
+    const l = S.itens.filter((i) => i.canal === id && i.fase === 'producao' && (i.etapa || 0) >= 6 && i.dataPost && i.dataPost <= hoje() && !foraDoAr(i));
+    postados[id] = [...new Set(l.map((i) => i.dataPost))].sort().slice(-120);
+    l.forEach((i) => { const m = i.dataPost.slice(0, 7); if (m >= ini) { meses[m] = meses[m] || {}; meses[m][id] = meses[m][id] || { n: 0, meta: metaMes(id) }; meses[m][id].n++; } });
+    const r = l.filter((i) => vw(i)).sort((a, b) => vw(b) - vw(a))[0]; if (r) recordes[id] = { id: r.ytId || r.id, titulo: r.tituloYT || r.titulo, views: vw(r) };
+    const at = hoje().slice(0, 7); meses[at] = meses[at] || {}; meses[at][id] = meses[at][id] || { n: 0, meta: metaMes(id) };
+  });
+  return { meses, postados, recordes };
+}
 function resumoEscritorio() {
   const canais = {}; const pendencias = [];
   CANAIS.forEach(({ id }) => {
@@ -5334,22 +5349,24 @@ function resumoEscritorio() {
   });
   prazos().slice(0, 12).forEach((x) => pendencias.push(`${x.i.canal}: ${x.txt} (${x.i.titulo})`.slice(0, 160)));
   const info = ((S.iaDocs || {}).canais_info || {}).canais || {};
-  return { canais, pendencias, nicho: Object.entries(info).filter(([, c]) => c && !NOSSOS_RE.test(c.nome || '')).map(([id, c]) => ({ id, tipo: c.kind })) };
+  return { canais, pendencias, quadro: quadroEscritorio(), ...historicoEscritorio(), nicho: Object.entries(info).filter(([, c]) => c && !NOSSOS_RE.test(c.nome || '')).map(([id, c]) => ({ id, tipo: c.kind })) };
 }
 async function enviarEscritorio(forcar) {
   if (!S.dono || !S.carregado || (!forcar && (escDesligado() || S._escNao))) return null;
-  const corpo = JSON.stringify(resumoEscritorio());
-  if (!forcar && (corpo === S._escCorpo || Date.now() - (S._escEm || 0) < 45 * 60e3)) return null;
+  /* quadro mudou: manda na hora (no máximo 1 por minuto). Só números mudaram: a cada 45 min. */
+  const q = JSON.stringify(quadroEscritorio()); if (!forcar && q === S._escQuadro && Date.now() - (S._escEm || 0) < 45 * 60e3) return null;
+  const corpo = JSON.stringify(resumoEscritorio()); if (!forcar && corpo === S._escCorpo) { S._escEm = Date.now(); return null; }
   const c = escCfg() || await ligarEscritorio();
   const r = await fetch(c.url + '/api/central', { method: 'POST', headers: { Authorization: 'Bearer ' + c.chave, 'content-type': 'application/json' }, body: corpo });
   if (r.status === 401) localStorage.removeItem('kgd-escritorio'); /* na próxima vez pede outra */
   if (!r.ok) throw new Error(r.status === 401 ? 'O Escritório recusou a chave.' : 'O Escritório respondeu ' + r.status + '.');
-  S._escCorpo = corpo; S._escEm = Date.now(); return true;
+  S._escCorpo = corpo; S._escQuadro = q; S._escEm = Date.now(); return true;
 }
-setInterval(() => { if (!document.hidden) enviarEscritorio().catch(() => {}); }, 5 * 60e3); setTimeout(() => enviarEscritorio().catch(() => {}), 25e3);
+const tentaEscritorio = () => { if (document.hidden || Date.now() < (S._escEspera || 0)) return; enviarEscritorio().catch(() => { S._escEspera = Date.now() + 10 * 60e3; }); };
+setInterval(tentaEscritorio, 60e3); setTimeout(tentaEscritorio, 25e3);
 function painelEscritorio() {
   const ligado = !!escCfg();
-  return h('div', { class: 'stack', style: 'gap:10px' }, h('b', null, 'Escritório KGD: Analista'), h('span', { class: 'sub' }, (ligado ? 'Ligado. ' : escDesligado() ? 'Desligado neste navegador. ' : 'Liga sozinho com a conta da Livia. ') + 'Envia as métricas já calculadas aqui, sem receita e sem consultar o Supabase.'),
+  return h('div', { class: 'stack', style: 'gap:10px' }, h('b', null, 'Escritório KGD: Analista'), h('span', { class: 'sub' }, (ligado ? 'Ligado. ' : escDesligado() ? 'Desligado neste navegador. ' : 'Liga sozinho com a conta da Livia. ') + 'Envia o quadro e as métricas já calculadas aqui, sem receita e sem consultar o Supabase.'),
     h('div', { class: 'row' }, h('button', { class: 'btn sm dark', onclick: async () => {
       if (!S.dono) return toast('Só a gerência liga o Escritório.');
       if (escDesligado()) localStorage.removeItem('kgd-escritorio');
