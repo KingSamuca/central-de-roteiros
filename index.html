@@ -3456,7 +3456,7 @@ function painelConfigGemini() {
     area('skill_titulos', SKILL_PADRAO, 'Skill royal-youtube-strategist', 'É a sua habilidade do Gemini. Vai em todo pedido: títulos, roteiro, recursos e thumb. Se mudar a habilidade lá, cole a nova versão aqui.'),
     area('skill_recursos', SKILL_RECURSOS_PADRAO, 'Skill royal-resources-skeleton', 'Usada para buscar os resources e montar o esqueleto. Cole aqui a sua skill completa.'),
     area('skill_roteiro', SKILL_ROTEIRO_PADRAO, 'Skill royal-script-writer-v2', 'Usada para escrever o roteiro, seção por seção.'),
-    area('roteiro_alvo', '15500', 'Tamanho do roteiro (caracteres)', 'Padrão da skill: 14.500 a 16.500.'));
+    area('roteiro_alvo', '15500', 'Tamanho do roteiro (caracteres)', 'Padrão da skill: 14.500 a 16.500.'), painelEscritorio());
 }
 
 /* ---------- v4: ícones, saudação, andamento, notificações ---------- */
@@ -5304,6 +5304,47 @@ async function iniciar() {
   carregarNicho(); setTimeout(() => renovarNicho(false), 2500); setInterval(() => { /* o nicho se atualiza sozinho: todo mundo relê a cada 5 min; o computador da Livia busca vídeos novos no YouTube a cada 45 min (cota) */
     if (document.hidden) return; const idade = S.nichoEm ? Date.now() - Date.parse(S.nichoEm) : Infinity;
     if (S.dono && idade > 45 * 60e3) renovarNicho(true, true); else if (idade > 90 * 60e3) renovarNicho(false); else { S.nichoCarregando = false; carregarNicho(); } }, 5 * 60 * 1000); carregarYT(true); setInterval(() => carregarYT(true), 60 * 60 * 1000); carregarComentarios(); setTimeout(() => { const ult = ((S.iaDocs || {}).garimpo_comentarios || {}).em || 0; if (S.admin && S.yt && S.yt.comentarios && Date.now() - ult > 20 * 3600e3) garimparAgora(); }, 15000); setTimeout(() => provedores().then(manterBancoTestes), 8000);
+}
+
+/* ---------- Escritório KGD: manda para a Analista o que esta tela já calculou ----------
+   Não faz nenhuma consulta ao Supabase e não envia receita. Endereço e chave ficam só neste navegador. */
+const escCfg = () => { try { return JSON.parse(localStorage.getItem('kgd-escritorio') || 'null'); } catch (e) { return null; } };
+function resumoEscritorio() {
+  const canais = {}; const pendencias = [];
+  CANAIS.forEach(({ id }) => {
+    const vids = S.itens.filter((i) => i.canal === id && i.fase === 'producao' && i.metricas && vw(i) && i.dataPost && idadeDe(i.dataPost) >= 0 && idadeDe(i.dataPost) <= 35).sort((a, b) => b.dataPost.localeCompare(a.dataPost)).slice(0, 24);
+    const f = faixa(id); const desg = desgasteCanal(id);
+    canais[id] = { mediana: medCanal(id) || null, bom: f.bom, ruim: f.ruim,
+      estruturas: estruturasCanal(id).slice(0, 8).map((e) => ({ forma: e.k, n: e.n, med: e.med, bons: e.bons, exemplo: e.melhor && e.melhor.titulo })),
+      cansadas: desg.filter((x) => x.st === 'cansada').map((x) => x.w.toUpperCase()), fortes: desg.filter((x) => x.st === 'forte').map((x) => x.w.toUpperCase()),
+      temas: radar(id).slice(0, 14).map((t) => ({ nome: t.nome, estado: t.st, tendencia: t.tendencia })),
+      videos: vids.map((i, k) => { const m = i.metricas; const nar = k < 12 ? narracao(i.roteiro || '') : '';
+        return { id: i.ytId || '', titulo: i.tituloYT || i.titulo, pub: Date.parse(i.publicadoEm || i.dataPost + 'T21:00:00-03:00') || null, views: vw(i), v48: m.views48 != null ? +m.views48 : null, ctr: m.ctr != null ? +m.ctr : null, ret: m.ret != null ? +m.ret : null, classe: classeVideo(i) || '', tema: temaDe(i), dur: m.duracao || null,
+          quedas: quedasRetencao(i).map((q) => ({ t: q.tempo, pontos: q.queda, trecho: nar ? nar.slice(Math.max(0, Math.round(q.p * nar.length) - 120), Math.round(q.p * nar.length) + 120) : '' })), gancho: nar.slice(0, 600),
+          com: (i.comentarios || []).slice(0, 5).map((c) => String(c.t || '').slice(0, 200)) }; }) };
+  });
+  prazos().slice(0, 12).forEach((x) => pendencias.push(`${x.i.canal}: ${x.txt} (${x.i.titulo})`.slice(0, 160)));
+  const info = ((S.iaDocs || {}).canais_info || {}).canais || {};
+  return { canais, pendencias, nicho: Object.entries(info).filter(([, c]) => c && !NOSSOS_RE.test(c.nome || '')).map(([id, c]) => ({ id, tipo: c.kind })) };
+}
+async function enviarEscritorio(forcar) {
+  const c = escCfg(); if (!c || !S.dono || !S.carregado) return null;
+  const corpo = JSON.stringify(resumoEscritorio());
+  if (!forcar && (corpo === S._escCorpo || Date.now() - (S._escEm || 0) < 45 * 60e3)) return null;
+  const r = await fetch(c.url + '/api/central', { method: 'POST', headers: { Authorization: 'Bearer ' + c.chave, 'content-type': 'application/json' }, body: corpo });
+  if (!r.ok) throw new Error(r.status === 401 ? 'O Escritório recusou a chave.' : 'O Escritório respondeu ' + r.status + '.');
+  S._escCorpo = corpo; S._escEm = Date.now(); return true;
+}
+setInterval(() => { if (!document.hidden) enviarEscritorio().catch(() => {}); }, 5 * 60e3); setTimeout(() => enviarEscritorio().catch(() => {}), 60e3);
+function painelEscritorio() {
+  const c = escCfg() || {}; const url = h('input', { type: 'url', value: c.url || '', placeholder: 'https://kgd-escritorio….workers.dev' }); const ch = h('input', { type: 'password', value: c.chave || '', autocomplete: 'off' });
+  return h('div', { class: 'stack', style: 'gap:10px' }, h('b', null, 'Escritório KGD: Analista'), h('span', { class: 'sub' }, 'Envia as métricas já calculadas aqui, sem receita e sem consultar o Supabase. Vale só para este navegador.'),
+    h('label', { class: 'field' }, 'Endereço do Escritório', url), h('label', { class: 'field' }, 'CHAVE_CENTRAL', ch),
+    h('div', { class: 'row' }, h('button', { class: 'btn sm dark', onclick: async () => {
+      const u = url.value.trim().replace(/\/+$/, ''); if (!/^https:\/\/[\w.-]+$/.test(u) || ch.value.trim().length < 24) return toast('Confira o endereço (https://…) e a chave.');
+      localStorage.setItem('kgd-escritorio', JSON.stringify({ url: u, chave: ch.value.trim() }));
+      try { await enviarEscritorio(true); toast('Ligado. A Analista já recebeu as métricas.'); } catch (e) { toast(e.message || 'Não consegui falar com o Escritório.'); } } }, 'Ligar e enviar agora'),
+      c.url ? h('button', { class: 'btn sm', onclick: () => { localStorage.removeItem('kgd-escritorio'); toast('Desligado neste navegador.'); render(); } }, 'Desligar') : null));
 }
 
 S.ytMsg = null;
