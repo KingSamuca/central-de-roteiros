@@ -2,13 +2,10 @@
 // e traz sozinho: views, CTR, % assistido, receita, RPM, views de 48h, horário de postagem e curva de retenção.
 // Segredos necessários (Supabase › Edge Functions › Secrets): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET.
 // O refresh token fica na tabela kgd_roteiros_youtube, que nenhum cliente lê (só esta função, com a service role).
-import { createClient } from "jsr:@supabase/supabase-js@2";
-import { acharPlanejado, addD, estadoDe, mudancaNaoPublico, mudancaPublico, quandoPosta, spLocal, type Video } from "./estado.ts";
+import { admin, g, quem, SB_URL } from "./acesso.ts";
+import { acharPlanejado, addD, donoPeloTitulo, estadoDe, mudancaNaoPublico, mudancaPublico, quandoPosta, spLocal, type Video } from "./estado.ts";
 import { assinar, CID, conferir, configurado, token, trocarCodigo } from "./google.ts";
 
-const SB_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const CENTRAL = "https://kingsamuca.github.io/central-de-roteiros/";
 const REDIRECT = SB_URL + "/functions/v1/kgd-youtube-sync";
 const CANAIS = ["TDS", "TCW", "RC", "PG"];
@@ -24,26 +21,7 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
 };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
-const admin = createClient(SB_URL, SERVICE, { auth: { persistSession: false } });
 
-// ---------- quem está pedindo ----------
-async function quem(req: Request) {
-  const auth = req.headers.get("Authorization") || "";
-  if (!auth.startsWith("Bearer ")) return null;
-  const u = createClient(SB_URL, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-  const { data: user } = await u.auth.getUser(auth.slice(7));
-  if (!user?.user) return null;
-  const { data } = await u.rpc("kgd_roteiros_eu");
-  return data && data.membro ? { id: user.user.id, aprovador: !!data.aprovador } : null;
-}
-
-// ---------- Google ----------
-async function g(url: string, at: string) {
-  const r = await fetch(url, { headers: { Authorization: "Bearer " + at } });
-  const j = await r.json();
-  if (!r.ok) throw new Error((j.error && j.error.message) || "Erro " + r.status);
-  return j;
-}
 const hojeSP = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 function dur(iso: string) { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso || "") || []; return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0); }
 async function report(at: string, p: Record<string, string>) {
@@ -96,7 +74,7 @@ async function conferirEstados(canal: string, at: string, lido?: { ids: string[]
   for (const id of ids.filter((x) => vids[x] && !(vids[x].dur > 0 && vids[x].dur <= 70)).sort((a, b) => peso[vids[a].estado] - peso[vids[b].estado])) {
     const v = vids[id]; let ex: Item | null = porYt[id] || null;
     if (ex && ex.data.ytId !== id) continue; // arquivo antigo: o roteiro já passou para a versão que foi ao ar
-    if (!ex) { ex = acharPlanejado(soltos, v); if (ex && ex.data.ytId && v.estado !== "publico" && v.estado !== "agendado") ex = null; }
+    if (!ex) { ex = donoPeloTitulo(itens, id, v) || acharPlanejado(soltos, v); if (ex && ex.data.ytId && v.estado !== "publico" && v.estado !== "agendado") ex = null; }
     if (!ex) {
       if (v.estado !== "agendado") continue; // no ar sem roteiro: a sincronização completa cria com as métricas
       const q = quandoPosta(v.agendadoPara!);

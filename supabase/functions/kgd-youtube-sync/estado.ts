@@ -53,16 +53,22 @@ function difere(d: Dados, campos: Dados, tirar: string[]) {
 
 const nt = (t: unknown) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 type Item = { id: string; data: Dados };
+// mesmo título: igual, ou os 40 primeiros caracteres iguais em títulos longos
+const mesmoTitulo = (x: unknown, y: unknown) => { const a = nt(x), b = nt(y); return a.length >= 12 && (a === b || (a.length >= 40 && b.length >= 40 && a.slice(0, 40) === b.slice(0, 40))); };
+// vídeo que foi ao ar com outro link: o dono é o roteiro de mesmo título, mesmo que já tenha um arquivo que não foi ao ar
+export function donoPeloTitulo(itens: Item[], id: string, v: Video): Item | null {
+  if (v.estado !== "publico") return null;
+  return itens.find((r) => r.data.fase === "producao" && r.data.ytId && r.data.ytId !== id && !jaFoiPublico(r.data) && mesmoTitulo(r.data.titulo, v.titulo)) || null;
+}
+// roteiro ainda com o editor não pode ser o vídeo que já subiu
+const comEditor = (d: Dados) => ["entregue", "producao", "pausado", "problema"].includes(d.edicao?.status);
 // acha o roteiro planejado para um vídeo que ainda não tem dono na Central
 export function acharPlanejado(planejados: Item[], v: Video): Item | null {
-  const dia = quandoPosta(v.agendadoPara || v.pub).diaPost; const a = nt(v.titulo);
-  if (a.length >= 12) {
-    const r = planejados.find((r) => { const b = nt(r.data.titulo); const perto = !r.data.dataPost || Math.abs(Date.parse(r.data.dataPost) - Date.parse(dia)) <= 3 * 864e5;
-      return perto && (a === b || (a.length >= 40 && b.length >= 40 && a.slice(0, 40) === b.slice(0, 40))); });
-    if (r) return r;
-  }
+  const dia = quandoPosta(v.agendadoPara || v.pub).diaPost;
+  const r = planejados.find((r) => mesmoTitulo(r.data.titulo, v.titulo) && (!r.data.dataPost || Math.abs(Date.parse(r.data.dataPost) - Date.parse(dia)) <= 3 * 864e5));
+  if (r) return r;
   // título diferente: se só existe um vídeo planejado para esse canal nesse dia, é ele (só para quem está no ar ou agendado)
   if (v.estado !== "publico" && v.estado !== "agendado") return null;
-  const doDia = planejados.filter((r) => r.data.dataPost === dia && (+r.data.etapa || 0) >= 2);
+  const doDia = planejados.filter((r) => r.data.dataPost === dia && (+r.data.etapa || 0) >= 2 && !comEditor(r.data));
   return doDia.length === 1 ? doDia[0] : null;
 }

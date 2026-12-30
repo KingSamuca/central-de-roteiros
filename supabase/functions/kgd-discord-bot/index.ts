@@ -230,6 +230,11 @@ async function interno(b: any) {
     }
     const duas = await renova(e, String(b.recado)); return { msg: e.msg_id, msg2: e.msg2_id, duas, arquivos: anexos(e).map((x) => [x.nome, x.dados?.length ?? x.texto?.length]) };
   }
+  if (b.acao === 'remover') { // cancela uma entrega em qualquer etapa: apaga as mensagens dela e o registro
+    const [e] = await db(`kgd_bot_entregas?id=eq.${b.id}`, { method: 'DELETE' }); if (!e) throw new Error('entrega não encontrada');
+    const r = await Promise.allSettled([[e.msg_canal, e.msg_id], [e.msg2_canal, e.msg2_id], [e.geral_canal, e.geral_msg]].filter(([, m]) => m).map(([c, m]) => discord('DELETE', `/channels/${c}/messages/${m}`)));
+    return { roteiro: nome(e), apagadas: r.filter((x) => x.status === 'fulfilled').length, de: r.length, erros: r.flatMap((x) => x.status === 'rejected' ? [String(x.reason).slice(0, 160)] : []) };
+  }
   if (b.acao === 'conta') { // confere de quem é uma conta e se ela está no servidor
     const guild = (await discord('GET', `/channels/${(await config()).canal_teste}`)).guild_id; const u = await discord('GET', `/users/${b.id}`);
     return { usuario: u.username, nome: u.global_name, bot: !!u.bot, no_servidor: await discord('GET', `/guilds/${guild}/members/${b.id}`).then(() => true, () => false) };
