@@ -3297,6 +3297,37 @@ function painelRoteiroOutra(it) {
     h('span', { class: 'sub', style: 'font-weight:400' }, passo[1]),
     h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn sm', onclick: () => { S.verRotIA = { ...(S.verRotIA || {}), [it.id]: true }; render(); } }, 'Abrir o roteiro com IA mesmo assim')));
 }
+/* ---------- o Roteirista único (mora no Escritório; a Central pede e acompanha) ---------- */
+const ROT_FASE = { rec: 'O Olheiro está assistindo às resources', esq: 'O Roteirista está montando o esqueleto', rot: 'O Roteirista está escrevendo o roteiro', abre: 'O Roteirista está escrevendo as aberturas' };
+async function falaRoteirista(corpo) {
+  const { data } = await sb.auth.getSession(); if (!data.session) throw new Error('Entre na Central primeiro.');
+  const r = await fetch(ESC_URL + '/api/roteirista', { method: 'POST', headers: { Authorization: 'Bearer ' + data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify(corpo) }).catch(() => { throw new Error('Não consegui falar com o Roteirista. Tente de novo ou use o modo reserva.'); });
+  const j = await r.json().catch(() => ({})); if (!r.ok || j.erro && corpo.acao === 'pedir') throw new Error(j.erro || 'O Roteirista respondeu ' + r.status + '.'); return j;
+}
+const rotVendo = {};
+function mostraRoteirista(id, j) {
+  const antes = (S.gem || {})[id] || {}; S.gem = S.gem || {};
+  const n = j.rodando ? { motor: 1, rodando: (ROT_FASE[j.fase] || 'O Roteirista está trabalhando') + (j.total && j.passo ? ` (${j.passo} de ${j.total})` : '') + (j.espera ? '. ' + j.espera : j.texto ? '. ' + j.texto : '') }
+    : j.erro ? { erro: j.erro } : antes.motor ? { ok: 'Pronto. Confira abaixo.' } : null;
+  if (n && JSON.stringify(n) !== JSON.stringify(antes)) { S.gem[id] = n; refresh(); } /* refresh espera quem está digitando terminar */
+}
+async function acompanhaRoteirista(id) {
+  if (rotVendo[id] === 'sim') return; rotVendo[id] = 'sim'; let falhas = 0, parado = 0;
+  while (true) {
+    await new Promise((r) => setTimeout(r, document.hidden ? 30000 : 8000));
+    try { const j = await falaRoteirista({ acao: 'estado', id }); falhas = 0; if (!j.rodando && !j.erro && ++parado < 2) continue; /* entre o Olheiro e o Roteirista há um instante sem ninguém */ if (j.rodando) parado = 0; mostraRoteirista(id, j); if (!j.rodando) break; } catch (e) { if (++falhas > 5) { mostraRoteirista(id, { erro: e.message }); break; } }
+  }
+  rotVendo[id] = Date.now();
+}
+/* ao abrir um vídeo, vê uma vez se já há alguém trabalhando nele */
+function olharRoteirista(id) {
+  if (rotVendo[id]) return; rotVendo[id] = 1;
+  falaRoteirista({ acao: 'estado', id }).then((j) => { if (j.rodando || j.erro) mostraRoteirista(id, j); if (j.rodando) acompanhaRoteirista(id); }).catch(() => {});
+}
+async function pedirRoteirista(id, passo) {
+  S.gem = S.gem || {}; S.gem[id] = { motor: 1, rodando: 'Chamando o Roteirista…' }; render();
+  try { mostraRoteirista(id, await falaRoteirista({ acao: 'pedir', id, passo })); acompanhaRoteirista(id); } catch (e) { S.gem[id] = { erro: e.message }; render(); }
+}
 function painelGemini(it) {
   S.gem = S.gem || {}; const g = S.gem[it.id] || {};
   const c = CH[it.canal]; const rec = it.rec2 || []; const esq = it.esq2 || null;
@@ -3382,6 +3413,11 @@ Reescreva o capítulo inteiro em volta dessa ideia: título, o que contar (concr
       fim('Roteiro pronto' + (vazios && vazios.length ? `. Não consegui preencher: ${vazios.join(', ')} (ficaram em branco).` : ' e campos preenchidos.') + ' Confira a revisão final abaixo e envie para a Livia.');
     } catch (e) { if (partes.length) salvar(it.id, { roteiro: `[Modelo Utilizado: ${E.modelo}]\n[VOICEOVER]\n\n` + partes.map((p) => `[${p.nome}]\n${p.txt}`).join('\n\n') }); fim('', (e.message === 'Cancelado.' ? '' : e.message) + (partes.length ? ` (salvei as ${partes.length} partes que ficaram prontas)` : '')); }
   };
+  /* o Roteirista é um só: estes botões pedem ao mesmo que trabalha no Escritório. O jeito antigo, dentro desta página, fica de reserva */
+  const reserva = !!(S.gemReserva || {})[it.id]; const andando = !!g.motor;
+  const pedir = (passo) => pedirRoteirista(it.id, passo);
+  const certeza = (k, f) => { if (g.certeza !== k) { S.gem[it.id] = { ...g, certeza: k }; render(); return; } f(); };
+  if (!reserva) olharRoteirista(it.id);
   /* ---------- tela ---------- */
   const passoEl = (n, nome) => h('span', { class: 'rpasso' + (passo === n ? ' on' : passo > n ? ' ok' : '') }, h('b', null, passo > n ? '✓' : n), nome);
   const mais = h('input', { type: 'text', placeholder: 'Pedir mais resources (ex.: o visto da Meghan no Reino Unido, William e o cachecol)' });
@@ -3390,7 +3426,8 @@ Reescreva o capítulo inteiro em volta dessa ideia: título, o que contar (concr
     h('div', { class: 'row', style: 'justify-content:space-between;gap:8px;align-items:flex-start' },
       h('div', { class: 'stack', style: 'gap:3px;min-width:0' }, h('b', { style: 'font-size:14px' }, `${k + 1}. ${r.canal}`), h('span', { style: 'font-size:13.5px' }, r.titulo), h('span', { class: 'sub', style: 'font-weight:400;font-size:12px' }, [fmtDur(r.seg), r.data ? fmtDia(r.data.slice(0, 10)) + ' ' + r.data.slice(0, 4) : '', r.views ? fmtK(r.views) + ' views' : ''].filter(Boolean).join(' · '))),
       h('div', { class: 'row', style: 'gap:4px' }, h('a', { class: 'btn sm', href: r.url, target: '_blank', rel: 'noopener', style: 'text-decoration:none;display:inline-flex;align-items:center' }, 'Abrir'), h('button', { class: 'btn sm', title: 'Tirar', onclick: () => salvarRec(rec.filter((x) => x.id !== r.id)) }, ic('x', 13)))),
-    r.uso ? h('span', { class: 'sub', style: 'font-weight:500;font-size:12.5px' }, 'Uso: ' + r.uso) : null);
+    r.uso ? h('span', { class: 'sub', style: 'font-weight:500;font-size:12.5px' }, 'Uso: ' + r.uso.split('\n   O que foi dito:')[0]) : null,
+    (r.momentos || []).length ? h('details', { class: 'gvdet' }, h('summary', null, `O que foi dito (${r.momentos.length} trechos)`), r.momentos.map((m) => h('p', { style: 'font-size:12.5px;margin:4px 0' }, h('a', { href: r.url + '&t=' + String(m.minuto).split(':').reduce((a, b) => a * 60 + (+b || 0), 0) + 's', target: '_blank', rel: 'noopener' }, m.minuto), ' ' + m.quem + ': ' + m.disse))) : null);
   const E = it.esq2;
   const campo = (obj, k, rot, linhas) => h('label', { class: 'field' }, rot, h('textarea', { rows: linhas || 2, value: obj[k] || '', oninput: (e) => { obj[k] = e.target.value; }, onchange: salvarEsq }));
   const rev = it.roteiro ? travasRoteiro(it.roteiro.replace(/Princess Catherine/g, '')) : [];
@@ -3401,15 +3438,16 @@ Reescreva o capítulo inteiro em volta dessa ideia: título, o que contar (concr
     h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, passoEl(1, 'Resources'), passoEl(2, 'Esqueleto'), passoEl(3, 'Roteiro')),
     g.rodando ? h('div', { class: 'gerando', style: 'font-size:13.5px' }, h('span', { class: 'orb', style: 'width:16px;height:16px' }), g.rodando) : null,
     g.ok ? h('span', { class: 'sub', style: 'color:#8DECBD' }, g.ok) : null, g.erro ? h('span', { class: 'sub', style: 'color:#FFB4A0' }, g.erro) : null,
+    andando ? null : h('button', { class: 'btn sm', style: 'align-self:flex-start', disabled: !!g.rodando, onclick: () => { S.gemReserva = { ...(S.gemReserva || {}), [it.id]: !reserva }; S.gem[it.id] = {}; render(); } }, reserva ? 'Voltar ao Roteirista do Escritório' : 'Usar o modo reserva'),
     /* 1 */
     h('div', { class: 'stack', style: 'gap:8px' },
-      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, '1. Resources (vídeos reais de autoridades com rosto)'), h('button', { class: 'btn sm ' + (rec.length ? '' : 'dark'), disabled: !!g.rodando, onclick: () => buscarRecursos('') }, rec.length ? 'Buscar de novo' : 'Buscar 8 resources')),
-      rec.length ? h('div', { class: 'stack', style: 'gap:6px' }, rec.map(cartaoRec)) : h('span', { class: 'sub', style: 'font-weight:400' }, 'A Central busca no YouTube só nos canais de autoridade da lista. Os links são reais, nada inventado.'),
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, '1. Resources (vídeos reais de autoridades com rosto)'), h('button', { class: 'btn sm ' + (rec.length ? '' : 'dark'), disabled: !!g.rodando, onclick: () => (reserva ? buscarRecursos('') : rec.length ? certeza('rec', () => pedir('rec')) : pedir('rec')) }, reserva ? (rec.length ? 'Buscar de novo' : 'Buscar 8 resources') : g.certeza === 'rec' ? 'Sim, trocar resources e esqueleto' : rec.length ? 'Buscar de novo' : 'Começar o roteiro')),
+      rec.length ? h('div', { class: 'stack', style: 'gap:6px' }, rec.map(cartaoRec)) : h('span', { class: 'sub', style: 'font-weight:400' }, reserva ? 'A Central busca no YouTube só nos canais de autoridade da lista. Os links são reais, nada inventado.' : 'O Olheiro procura nos canais de autoridade, assiste e fica só com o que fala do tema, com as falas e o minuto. Depois o Roteirista monta o esqueleto. Leva de 10 a 30 minutos e continua mesmo se você fechar a página.'),
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, mais, h('button', { class: 'btn sm', disabled: !!g.rodando, onclick: () => { if (!mais.value.trim()) return toast('Escreva o que buscar.'); buscarRecursos(mais.value.trim()); } }, ic('plus', 13), 'Mais resources')),
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, link, h('button', { class: 'btn sm', onclick: () => { const m = (link.value || '').match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/); if (!m) return toast('Cole um link do YouTube.'); salvarRec([...rec, { id: m[1], titulo: 'Adicionado à mão', canal: 'Link', url: 'https://www.youtube.com/watch?v=' + m[1], manual: true }]); link.value = ''; } }, 'Adicionar link'))),
     /* 2 */
     h('div', { class: 'stack', style: 'gap:8px' },
-      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, '2. Esqueleto estratégico'), h('button', { class: 'btn sm ' + (E ? '' : 'dark'), disabled: !!g.rodando || !rec.length, onclick: montarEsqueleto }, E ? 'Montar de novo' : 'Montar o esqueleto')),
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, '2. Esqueleto estratégico'), h('button', { class: 'btn sm ' + (E ? '' : 'dark'), disabled: !!g.rodando || !rec.length, onclick: () => (reserva ? montarEsqueleto() : E ? certeza('esq', () => pedir('esq')) : pedir('esq')) }, !reserva && g.certeza === 'esq' ? 'Sim, trocar o esqueleto' : E ? 'Montar de novo' : 'Montar o esqueleto')),
       E ? h('div', { class: 'stack', style: 'gap:10px' },
         h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, h('span', { class: 'chip', style: 'background:rgba(122,92,255,.16);color:#D6C9FF' }, E.modelo || 'Modelo'), E.porque ? h('span', { class: 'sub', style: 'font-weight:400' }, E.porque) : null),
         campo(E, 'tom', 'Direção de voz'), E.tripe.length ? h('div', { style: 'font-size:13.5px' }, h('b', null, 'Tripé dos 60 segundos: '), E.tripe.join(' · ')) : null,
@@ -3434,7 +3472,7 @@ Reescreva o capítulo inteiro em volta dessa ideia: título, o que contar (concr
         E.thumb && (E.thumb.esquerda || E.thumb.direita) ? h('div', { style: 'font-size:13px' }, h('b', null, 'Thumb: '), [E.thumb.esquerda, E.thumb.direita, E.thumb.lower ? 'Lower: ' + E.thumb.lower : ''].filter(Boolean).join(' · ')) : null) : null),
     /* 3 */
     h('div', { class: 'stack', style: 'gap:8px' },
-      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, '3. Roteiro (royal-script-writer-v2)'), h('button', { class: 'btn sm dark', disabled: !!g.rodando || !E, onclick: escrever }, g.confirma ? 'Sim, escrever de novo (o atual fica guardado)' : it.roteiro ? 'Escrever de novo' : 'Escrever o roteiro')),
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, '3. Roteiro (royal-script-writer-v2)'), h('button', { class: 'btn sm dark', disabled: !!g.rodando || !E, onclick: () => (reserva || !(it.roteiro || '').trim() ? (reserva ? escrever() : pedir('rot')) : certeza('rot', () => pedir('rot'))) }, g.confirma || g.certeza === 'rot' ? 'Sim, escrever de novo (o atual fica guardado)' : it.roteiro ? 'Escrever de novo' : 'Escrever o roteiro')),
       h('span', { class: 'sub', style: 'font-weight:400' }, `Escreve seção por seção a partir do esqueleto, com cerca de ${fmtN(alvo)} caracteres no total.`)),
     /* revisão final (o que a Livia confere) */
     it.roteiro ? h('div', { class: 'revfinal' }, h('b', null, 'Revisão final'),
